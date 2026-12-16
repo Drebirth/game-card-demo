@@ -21,18 +21,26 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT }}
+          port: ${{ secrets.VPS_PORT || 22 }}
           envs: VPS_APP_DIR
           script: |
             set -euo pipefail
 
-            # Carrega variáveis configuradas no ambiente da VPS (login shell)
-            [ -f /etc/environment ] && set -a && source /etc/environment && set +a
-            [ -f ~/.profile ] && source ~/.profile
+            # Carrega variáveis configuradas no ambiente da VPS sem abortar por set -u
+            set +u
+            if [ -f /etc/environment ]; then
+              set -a
+              source /etc/environment
+              set +a
+            fi
+            if [ -f ~/.profile ]; then
+              source ~/.profile
+            fi
+            set -u
 
             cd "${VPS_APP_DIR}"
 
-            # Backup rápido do SQLite antes do rebuild (se já existir)
+            # Backup rápido do SQLite antes do rebuild (mantém os últimos 7)
             if [ -f data/card_duel.db ]; then
               mkdir -p data/backups
               cp data/card_duel.db "data/backups/card_duel_$(date +%Y%m%d_%H%M%S).db"
@@ -46,10 +54,21 @@ jobs:
             # Rebuild e subida sem derrubar o volume ./data
             docker compose up -d --build --remove-orphans
 
-            # Aguarda container ficar pronto e testa o endpoint /api/health
-            sleep 5
-            docker exec card-duel wget -qO- http://127.0.0.1:3000/api/health
-            echo ""
+            # Aguarda container responder /api/health usando Node da própria imagem
+            HEALTHY=0
+            for i in $(seq 1 15); do
+              if docker exec card-duel node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/health').then(async r => { const t = await r.text(); if (!r.ok) process.exit(1); console.log(t); }).catch(() => process.exit(1))"; then
+                HEALTHY=1
+                break
+              fi
+              sleep 2
+            done
+
+            if [ "$HEALTHY" -ne 1 ]; then
+              echo "Container card-duel não respondeu /api/health a tempo. Logs recentes:"
+              docker logs --tail 50 card-duel || true
+              exit 1
+            fi
 
             # Limpa imagens antigas sem uso para economizar disco
             docker image prune -f
