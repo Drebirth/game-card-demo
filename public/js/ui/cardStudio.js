@@ -50,6 +50,78 @@
         el.className = 'studio-feedback' + (msg ? ' is-' + kind : ' hidden');
     }
 
+    function getCardsApi() {
+        return root.CardDuel.Cards;
+    }
+
+    function getSpecialMeta() {
+        const cardsApi = getCardsApi();
+        return (cardsApi && cardsApi.SPECIAL_EFFECT_META) || { triggers: {}, actions: {} };
+    }
+
+    function syncSpecialValueField(preferredValue = null) {
+        const trigger = document.getElementById('studio-field-special-trigger').value;
+        const action = document.getElementById('studio-field-special-action').value;
+        const meta = getSpecialMeta();
+        const spec = trigger ? meta.actions[action] : null;
+
+        const valBox = document.getElementById('studio-special-value-field');
+        const valInput = document.getElementById('studio-field-special-value');
+        const valLabel = document.getElementById('studio-special-value-label');
+        const showVal = Boolean(spec && spec.requiresValue);
+
+        valBox.classList.toggle('hidden', !showVal);
+        valInput.required = showVal;
+
+        if (showVal) {
+            valLabel.textContent = spec.valueLabel || 'Valor do Efeito';
+            valInput.min = String(spec.min);
+            valInput.max = String(spec.max);
+            valInput.step = String(spec.step || 1);
+            if (preferredValue !== null && preferredValue !== undefined && Number(preferredValue) >= spec.min) {
+                valInput.value = String(preferredValue);
+            } else {
+                const cur = Number(valInput.value);
+                if (!Number.isInteger(cur) || cur < spec.min || cur > spec.max) {
+                    valInput.value = String(spec.defaultVal || spec.min);
+                }
+            }
+        }
+    }
+
+    function syncSpecialTriggerFields(preferredAction = null, preferredValue = null) {
+        const triggerSelect = document.getElementById('studio-field-special-trigger');
+        const actionBox = document.getElementById('studio-special-action-field');
+        const actionSelect = document.getElementById('studio-field-special-action');
+        const trigger = triggerSelect ? triggerSelect.value : '';
+        const meta = getSpecialMeta();
+        const trigSpec = trigger ? meta.triggers[trigger] : null;
+
+        if (!trigSpec) {
+            actionBox.classList.add('hidden');
+            document.getElementById('studio-special-value-field').classList.add('hidden');
+            document.getElementById('studio-field-special-value').required = false;
+            actionSelect.innerHTML = '';
+            return;
+        }
+
+        actionBox.classList.remove('hidden');
+        actionSelect.innerHTML = '';
+        for (const actionKey of trigSpec.actions) {
+            const actSpec = meta.actions[actionKey];
+            const opt = document.createElement('option');
+            opt.value = actionKey;
+            opt.textContent = (actSpec && actSpec.label) || actionKey;
+            actionSelect.appendChild(opt);
+        }
+
+        if (preferredAction && trigSpec.actions.includes(preferredAction)) {
+            actionSelect.value = preferredAction;
+        }
+
+        syncSpecialValueField(preferredValue);
+    }
+
     function getFormState() {
         const type = document.getElementById('studio-field-type').value;
         const rarity = document.getElementById('studio-field-rarity').value;
@@ -74,6 +146,21 @@
         if (type === 'monster') {
             payload.atk = Number(document.getElementById('studio-field-atk').value) || 0;
             payload.def = Number(document.getElementById('studio-field-def').value) || 0;
+
+            const specialTrigger = document.getElementById('studio-field-special-trigger').value;
+            if (specialTrigger) {
+                const specialAction = document.getElementById('studio-field-special-action').value;
+                const spec = getSpecialMeta().actions[specialAction];
+                payload.specialEffect = {
+                    trigger: specialTrigger,
+                    action: specialAction,
+                    value: spec && spec.requiresValue
+                        ? (Number(document.getElementById('studio-field-special-value').value) || 0)
+                        : 0
+                };
+            } else {
+                payload.specialEffect = null;
+            }
         } else {
             const effectType = document.getElementById('studio-field-effect-type').value;
             const spec = (EFFECT_OPTIONS[type] || []).find(o => o.value === effectType);
@@ -124,14 +211,17 @@
         const isMonster = type === 'monster';
 
         document.getElementById('studio-monster-fields').classList.toggle('hidden', !isMonster);
+        document.getElementById('studio-monster-special-fields').classList.toggle('hidden', !isMonster);
         document.getElementById('studio-effect-fields').classList.toggle('hidden', isMonster);
         document.getElementById('studio-field-atk').required = isMonster;
         document.getElementById('studio-field-def').required = isMonster;
 
         if (!isMonster) {
             syncEffectSelect(type, preferredEffect);
+            document.getElementById('studio-field-special-value').required = false;
         } else {
             document.getElementById('studio-field-effect-value').required = false;
+            syncSpecialValueField();
         }
     }
 
@@ -181,6 +271,16 @@
             stats.className = 'collection-stats';
             stats.innerHTML = `<span class="stat-atk">ATK ${data.atk}</span><span class="stat-def">DEF ${data.def}</span>`;
             body.appendChild(stats);
+
+            const specialText = data.specialEffect && getCardsApi().formatSpecialEffect
+                ? getCardsApi().formatSpecialEffect(data.specialEffect)
+                : null;
+            if (specialText) {
+                const pill = document.createElement('div');
+                pill.className = 'collection-special-pill';
+                pill.textContent = specialText;
+                body.appendChild(pill);
+            }
         }
 
         const desc = document.createElement('div');
@@ -206,6 +306,8 @@
         document.getElementById('studio-field-icon').value = '⚔️';
         document.getElementById('studio-field-atk').value = '1500';
         document.getElementById('studio-field-def').value = '1200';
+        document.getElementById('studio-field-special-trigger').value = '';
+        syncSpecialTriggerFields();
         document.getElementById('studio-field-effect-value').value = '500';
         document.getElementById('studio-field-image-url').value = '';
         document.getElementById('studio-field-desc').value = '';
@@ -233,7 +335,13 @@
         document.getElementById('studio-field-desc').value = card.desc || '';
 
         syncTypeFields(card.effectType || null);
-        if (card.type !== 'monster') {
+        if (card.type === 'monster') {
+            const fx = card.specialEffect;
+            document.getElementById('studio-field-special-trigger').value = fx && fx.trigger ? fx.trigger : '';
+            syncSpecialTriggerFields(fx ? fx.action : null, fx ? fx.value : null);
+        } else {
+            document.getElementById('studio-field-special-trigger').value = '';
+            syncSpecialTriggerFields();
             document.getElementById('studio-field-effect-value').value = String(card.value ?? 0);
         }
 
@@ -330,6 +438,16 @@
                 stats.className = 'collection-stats';
                 stats.innerHTML = `<span class="stat-atk">ATK ${card.atk}</span><span class="stat-def">DEF ${card.def}</span>`;
                 body.appendChild(stats);
+
+                const specialText = card.specialEffect && getCardsApi().formatSpecialEffect
+                    ? getCardsApi().formatSpecialEffect(card.specialEffect)
+                    : null;
+                if (specialText) {
+                    const pill = document.createElement('div');
+                    pill.className = 'collection-special-pill';
+                    pill.textContent = specialText;
+                    body.appendChild(pill);
+                }
             }
 
             const desc = document.createElement('div');
@@ -481,6 +599,16 @@
 
         document.getElementById('studio-field-effect-type').addEventListener('change', () => {
             syncEffectValueVisibility();
+            renderPreview();
+        });
+
+        document.getElementById('studio-field-special-trigger').addEventListener('change', () => {
+            syncSpecialTriggerFields();
+            renderPreview();
+        });
+
+        document.getElementById('studio-field-special-action').addEventListener('change', () => {
+            syncSpecialValueField();
             renderPreview();
         });
 

@@ -30,14 +30,208 @@
         return result;
     }
 
-    function destroyMonster(state, ownerKey, slotIndex) {
+    function hasPassiveEffect(card, action) {
+        return Boolean(
+            card &&
+            card.type === 'monster' &&
+            card.specialEffect &&
+            card.specialEffect.trigger === 'passive' &&
+            card.specialEffect.action === action
+        );
+    }
+
+    function hasActiveShield(card) {
+        return hasPassiveEffect(card, 'shield_once') && !card.shieldUsed;
+    }
+
+    function isSpecialEffectMatch(card, trigger) {
+        return Boolean(
+            card &&
+            card.type === 'monster' &&
+            card.specialEffect &&
+            card.specialEffect.trigger === trigger
+        );
+    }
+
+    const SPECIAL_ACTION_HANDLERS = {
+        draw_cards({ state, ownerKey, owner, value, card }) {
+            const toDraw = Math.min(value, (owner.deck || []).length);
+            let drawnCount = 0;
+            for (let i = 0; i < toDraw; i++) {
+                const drawn = owner.deck.shift();
+                if (drawn) {
+                    owner.hand.push(drawn);
+                    drawnCount += 1;
+                }
+            }
+            addLogText(
+                state,
+                drawnCount > 0
+                    ? `✨ ${actorLabel(ownerKey, state)}: ${card.name} ativou seu efeito e comprou ${drawnCount} carta(s)!`
+                    : `✨ ${actorLabel(ownerKey, state)}: ${card.name} tentou comprar carta(s), mas o baralho está vazio.`,
+                'special'
+            );
+            return { drawnCount };
+        },
+        heal_lp({ state, ownerKey, owner, value, card }) {
+            owner.lp += value;
+            addLogText(
+                state,
+                `✨ ${actorLabel(ownerKey, state)}: ${card.name} recuperou +${value} PV (${owner.lp} PV).`,
+                'special'
+            );
+            return { amount: value };
+        },
+        damage_lp({ state, ownerKey, oppKey, opponent, value, card }) {
+            opponent.lp = Math.max(0, opponent.lp - value);
+            addLogText(
+                state,
+                `✨ ${actorLabel(ownerKey, state)}: ${card.name} causou ${value} de dano direto em ${actorLabel(oppKey, state)}!`,
+                'special'
+            );
+            return { amount: value, targetOwnerKey: oppKey };
+        },
+        buff_all_allies_atk({ state, ownerKey, owner, value, card }) {
+            const affectedSlots = [];
+            for (let i = 0; i < owner.monsterZone.length; i++) {
+                const m = owner.monsterZone[i];
+                if (m) {
+                    m.atk += value;
+                    affectedSlots.push(i);
+                }
+            }
+            addLogText(
+                state,
+                `✨ ${actorLabel(ownerKey, state)}: ${card.name} concedeu +${value} ATK para ${affectedSlots.length} monstro(s) aliado(s)!`,
+                'special'
+            );
+            return { amount: value, affectedSlots };
+        },
+        debuff_strongest_enemy_atk({ state, ownerKey, oppKey, opponent, value, card }) {
+            const targetSlot = findStrongestMonsterSlot(state, oppKey);
+            if (targetSlot === null) {
+                addLogText(
+                    state,
+                    `✨ ${actorLabel(ownerKey, state)}: ${card.name} ativou seu efeito, mas não havia monstros inimigos.`,
+                    'special'
+                );
+                return { amount: 0, targetOwnerKey: oppKey, targetSlot: null };
+            }
+            const target = opponent.monsterZone[targetSlot];
+            target.atk = Math.max(0, target.atk - value);
+            const targetName = target.faceDown ? 'monstro inimigo oculto' : target.name;
+            addLogText(
+                state,
+                `✨ ${actorLabel(ownerKey, state)}: ${card.name} reduziu o ATK de ${targetName} em ${value} (ATK ${target.atk}).`,
+                'special'
+            );
+            return { amount: value, targetOwnerKey: oppKey, targetSlot, targetCard: { ...target } };
+        },
+        destroy_strongest_enemy({ state, ownerKey, oppKey, card, events, depth }) {
+            const targetSlot = findStrongestMonsterSlot(state, oppKey);
+            if (targetSlot === null) {
+                addLogText(
+                    state,
+                    `✨ ${actorLabel(ownerKey, state)}: ${card.name} ativou seu efeito, mas não havia monstros inimigos para destruir.`,
+                    'special'
+                );
+                return { targetOwnerKey: oppKey, targetSlot: null, destroyed: false, shielded: false };
+            }
+            const dRes = tryDestroyMonster(state, oppKey, targetSlot, events, depth);
+            if (dRes.destroyed) {
+                addLogText(
+                    state,
+                    `💥 ${actorLabel(ownerKey, state)}: ${card.name} destruiu ${dRes.card.name}!`,
+                    'special'
+                );
+            }
+            return {
+                targetOwnerKey: oppKey,
+                targetSlot,
+                destroyed: dRes.destroyed,
+                shielded: dRes.shielded,
+                targetCard: { ...dRes.card }
+            };
+        }
+    };
+
+    function addLogText(state, text, category) {
+        const { addLog } = getStateApi();
+        addLog(state, text, category);
+    }
+
+    function executeMonsterSpecialEffect(state, ownerKey, card, trigger, slot, events, depth = 0) {
+        if (depth > 4 || state.winner || !card || !card.specialEffect) return;
+        const { action, value } = card.specialEffect;
+        const handler = SPECIAL_ACTION_HANDLERS[action];
+        if (!handler) return;
+
+        const { getOpponentKey } = getStateApi();
+        const oppKey = getOpponentKey(ownerKey);
+        const owner = state.players[ownerKey];
+        const opponent = state.players[oppKey];
+
+        const ev = {
+            kind: 'special_effect',
+            trigger,
+            action,
+            value: Number(value) || 0,
+            ownerKey,
+            slot,
+            card: { ...card }
+        };
+        events.push(ev);
+
+        const res = handler({
+            state,
+            ownerKey,
+            oppKey,
+            owner,
+            opponent,
+            value: Number(value) || 0,
+            slot,
+            card,
+            trigger,
+            events,
+            depth
+        });
+        if (res && typeof res === 'object') {
+            Object.assign(ev, res);
+        }
+        checkGameOver(state);
+    }
+
+    function tryDestroyMonster(state, ownerKey, slotIndex, events = [], depth = 0) {
         const owner = state.players[ownerKey];
         const card = owner.monsterZone[slotIndex];
-        if (!card) return null;
+        if (!card) return { destroyed: false, shielded: false, card: null };
+
+        if (hasActiveShield(card)) {
+            card.shieldUsed = true;
+            card.faceDown = false;
+            addLogText(state, `🛡️ Escudo de ${card.name} absorveu a destruição!`, 'special');
+            events.push({
+                kind: 'shield_block',
+                ownerKey,
+                slot: slotIndex,
+                card: { ...card }
+            });
+            return { destroyed: false, shielded: true, card };
+        }
+
         card.faceDown = false;
         owner.monsterZone[slotIndex] = null;
         owner.graveyard.push(card);
-        return card;
+
+        if (isSpecialEffectMatch(card, 'on_destroy') && depth < 4 && !state.winner) {
+            executeMonsterSpecialEffect(state, ownerKey, card, 'on_destroy', slotIndex, events, depth + 1);
+        }
+
+        return { destroyed: true, shielded: false, card };
+    }
+
+    function destroyMonster(state, ownerKey, slotIndex) {
+        return tryDestroyMonster(state, ownerKey, slotIndex, [], 0).card;
     }
 
     function canSummonMonster(state, playerKey, handIndex) {
@@ -88,7 +282,14 @@
             playerKey === 'player' ? 'player' : 'npc'
         );
 
-        return { ok: true, slot: check.slot, card };
+        const specialEvents = [];
+        if (normalizedPos === 'ATK' && isSpecialEffectMatch(card, 'on_summon') && !card.specialEffectTriggered) {
+            card.specialEffectTriggered = true;
+            executeMonsterSpecialEffect(state, playerKey, card, 'on_summon', check.slot, specialEvents, 0);
+            checkGameOver(state);
+        }
+
+        return { ok: true, slot: check.slot, card, specialEvents };
     }
 
     function canChangePosition(state, playerKey, slotIndex) {
@@ -115,6 +316,7 @@
 
         const { addLog } = getStateApi();
         const monster = check.monster;
+        const wasFaceDown = Boolean(monster.faceDown);
         monster.position = monster.position === 'ATK' ? 'DEF' : 'ATK';
         monster.faceDown = monster.position === 'DEF';
         monster.positionChangedTurn = state.turnNumber;
@@ -128,7 +330,14 @@
             playerKey === 'player' ? 'player' : 'npc'
         );
 
-        return { ok: true, monster };
+        const specialEvents = [];
+        if (wasFaceDown && !monster.faceDown && isSpecialEffectMatch(monster, 'on_summon') && !monster.specialEffectTriggered) {
+            monster.specialEffectTriggered = true;
+            executeMonsterSpecialEffect(state, playerKey, monster, 'on_summon', slotIndex, specialEvents, 0);
+            checkGameOver(state);
+        }
+
+        return { ok: true, monster, specialEvents };
     }
 
     function canSetSpellOrTrap(state, playerKey, handIndex) {
@@ -230,6 +439,7 @@
         player.graveyard.push(card);
 
         const label = actorLabel(playerKey, state);
+        const specialEvents = [];
 
         if (card.effectType === 'buff_atk') {
             targetMonster.atk += card.value;
@@ -253,18 +463,26 @@
                 'spell'
             );
         } else if (card.effectType === 'destroy_monster') {
-            const destroyed = destroyMonster(state, oppKey, targetSlot);
-            addLog(
-                state,
-                `${label} ativou ${card.name} e destruiu ${destroyed.name}!`,
-                'spell'
-            );
+            const dRes = tryDestroyMonster(state, oppKey, targetSlot, specialEvents, 0);
+            if (dRes.shielded) {
+                addLog(
+                    state,
+                    `${label} ativou ${card.name}, mas o escudo de ${dRes.card.name} bloqueou a destruição!`,
+                    'spell'
+                );
+            } else {
+                addLog(
+                    state,
+                    `${label} ativou ${card.name} e destruiu ${dRes.card.name}!`,
+                    'spell'
+                );
+            }
         }
 
         state.pendingSpellAction = null;
         checkGameOver(state);
 
-        return { ok: true, card };
+        return { ok: true, card, specialEvents };
     }
 
     function canEnterBattlePhase(state, playerKey) {
@@ -363,6 +581,7 @@
         addLog(state, attackLog, 'combat');
 
         // Resolução de Armadilha (se ativada pelo defensor)
+        const specialEvents = [];
         let activatedTrap = null;
         if (activatedTrapSlot !== null && activatedTrapSlot !== undefined) {
             const trap = defenderOwner.spellTrapZone[activatedTrapSlot];
@@ -373,14 +592,16 @@
                 activatedTrap = trap;
 
                 if (trap.effectType === 'negate_and_destroy') {
-                    destroyMonster(state, attackerKey, attackerSlot);
+                    const dRes = tryDestroyMonster(state, attackerKey, attackerSlot, specialEvents, 0);
                     addLog(
                         state,
-                        `Armadilha ativada (${trap.name})! O ataque foi anulado e ${attacker.name} foi destruído!`,
+                        dRes.shielded
+                            ? `Armadilha ativada (${trap.name})! O ataque foi anulado, mas o escudo de ${attacker.name} evitou sua destruição!`
+                            : `Armadilha ativada (${trap.name})! O ataque foi anulado e ${attacker.name} foi destruído!`,
                         'trap'
                     );
                     checkGameOver(state);
-                    return { ok: true, negated: true, trap };
+                    return { ok: true, negated: true, trap, specialEvents };
                 }
 
                 if (trap.effectType === 'negate_attack') {
@@ -390,7 +611,7 @@
                         'trap'
                     );
                     checkGameOver(state);
-                    return { ok: true, negated: true, trap };
+                    return { ok: true, negated: true, trap, specialEvents };
                 }
 
                 if (trap.effectType === 'reflect_damage') {
@@ -401,7 +622,7 @@
                         'trap'
                     );
                     checkGameOver(state);
-                    return { ok: true, negated: true, trap };
+                    return { ok: true, negated: true, trap, specialEvents };
                 }
 
                 if (trap.effectType === 'debuff_attacker') {
@@ -424,52 +645,121 @@
                 'combat'
             );
             checkGameOver(state);
-            return { ok: true, negated: false, trap: activatedTrap, direct: true };
+            return { ok: true, negated: false, trap: activatedTrap, direct: true, specialEvents };
         }
 
         // Revela monstro em Defesa virado para baixo ao entrar em combate
         if (target.faceDown) {
             target.faceDown = false;
             addLog(state, `${defenderLabel} revelou ${target.name} (DEF ${target.def})!`, 'combat');
+
+            if (isSpecialEffectMatch(target, 'on_summon') && !target.specialEffectTriggered) {
+                target.specialEffectTriggered = true;
+                executeMonsterSpecialEffect(state, defenderKey, target, 'on_summon', targetSlot, specialEvents, 0);
+                checkGameOver(state);
+                if (
+                    state.winner ||
+                    attackerOwner.monsterZone[attackerSlot] !== attacker ||
+                    defenderOwner.monsterZone[targetSlot] !== target
+                ) {
+                    return { ok: true, negated: false, trap: activatedTrap, direct: false, specialEvents };
+                }
+            }
         }
 
         // Combate ATK vs ATK ou ATK vs DEF
         if (target.position === 'ATK') {
             if (attacker.atk > target.atk) {
                 const diff = attacker.atk - target.atk;
-                destroyMonster(state, defenderKey, targetSlot);
+                const dRes = tryDestroyMonster(state, defenderKey, targetSlot, specialEvents, 0);
                 defenderOwner.lp = Math.max(0, defenderOwner.lp - diff);
                 addLog(
                     state,
-                    `${target.name} foi destruído! ${defenderLabel} sofreu ${diff} de dano.`,
+                    dRes.shielded
+                        ? `${target.name} resistiu à destruição com seu Escudo! ${defenderLabel} sofreu ${diff} de dano.`
+                        : `${target.name} foi destruído! ${defenderLabel} sofreu ${diff} de dano.`,
                     'combat'
                 );
+                if (
+                    dRes.destroyed &&
+                    !state.winner &&
+                    attackerOwner.monsterZone[attackerSlot] === attacker &&
+                    isSpecialEffectMatch(attacker, 'on_battle_win')
+                ) {
+                    executeMonsterSpecialEffect(state, attackerKey, attacker, 'on_battle_win', attackerSlot, specialEvents, 0);
+                }
             } else if (attacker.atk < target.atk) {
                 const diff = target.atk - attacker.atk;
-                destroyMonster(state, attackerKey, attackerSlot);
+                const aRes = tryDestroyMonster(state, attackerKey, attackerSlot, specialEvents, 0);
                 attackerOwner.lp = Math.max(0, attackerOwner.lp - diff);
                 addLog(
                     state,
-                    `${attacker.name} foi destruído na contra-ofensiva! ${attackerLabel} sofreu ${diff} de dano.`,
+                    aRes.shielded
+                        ? `${attacker.name} resistiu à contra-ofensiva com seu Escudo! ${attackerLabel} sofreu ${diff} de dano.`
+                        : `${attacker.name} foi destruído na contra-ofensiva! ${attackerLabel} sofreu ${diff} de dano.`,
                     'combat'
                 );
+                if (
+                    aRes.destroyed &&
+                    !state.winner &&
+                    defenderOwner.monsterZone[targetSlot] === target &&
+                    isSpecialEffectMatch(target, 'on_battle_win')
+                ) {
+                    executeMonsterSpecialEffect(state, defenderKey, target, 'on_battle_win', targetSlot, specialEvents, 0);
+                }
             } else {
-                destroyMonster(state, attackerKey, attackerSlot);
-                destroyMonster(state, defenderKey, targetSlot);
-                addLog(
-                    state,
-                    `Empate de ATK! ${attacker.name} e ${target.name} foram ambos destruídos.`,
-                    'combat'
-                );
+                const aRes = tryDestroyMonster(state, attackerKey, attackerSlot, specialEvents, 0);
+                const dRes = tryDestroyMonster(state, defenderKey, targetSlot, specialEvents, 0);
+                if (aRes.destroyed && dRes.destroyed) {
+                    addLog(
+                        state,
+                        `Empate de ATK! ${attacker.name} e ${target.name} foram ambos destruídos.`,
+                        'combat'
+                    );
+                } else {
+                    addLog(
+                        state,
+                        `Empate de ATK! Escudo protegeu ${aRes.shielded && dRes.shielded ? 'ambos os monstros' : (aRes.shielded ? attacker.name : target.name)} da destruição.`,
+                        'combat'
+                    );
+                }
             }
         } else {
             if (attacker.atk > target.def) {
-                destroyMonster(state, defenderKey, targetSlot);
+                const dRes = tryDestroyMonster(state, defenderKey, targetSlot, specialEvents, 0);
                 addLog(
                     state,
-                    `${target.name} em Defesa foi destruído (sem dano nos PV).`,
+                    dRes.shielded
+                        ? `Escudo de ${target.name} em Defesa evitou sua destruição!`
+                        : `${target.name} em Defesa foi destruído (sem dano nos PV).`,
                     'combat'
                 );
+                if (hasPassiveEffect(attacker, 'piercing') && !state.winner) {
+                    const pierceDmg = attacker.atk - target.def;
+                    defenderOwner.lp = Math.max(0, defenderOwner.lp - pierceDmg);
+                    addLog(
+                        state,
+                        `⚡ Dano Perfurante de ${attacker.name}! ${defenderLabel} sofreu ${pierceDmg} de dano.`,
+                        'special'
+                    );
+                    specialEvents.push({
+                        kind: 'piercing',
+                        ownerKey: attackerKey,
+                        targetOwnerKey: defenderKey,
+                        slot: attackerSlot,
+                        targetSlot,
+                        value: pierceDmg,
+                        card: { ...attacker }
+                    });
+                }
+                if (
+                    dRes.destroyed &&
+                    !state.winner &&
+                    attackerOwner.monsterZone[attackerSlot] === attacker &&
+                    isSpecialEffectMatch(attacker, 'on_battle_win')
+                ) {
+                    executeMonsterSpecialEffect(state, attackerKey, attacker, 'on_battle_win', attackerSlot, specialEvents, 0);
+                }
             } else if (attacker.atk < target.def) {
                 const recoil = target.def - attacker.atk;
                 attackerOwner.lp = Math.max(0, attackerOwner.lp - recoil);
@@ -488,7 +778,7 @@
         }
 
         checkGameOver(state);
-        return { ok: true, negated: false, trap: activatedTrap, direct: false };
+        return { ok: true, negated: false, trap: activatedTrap, direct: false, specialEvents };
     }
 
     function hasUsableFieldSpell(player) {
@@ -750,6 +1040,8 @@
         const [card] = owner.graveyard.splice(graveyardIndex, 1);
         card.faceDown = false;
         card.hasAttacked = false;
+        card.specialEffectTriggered = false;
+        card.shieldUsed = false;
         delete card.position;
         delete card.summonedTurn;
         delete card.positionChangedTurn;
@@ -846,6 +1138,7 @@
             recoveredCard: null,
             revealedUntilTurn: null
         };
+        const specialEvents = [];
         let needsGraveyardChoice = false;
 
         if (optionId === 'draw_3') {
@@ -875,15 +1168,23 @@
         } else if (optionId === 'destroy_strongest') {
             const targetSlot = findStrongestMonsterSlot(state, victimKey);
             if (targetSlot !== null) {
-                const destroyed = destroyMonster(state, victimKey, targetSlot);
-                effectData.destroyedCard = destroyed;
-                effectData.destroyedSlot = targetSlot;
-                effectData.destroyedOwner = victimKey;
-                addLog(
-                    state,
-                    `💥 ${destroyed.name} (ATK ${destroyed.atk}) de ${victimName} foi destruído pela Reviravolta!`,
-                    'twist'
-                );
+                const dRes = tryDestroyMonster(state, victimKey, targetSlot, specialEvents, 0);
+                if (dRes.destroyed) {
+                    effectData.destroyedCard = dRes.card;
+                    effectData.destroyedSlot = targetSlot;
+                    effectData.destroyedOwner = victimKey;
+                    addLog(
+                        state,
+                        `💥 ${dRes.card.name} (ATK ${dRes.card.atk}) de ${victimName} foi destruído pela Reviravolta!`,
+                        'twist'
+                    );
+                } else {
+                    addLog(
+                        state,
+                        `🛡️ ${dRes.card.name} de ${victimName} usou seu Escudo e sobreviveu à Reviravolta!`,
+                        'twist'
+                    );
+                }
                 checkGameOver(state);
             } else {
                 addLog(
@@ -936,13 +1237,16 @@
             beneficiary,
             option,
             needsGraveyardChoice,
-            effectData
+            effectData,
+            specialEvents
         };
     }
 
     root.CardDuel.Rules = {
         findEmptySlot,
         getFieldMonsters,
+        hasPassiveEffect,
+        hasActiveShield,
         canSummonMonster,
         summonMonster,
         canChangePosition,

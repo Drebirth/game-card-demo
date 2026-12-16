@@ -58,11 +58,33 @@
     }
 
     function appendCardFrontContent(targetEl, card, opts) {
+        const cardsApi = root.CardDuel.Cards;
+        const specialMeta = (cardsApi && cardsApi.SPECIAL_EFFECT_META) || null;
         const header = el('div', 'card-header');
         header.appendChild(el('span', 'card-type-dot', TYPE_LABELS[card.type] || card.type));
-        if (card.type === 'monster' && opts.location === 'monster') {
-            const posBadge = el('span', 'card-pos-badge' + (card.position === 'DEF' ? ' is-def' : ''), card.position);
-            header.appendChild(posBadge);
+
+        if (card.type === 'monster') {
+            const badges = el('span', 'card-header-badges');
+            if (card.specialEffect) {
+                const tMeta = specialMeta && specialMeta.triggers[card.specialEffect.trigger];
+                const isActiveShield = card.specialEffect.action === 'shield_once' && !card.shieldUsed && opts.location === 'monster';
+                const spBadge = el(
+                    'span',
+                    'card-special-badge' + (isActiveShield ? ' is-shield' : ''),
+                    isActiveShield ? '🛡️' : ((tMeta && tMeta.icon) || '✦')
+                );
+                if (cardsApi && cardsApi.formatSpecialEffect) {
+                    spBadge.title = cardsApi.formatSpecialEffect(card.specialEffect, card) || 'Efeito Especial';
+                }
+                badges.appendChild(spBadge);
+            }
+            if (opts.location === 'monster') {
+                const posBadge = el('span', 'card-pos-badge' + (card.position === 'DEF' ? ' is-def' : ''), card.position);
+                badges.appendChild(posBadge);
+            }
+            if (badges.childNodes.length > 0) {
+                header.appendChild(badges);
+            }
         }
         targetEl.appendChild(header);
 
@@ -116,6 +138,9 @@
             }
 
             cardEl.classList.add('card-monster', 'card-defense-peek');
+            if (card.specialEffect) {
+                cardEl.classList.add('card-has-special');
+            }
 
             const frontFace = el('div', 'card-front-face');
             appendCardFrontContent(frontFace, card, opts);
@@ -148,6 +173,9 @@
         }
 
         cardEl.classList.add('card-' + card.type);
+        if (card.type === 'monster' && card.specialEffect) {
+            cardEl.classList.add('card-has-special');
+        }
         appendCardFrontContent(cardEl, card, opts);
 
         if (isDefenseMonster) {
@@ -471,6 +499,14 @@
             stats.appendChild(el('span', 'stat-atk', 'ATK ' + card.atk));
             stats.appendChild(el('span', 'stat-def', 'DEF ' + card.def));
             wrap.appendChild(stats);
+
+            const cardsApi = root.CardDuel.Cards;
+            if (card.specialEffect && cardsApi && cardsApi.formatSpecialEffect) {
+                const specialText = cardsApi.formatSpecialEffect(card.specialEffect, card);
+                if (specialText) {
+                    wrap.appendChild(el('div', 'inspector-special-box', specialText));
+                }
+            }
         }
 
         wrap.appendChild(el('p', 'inspector-desc', card.desc));

@@ -24,6 +24,25 @@ export const CARD_EFFECT_SPECS = {
     }
 };
 
+export const MONSTER_SPECIAL_EFFECT_SPECS = {
+    triggers: {
+        on_summon: ['draw_cards', 'heal_lp', 'damage_lp', 'buff_all_allies_atk', 'debuff_strongest_enemy_atk', 'destroy_strongest_enemy'],
+        on_destroy: ['draw_cards', 'heal_lp', 'damage_lp', 'buff_all_allies_atk', 'debuff_strongest_enemy_atk', 'destroy_strongest_enemy'],
+        on_battle_win: ['draw_cards', 'heal_lp', 'damage_lp', 'buff_all_allies_atk', 'debuff_strongest_enemy_atk', 'destroy_strongest_enemy'],
+        passive: ['piercing', 'shield_once']
+    },
+    actions: {
+        draw_cards: { requiresValue: true, min: 1, max: 3 },
+        heal_lp: { requiresValue: true, min: 100, max: 2000 },
+        damage_lp: { requiresValue: true, min: 100, max: 2000 },
+        buff_all_allies_atk: { requiresValue: true, min: 100, max: 1500 },
+        debuff_strongest_enemy_atk: { requiresValue: true, min: 100, max: 1500 },
+        destroy_strongest_enemy: { requiresValue: false, min: 0, max: 0 },
+        piercing: { requiresValue: false, min: 0, max: 0 },
+        shield_once: { requiresValue: false, min: 0, max: 0 }
+    }
+};
+
 const VALID_TYPES = new Set(['monster', 'spell', 'trap']);
 const VALID_RARITIES = new Set(['common', 'rare', 'epic']);
 const CODE_REGEX = /^[a-z0-9_]{3,40}$/;
@@ -72,6 +91,57 @@ function validateImageUrl(rawUrl) {
         return { ok: false, error: 'URL da imagem inválida (use http://, https:// ou caminho relativo /).' };
     }
     return { ok: true, value: trimmed };
+}
+
+export function validateMonsterSpecialEffect(rawSpecial) {
+    if (rawSpecial === undefined || rawSpecial === null || rawSpecial === '') {
+        return { ok: true, value: null };
+    }
+
+    let parsed = rawSpecial;
+    if (typeof rawSpecial === 'string') {
+        const trimmed = rawSpecial.trim();
+        if (!trimmed) return { ok: true, value: null };
+        try {
+            parsed = JSON.parse(trimmed);
+        } catch {
+            return { ok: false, error: 'Formato inválido para o efeito especial.' };
+        }
+    }
+
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return { ok: false, error: 'Efeito especial inválido.' };
+    }
+
+    const trigger = String(parsed.trigger || '').trim();
+    if (!trigger) {
+        return { ok: true, value: null };
+    }
+
+    const allowedActions = MONSTER_SPECIAL_EFFECT_SPECS.triggers[trigger];
+    if (!allowedActions) {
+        return { ok: false, error: 'Gatilho de efeito especial inválido.' };
+    }
+
+    const action = String(parsed.action || '').trim();
+    if (!allowedActions.includes(action)) {
+        return { ok: false, error: 'Ação de efeito especial não suportada para este gatilho.' };
+    }
+
+    const actionSpec = MONSTER_SPECIAL_EFFECT_SPECS.actions[action];
+    let value = 0;
+    if (actionSpec.requiresValue) {
+        const num = Number(parsed.value);
+        if (!Number.isInteger(num) || num < actionSpec.min || num > actionSpec.max) {
+            return {
+                ok: false,
+                error: `O valor do efeito especial deve ser um inteiro entre ${actionSpec.min} e ${actionSpec.max}.`
+            };
+        }
+        value = num;
+    }
+
+    return { ok: true, value: JSON.stringify({ trigger, action, value }) };
 }
 
 export function validateCardPayload(body) {
@@ -124,6 +194,7 @@ export function validateCardPayload(body) {
         effectValue: 0,
         needsTarget: null,
         triggerType: null,
+        specialEffect: null,
         icon,
         imageUrl: imgCheck.value,
         description
@@ -147,7 +218,23 @@ export function validateCardPayload(body) {
         }
         data.atk = atk;
         data.def = def;
+
+        const specialCheck = validateMonsterSpecialEffect(body?.specialEffect);
+        if (!specialCheck.ok) return specialCheck;
+        data.specialEffect = specialCheck.value;
     } else {
+        const hasSpecialPayload =
+            body?.specialEffect !== undefined &&
+            body?.specialEffect !== null &&
+            body?.specialEffect !== '' &&
+            !(typeof body.specialEffect === 'object' && !body.specialEffect.trigger);
+        if (hasSpecialPayload) {
+            return {
+                ok: false,
+                error: 'Efeitos especiais estão disponíveis apenas para cartas do tipo Monstro.'
+            };
+        }
+
         const effectType = String(body?.effectType || '').trim();
         const spec = CARD_EFFECT_SPECS[type][effectType];
         if (!spec) {

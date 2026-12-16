@@ -177,6 +177,14 @@
         scheduleTone(ctx, { type: 'sine', fromFreq: 784, toFreq: 784, start: 0.14, duration: 0.18, gain: 0.06 });
     }
 
+    function playSpecialEffect() {
+        const ctx = getContext();
+        if (!ctx) return;
+        scheduleTone(ctx, { type: 'triangle', fromFreq: 587, toFreq: 740, duration: 0.1, gain: 0.055 });
+        scheduleTone(ctx, { type: 'sine', fromFreq: 880, toFreq: 1175, start: 0.06, duration: 0.16, gain: 0.06 });
+        scheduleTone(ctx, { type: 'sine', fromFreq: 1175, toFreq: 1480, start: 0.12, duration: 0.18, gain: 0.045 });
+    }
+
     function playCardDraw() {
         const ctx = getContext();
         if (!ctx) return;
@@ -211,6 +219,7 @@
         playTrapAlert,
         playSpell,
         playHeal,
+        playSpecialEffect,
         playCardDraw
     };
 })();

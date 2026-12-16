@@ -145,6 +145,17 @@
                 stats.className = 'collection-stats';
                 stats.innerHTML = `<span class="stat-atk">ATK ${card.atk}</span><span class="stat-def">DEF ${card.def}</span>`;
                 body.appendChild(stats);
+
+                const cardsApi = root.CardDuel.Cards;
+                const specialText = card.specialEffect && cardsApi && cardsApi.formatSpecialEffect
+                    ? cardsApi.formatSpecialEffect(card.specialEffect)
+                    : null;
+                if (specialText) {
+                    const pill = document.createElement('div');
+                    pill.className = 'collection-special-pill';
+                    pill.textContent = specialText;
+                    body.appendChild(pill);
+                }
             } else {
                 const desc = document.createElement('div');
                 desc.className = 'collection-desc';

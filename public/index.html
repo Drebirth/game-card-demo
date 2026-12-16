@@ -211,6 +211,27 @@
                         </div>
                     </div>
 
+                    <div id="studio-monster-special-fields" class="studio-special-box">
+                        <div class="form-field">
+                            <label for="studio-field-special-trigger">Efeito Especial (opcional)</label>
+                            <select id="studio-field-special-trigger">
+                                <option value="">Nenhum (sem efeito especial)</option>
+                                <option value="on_summon">⚡ Ao Invocar / Revelar</option>
+                                <option value="on_destroy">💀 Ao ser Destruído</option>
+                                <option value="on_battle_win">🏆 Ao Vencer Combate</option>
+                                <option value="passive">🛡️ Passivo em Campo</option>
+                            </select>
+                        </div>
+                        <div id="studio-special-action-field" class="form-field hidden">
+                            <label for="studio-field-special-action">Habilidade Especial</label>
+                            <select id="studio-field-special-action"></select>
+                        </div>
+                        <div id="studio-special-value-field" class="form-field hidden">
+                            <label id="studio-special-value-label" for="studio-field-special-value">Valor do Efeito</label>
+                            <input id="studio-field-special-value" type="number" min="1" max="2000" step="100" value="500" />
+                        </div>
+                    </div>
+
                     <div id="studio-effect-fields" class="studio-effect-fields hidden">
                         <div class="form-field">
                             <label for="studio-field-effect-type">Efeito</label>

@@ -63,6 +63,27 @@ export function sanitizeUser(user) {
     };
 }
 
+export function parseSpecialEffect(raw) {
+    if (!raw) return null;
+    let parsed = raw;
+    if (typeof raw === 'string') {
+        try {
+            parsed = JSON.parse(raw);
+        } catch {
+            return null;
+        }
+    }
+    if (!parsed || typeof parsed !== 'object') return null;
+    const trigger = typeof parsed.trigger === 'string' ? parsed.trigger.trim() : '';
+    const action = typeof parsed.action === 'string' ? parsed.action.trim() : '';
+    if (!trigger || !action) return null;
+    return {
+        trigger,
+        action,
+        value: Number.isFinite(Number(parsed.value)) ? Number(parsed.value) : 0
+    };
+}
+
 export function mapCard(card) {
     if (!card) return null;
     return {
@@ -77,6 +98,7 @@ export function mapCard(card) {
         value: card.effectValue,
         needsTarget: card.needsTarget,
         trigger: card.triggerType,
+        specialEffect: parseSpecialEffect(card.specialEffect),
         icon: card.icon,
         imageUrl: card.imageUrl,
         desc: card.description

@@ -67,6 +67,20 @@
         BGM.setCritical(isCritical);
     }
 
+    async function playSpecialEventsSequence(events, isStale) {
+        if (!state || !Array.isArray(events) || events.length === 0) return;
+        const { Renderer, VFX } = getApis();
+        Renderer.render(state);
+        syncBattleMusicState();
+        if (VFX && VFX.playSpecialEvents) {
+            await VFX.playSpecialEvents(events, state, isStale);
+        }
+        if (!isStale()) {
+            Renderer.render(state);
+            syncBattleMusicState();
+        }
+    }
+
     function showView(viewId) {
         const views = ['view-auth', 'view-lobby', 'view-cards-studio', 'view-arena'];
         for (let i = 0; i < views.length; i++) {
@@ -416,6 +430,11 @@
                 if (isStale()) return;
             }
 
+            if (result.specialEvents && result.specialEvents.length > 0) {
+                await playSpecialEventsSequence(result.specialEvents, isStale);
+                if (isStale()) return;
+            }
+
             if (result.needsGraveyardChoice && state.players.player.graveyard.length > 0) {
                 const pickedIdx = await askPlayerGraveyardCard(state.players.player.graveyard);
                 if (isStale()) return;
@@ -451,10 +470,28 @@
                         label: 'Invocar em Ataque (ATK ' + card.atk + ')',
                         className: 'btn-combat',
                         disabled: !check.ok,
-                        onClick: () => {
+                        onClick: async () => {
+                            const capturedGen = duelGeneration;
+                            const isStale = () => capturedGen !== duelGeneration;
                             const res = Rules.summonMonster(state, 'player', handIndex, 'ATK');
                             Renderer.render(state);
-                            if (res.ok) VFX.playSummonEffect('player', res.slot);
+                            if (!res.ok) return;
+                            VFX.playSummonEffect('player', res.slot);
+                            if (res.specialEvents && res.specialEvents.length > 0) {
+                                state.isBusy = true;
+                                Renderer.render(state);
+                                try {
+                                    await playSpecialEventsSequence(res.specialEvents, isStale);
+                                    if (!isStale()) {
+                                        await syncDuelOutcomeIfNeeded();
+                                    }
+                                } finally {
+                                    if (!isStale()) {
+                                        state.isBusy = false;
+                                        Renderer.render(state);
+                                    }
+                                }
+                            }
                         }
                     },
                     {
@@ -545,12 +582,29 @@
                         label: 'Mudar para ' + nextPos,
                         className: 'btn-primary',
                         disabled: !check.ok,
-                        onClick: () => {
-                            Rules.changeMonsterPosition(state, 'player', slotIndex);
+                        onClick: async () => {
+                            const capturedGen = duelGeneration;
+                            const isStale = () => capturedGen !== duelGeneration;
+                            const res = Rules.changeMonsterPosition(state, 'player', slotIndex);
                             if (isHiddenDefenseMonster(monster) && state.inspectedCard === monster) {
                                 state.inspectedCard = null;
                             }
                             Renderer.render(state);
+                            if (res.ok && res.specialEvents && res.specialEvents.length > 0) {
+                                state.isBusy = true;
+                                Renderer.render(state);
+                                try {
+                                    await playSpecialEventsSequence(res.specialEvents, isStale);
+                                    if (!isStale()) {
+                                        await syncDuelOutcomeIfNeeded();
+                                    }
+                                } finally {
+                                    if (!isStale()) {
+                                        state.isBusy = false;
+                                        Renderer.render(state);
+                                    }
+                                }
+                            }
                         }
                     }
                 ]
@@ -630,6 +684,10 @@
             syncBattleMusicState();
             if (res.ok) {
                 VFX.playSpellAfter('player', card, targetSlot);
+                if (res.specialEvents && res.specialEvents.length > 0) {
+                    await playSpecialEventsSequence(res.specialEvents, isStale);
+                    if (isStale()) return;
+                }
             }
             await VFX.wait(280);
             await syncDuelOutcomeIfNeeded();
@@ -683,6 +741,10 @@
             Renderer.render(state);
             syncBattleMusicState();
             await VFX.playAttackAfter('player', attackerSlot, targetSlot, preSnapshot, res, state);
+            if (res.ok && res.specialEvents && res.specialEvents.length > 0) {
+                await playSpecialEventsSequence(res.specialEvents, isStale);
+                if (isStale()) return;
+            }
             await VFX.wait(260);
             await syncDuelOutcomeIfNeeded();
         } finally {
@@ -887,6 +949,7 @@
                     VFX.playAttackAfter('npc', attackerSlot, targetSlot, preSnapshot, res, state),
                 onNpcTwist: optionId => runTwistSequence('npc', optionId),
                 onAfterDraw: (ownerKey, count) => VFX.playDrawAnimation(ownerKey, count, isStale),
+                onSpecialEvents: events => playSpecialEventsSequence(events, isStale),
                 delay: ms => VFX.wait(ms),
                 isStale
             });

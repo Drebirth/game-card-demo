@@ -465,6 +465,7 @@ export async function seedDatabase(prisma) {
                 effectValue: c.effect_value || 0,
                 needsTarget: c.needs_target || null,
                 triggerType: c.trigger_type || null,
+                specialEffect: c.specialEffect ? JSON.stringify(c.specialEffect) : null,
                 icon: c.icon || '✦',
                 description: c.description
             };

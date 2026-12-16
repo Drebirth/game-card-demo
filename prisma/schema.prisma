@@ -33,9 +33,10 @@ model Card {
   def         Int     @default(0)
   effectType  String? @map("effect_type")
   effectValue Int     @default(0) @map("effect_value")
-  needsTarget String? @map("needs_target")
-  triggerType String? @map("trigger_type")
-  icon        String  @default("✦")
+  needsTarget   String? @map("needs_target")
+  triggerType   String? @map("trigger_type")
+  specialEffect String? @map("special_effect")
+  icon          String  @default("✦")
   imageUrl    String? @map("image_url")
   description String
 

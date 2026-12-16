@@ -16,7 +16,8 @@
         heal: '#4ade80',
         damage: '#f87171',
         destroy: '#fb7185',
-        shield: '#60a5fa'
+        shield: '#60a5fa',
+        special: '#f59e0b'
     };
 
     let canvasEl = null;
@@ -1202,6 +1203,113 @@
         }
     }
 
+    async function playSpecialEvents(events, _state, isStale) {
+        const staleCheck = isStale || function () { return false; };
+        if (!Array.isArray(events) || events.length === 0 || !hasDom()) return;
+
+        const sfx = getSfx();
+        const cardsApi = root.CardDuel.Cards;
+
+        for (let i = 0; i < events.length; i++) {
+            if (staleCheck()) return;
+            const ev = events[i];
+            if (!ev) continue;
+
+            if (ev.kind === 'shield_block') {
+                if (sfx) sfx.playShieldBlock();
+                const slotEl = getMonsterSlotEl(ev.ownerKey, ev.slot);
+                pulseClass(slotEl, 'vfx-slot-shield', 620);
+                const pos = getCenter(slotEl);
+                spawnShieldBarrier(pos.x, pos.y);
+                spawnImpactBurst(pos.x, pos.y, 'shield');
+                spawnFloatingText(pos.x, pos.y - 18, '🛡️ ESCUDO!', 'shield');
+                playBanner(
+                    { ...ev.card, desc: 'Escudo Único absorveu a destruição!' },
+                    'ESCUDO ATIVADO!',
+                    'special',
+                    560
+                );
+                await wait(340);
+                continue;
+            }
+
+            if (ev.kind === 'piercing') {
+                if (sfx) sfx.playImpact(true);
+                const targetHud = getHudEl(ev.targetOwnerKey);
+                pulseClass(targetHud, 'vfx-hud-damage', 540);
+                const pos = getCenter(getLpEl(ev.targetOwnerKey) || targetHud);
+                spawnImpactBurst(pos.x, pos.y, 'damage');
+                spawnFloatingText(pos.x, pos.y - 14, `⚡ -${ev.value} PERFURANTE`, 'damage');
+                await wait(240);
+                continue;
+            }
+
+            if (ev.kind === 'special_effect') {
+                if (ev.action === 'heal_lp') {
+                    if (sfx) sfx.playHeal();
+                } else if (sfx) {
+                    if (sfx.playSpecialEffect) sfx.playSpecialEffect();
+                    else sfx.playSpell();
+                }
+
+                const summary =
+                    (cardsApi && cardsApi.formatSpecialEffect && ev.card && cardsApi.formatSpecialEffect(ev.card.specialEffect)) ||
+                    (ev.card && ev.card.desc) ||
+                    '';
+                playBanner({ ...ev.card, desc: summary }, 'EFEITO ESPECIAL!', 'special', 640);
+
+                const slotEl = getMonsterSlotEl(ev.ownerKey, ev.slot);
+                if (slotEl) {
+                    pulseClass(slotEl, 'vfx-slot-special', 620);
+                }
+                const originPos = getCenter(slotEl || getHudEl(ev.ownerKey));
+
+                if (ev.action === 'heal_lp') {
+                    const hudEl = getHudEl(ev.ownerKey);
+                    pulseClass(hudEl, 'vfx-hud-heal', 600);
+                    const pos = getCenter(getLpEl(ev.ownerKey) || hudEl);
+                    spawnImpactBurst(pos.x, pos.y, 'heal');
+                    spawnFloatingText(pos.x, pos.y - 12, `+${ev.value} PV`, 'heal');
+                } else if (ev.action === 'damage_lp') {
+                    const targetHud = getHudEl(ev.targetOwnerKey);
+                    const pos = getCenter(getLpEl(ev.targetOwnerKey) || targetHud);
+                    spawnBeam(originPos.x, originPos.y, pos.x, pos.y, 'special', 280);
+                    pulseClass(targetHud, 'vfx-hud-damage', 560);
+                    spawnImpactBurst(pos.x, pos.y, 'damage');
+                    spawnFloatingText(pos.x, pos.y - 12, `-${ev.value} PV`, 'damage');
+                    shakeArena();
+                } else if (ev.action === 'buff_all_allies_atk') {
+                    const slots = ev.affectedSlots || [];
+                    for (let s = 0; s < slots.length; s++) {
+                        const allyEl = getMonsterSlotEl(ev.ownerKey, slots[s]);
+                        pulseClass(allyEl, 'vfx-slot-buff', 620);
+                        const pos = getCenter(allyEl);
+                        spawnImpactBurst(pos.x, pos.y, 'special');
+                        spawnFloatingText(pos.x, pos.y - 14, `+${ev.value} ATK`, 'buff');
+                    }
+                } else if (ev.action === 'debuff_strongest_enemy_atk' && ev.targetSlot !== null && ev.targetSlot !== undefined) {
+                    const tSlotEl = getMonsterSlotEl(ev.targetOwnerKey, ev.targetSlot);
+                    const pos = getCenter(tSlotEl);
+                    spawnBeam(originPos.x, originPos.y, pos.x, pos.y, 'trap', 260);
+                    spawnImpactBurst(pos.x, pos.y, 'trap');
+                    spawnFloatingText(pos.x, pos.y - 14, `-${ev.value} ATK`, 'damage');
+                } else if (ev.action === 'destroy_strongest_enemy' && ev.targetSlot !== null && ev.targetSlot !== undefined && ev.destroyed) {
+                    const pos = getCenter(getMonsterSlotEl(ev.targetOwnerKey, ev.targetSlot));
+                    spawnBeam(originPos.x, originPos.y, pos.x, pos.y, 'destroy', 260);
+                    if (sfx) sfx.playShatter();
+                    spawnCanvasShatter(pos.x, pos.y, 'destroy', 18);
+                    spawnImpactBurst(pos.x, pos.y, 'destroy');
+                    spawnFloatingText(pos.x, pos.y - 14, 'DESTRUÍDO!', 'destroy');
+                    shakeArena();
+                } else if (ev.action === 'draw_cards' && ev.drawnCount > 0) {
+                    await playDrawAnimation(ev.ownerKey, ev.drawnCount, staleCheck);
+                }
+
+                await wait(ev.action === 'draw_cards' ? 180 : 380);
+            }
+        }
+    }
+
     root.CardDuel.VFX = {
         getSpeedMultiplier,
         toggleSpeed,
@@ -1218,6 +1326,7 @@
         playOpeningDeal,
         playBanner,
         playTwistEffect,
+        playSpecialEvents,
         spawnBeam,
         spawnImpactBurst,
         spawnFloatingText

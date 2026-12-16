@@ -90,6 +90,43 @@
         return null;
     }
 
+    function hasImmediateOnSummonValue(card, state) {
+        if (!card || !card.specialEffect || card.specialEffect.trigger !== 'on_summon') return false;
+        const Rules = root.CardDuel.Rules;
+        const playerHasMonsters = Rules.getFieldMonsters(state, 'player').length > 0;
+        const { action } = card.specialEffect;
+        if (action === 'draw_cards' || action === 'heal_lp' || action === 'damage_lp' || action === 'buff_all_allies_atk') {
+            return true;
+        }
+        if ((action === 'destroy_strongest_enemy' || action === 'debuff_strongest_enemy_atk') && playerHasMonsters) {
+            return true;
+        }
+        return false;
+    }
+
+    function scoreMonsterSpecialSummon(card, state, npcFieldCount) {
+        if (!card || !card.specialEffect) return 0;
+        const Rules = root.CardDuel.Rules;
+        const playerMonsters = Rules.getFieldMonsters(state, 'player');
+        const { trigger, action, value } = card.specialEffect;
+        const v = Number(value) || 0;
+
+        if (trigger === 'passive') {
+            if (action === 'shield_once') return 320;
+            if (action === 'piercing') return 180;
+            return 0;
+        }
+
+        const mult = trigger === 'on_summon' ? 1 : (trigger === 'on_battle_win' ? 0.6 : 0.45);
+        if (action === 'draw_cards') return Math.round(v * 260 * mult);
+        if (action === 'heal_lp') return Math.round(v * 0.35 * mult);
+        if (action === 'damage_lp') return Math.round(v * 0.55 * mult);
+        if (action === 'buff_all_allies_atk') return Math.round(v * (npcFieldCount + 1) * 0.55 * mult);
+        if (action === 'destroy_strongest_enemy') return playerMonsters.length > 0 ? Math.round(580 * mult) : 0;
+        if (action === 'debuff_strongest_enemy_atk') return playerMonsters.length > 0 ? Math.round(v * 0.45 * mult) : 0;
+        return 0;
+    }
+
     function pickBestMonsterToSummon(state) {
         const Rules = root.CardDuel.Rules;
         const profile = getAiProfile(state);
@@ -102,10 +139,21 @@
         }
         if (handMonsters.length === 0) return null;
 
-        const byAtk = handMonsters.slice().sort((a, b) => b.card.atk - a.card.atk);
+        const npcFieldCount = Rules.getFieldMonsters(state, 'npc').length;
+        const byAtk = handMonsters.slice().sort((a, b) => {
+            const scoreA = a.card.atk + scoreMonsterSpecialSummon(a.card, state, npcFieldCount);
+            const scoreB = b.card.atk + scoreMonsterSpecialSummon(b.card, state, npcFieldCount);
+            if (scoreB !== scoreA) return scoreB - scoreA;
+            return b.card.atk - a.card.atk;
+        });
         const byDef = handMonsters.slice().sort((a, b) => b.card.def - a.card.def);
         const playerMaxAtk = getHighestPlayerAtk(state);
-        const npcFieldCount = Rules.getFieldMonsters(state, 'npc').length;
+
+        if (hasImmediateOnSummonValue(byAtk[0].card, state)) {
+            if (byAtk[0].card.atk >= 1000 || byAtk[0].card.atk >= byAtk[0].card.def || profile === 'aggressive') {
+                return { handIndex: byAtk[0].index, position: 'ATK' };
+            }
+        }
 
         if (profile === 'aggressive') {
             let maxBuff = 0;
@@ -288,22 +336,44 @@
         }
 
         // Procura melhor ataque vantajoso entre todos os atacantes disponíveis
+        const profile = getAiProfile(state);
         let bestMove = null;
         let bestScore = -Infinity;
 
         for (let i = 0; i < npcMonsters.length; i++) {
             const attacker = npcMonsters[i];
+            const battleWinBonus =
+                attacker.card.specialEffect && attacker.card.specialEffect.trigger === 'on_battle_win'
+                    ? 150
+                    : 0;
+            const hasPiercing = Rules.hasPassiveEffect && Rules.hasPassiveEffect(attacker.card, 'piercing');
+
             for (let j = 0; j < playerMonsters.length; j++) {
                 const target = playerMonsters[j];
+                let targetPenalty = 0;
+                if (!target.card.faceDown) {
+                    if (Rules.hasActiveShield && Rules.hasActiveShield(target.card)) {
+                        targetPenalty += 350;
+                    }
+                    if (
+                        profile === 'tactical' &&
+                        target.card.specialEffect &&
+                        target.card.specialEffect.trigger === 'on_destroy' &&
+                        ['destroy_strongest_enemy', 'damage_lp', 'draw_cards'].includes(target.card.specialEffect.action)
+                    ) {
+                        targetPenalty += 220;
+                    }
+                }
+
                 if (target.card.position === 'ATK') {
                     if (attacker.card.atk > target.card.atk) {
-                        const score = 1000 + (attacker.card.atk - target.card.atk) + target.card.atk;
+                        const score = 1000 + (attacker.card.atk - target.card.atk) + target.card.atk + battleWinBonus - targetPenalty;
                         if (score > bestScore) {
                             bestScore = score;
                             bestMove = { attackerSlot: attacker.slot, targetSlot: target.slot };
                         }
                     } else if (attacker.card.atk === target.card.atk && npcMonsters.length > 1) {
-                        const score = 200 + target.card.atk;
+                        const score = 200 + target.card.atk - targetPenalty;
                         if (score > bestScore) {
                             bestScore = score;
                             bestMove = { attackerSlot: attacker.slot, targetSlot: target.slot };
@@ -319,7 +389,8 @@
                     }
                 } else {
                     if (attacker.card.atk > target.card.def) {
-                        const score = 500 + target.card.def;
+                        const pierceBonus = hasPiercing ? (attacker.card.atk - target.card.def) : 0;
+                        const score = 500 + target.card.def + pierceBonus + battleWinBonus - targetPenalty;
                         if (score > bestScore) {
                             bestScore = score;
                             bestMove = { attackerSlot: attacker.slot, targetSlot: target.slot };
@@ -349,6 +420,7 @@
         const onAfterAttack = callbacks.onAfterAttack || null;
         const onNpcTwist = callbacks.onNpcTwist || null;
         const onAfterDraw = callbacks.onAfterDraw || null;
+        const onSpecialEvents = callbacks.onSpecialEvents || null;
 
         if (state.winner || state.activePlayer !== 'npc') return;
 
@@ -383,6 +455,10 @@
             const summonRes = Rules.summonMonster(state, 'npc', summonChoice.handIndex, summonChoice.position);
             onUpdate();
             if (summonRes.ok) onAfterSummon(summonRes.slot);
+            if (summonRes.ok && summonRes.specialEvents && summonRes.specialEvents.length > 0 && onSpecialEvents) {
+                await onSpecialEvents(summonRes.specialEvents);
+                if (isStale() || state.winner) return;
+            }
             await delay(650);
             if (isStale() || state.winner) return;
         }
@@ -399,6 +475,10 @@
             const spellRes = Rules.activateSpell(state, 'npc', spellAction.source, spellAction.index, targetSlot);
             onUpdate();
             if (spellRes.ok) onAfterSpell(spellCard, targetSlot);
+            if (spellRes.ok && spellRes.specialEvents && spellRes.specialEvents.length > 0 && onSpecialEvents) {
+                await onSpecialEvents(spellRes.specialEvents);
+                if (isStale() || state.winner) return;
+            }
             await delay(650);
             if (isStale() || state.winner) return;
             spellAction = pickNextSpellAction(state);
@@ -415,8 +495,12 @@
                     return p.card.position === 'ATK' ? m.card.atk > p.card.atk : m.card.atk > p.card.def;
                 });
                 if (canBeatAny) {
-                    Rules.changeMonsterPosition(state, 'npc', m.slot);
+                    const posRes = Rules.changeMonsterPosition(state, 'npc', m.slot);
                     onUpdate();
+                    if (posRes.ok && posRes.specialEvents && posRes.specialEvents.length > 0 && onSpecialEvents) {
+                        await onSpecialEvents(posRes.specialEvents);
+                        if (isStale() || state.winner) return;
+                    }
                     await delay(550);
                     if (isStale() || state.winner) return;
                 }
@@ -483,6 +567,10 @@
                 onUpdate();
                 if (onAfterAttack) {
                     await onAfterAttack(move.attackerSlot, move.targetSlot, preSnapshot, atkRes);
+                    if (isStale() || state.winner) return;
+                }
+                if (atkRes.ok && atkRes.specialEvents && atkRes.specialEvents.length > 0 && onSpecialEvents) {
+                    await onSpecialEvents(atkRes.specialEvents);
                     if (isStale() || state.winner) return;
                 }
                 await delay(700);

@@ -193,6 +193,148 @@
         }
     ];
 
+    const SPECIAL_EFFECT_META = {
+        triggers: {
+            on_summon: {
+                label: 'Ao Invocar / Revelar',
+                shortLabel: 'Invocar',
+                icon: '⚡',
+                actions: ['draw_cards', 'heal_lp', 'damage_lp', 'buff_all_allies_atk', 'debuff_strongest_enemy_atk', 'destroy_strongest_enemy']
+            },
+            on_destroy: {
+                label: 'Ao ser Destruído',
+                shortLabel: 'Destruição',
+                icon: '💀',
+                actions: ['draw_cards', 'heal_lp', 'damage_lp', 'buff_all_allies_atk', 'debuff_strongest_enemy_atk', 'destroy_strongest_enemy']
+            },
+            on_battle_win: {
+                label: 'Ao Vencer Combate',
+                shortLabel: 'Vitória',
+                icon: '🏆',
+                actions: ['draw_cards', 'heal_lp', 'damage_lp', 'buff_all_allies_atk', 'debuff_strongest_enemy_atk', 'destroy_strongest_enemy']
+            },
+            passive: {
+                label: 'Passivo em Campo',
+                shortLabel: 'Passivo',
+                icon: '🛡️',
+                actions: ['piercing', 'shield_once']
+            }
+        },
+        actions: {
+            draw_cards: {
+                label: 'Comprar cartas',
+                valueLabel: 'Quantidade de cartas (1–3)',
+                requiresValue: true,
+                min: 1,
+                max: 3,
+                step: 1,
+                defaultVal: 1,
+                format: v => `Comprar ${v} carta${v > 1 ? 's' : ''}`
+            },
+            heal_lp: {
+                label: 'Recuperar PV',
+                valueLabel: 'PV recuperados (100–2000)',
+                requiresValue: true,
+                min: 100,
+                max: 2000,
+                step: 100,
+                defaultVal: 500,
+                format: v => `Recuperar +${v} PV`
+            },
+            damage_lp: {
+                label: 'Dano direto nos PV inimigos',
+                valueLabel: 'Dano direto (100–2000)',
+                requiresValue: true,
+                min: 100,
+                max: 2000,
+                step: 100,
+                defaultVal: 500,
+                format: v => `Causar ${v} de dano nos PV`
+            },
+            buff_all_allies_atk: {
+                label: 'Aumentar ATK de todos aliados',
+                valueLabel: 'Bônus de ATK (100–1500)',
+                requiresValue: true,
+                min: 100,
+                max: 1500,
+                step: 100,
+                defaultVal: 300,
+                format: v => `+${v} ATK para todos aliados`
+            },
+            debuff_strongest_enemy_atk: {
+                label: 'Reduzir ATK do inimigo mais forte',
+                valueLabel: 'Redução de ATK (100–1500)',
+                requiresValue: true,
+                min: 100,
+                max: 1500,
+                step: 100,
+                defaultVal: 400,
+                format: v => `-${v} ATK no inimigo mais forte`
+            },
+            destroy_strongest_enemy: {
+                label: 'Destruir monstro inimigo mais forte',
+                valueLabel: '',
+                requiresValue: false,
+                min: 0,
+                max: 0,
+                step: 0,
+                defaultVal: 0,
+                format: () => 'Destruir o monstro inimigo mais forte'
+            },
+            piercing: {
+                label: 'Dano Perfurante (contra Defesa)',
+                valueLabel: '',
+                requiresValue: false,
+                min: 0,
+                max: 0,
+                step: 0,
+                defaultVal: 0,
+                format: () => 'Dano Perfurante (ATK - DEF nos PV)'
+            },
+            shield_once: {
+                label: 'Escudo Único (bloqueia 1ª destruição)',
+                valueLabel: '',
+                requiresValue: false,
+                min: 0,
+                max: 0,
+                step: 0,
+                defaultVal: 0,
+                format: () => 'Escudo Único (bloqueia 1ª destruição)'
+            }
+        }
+    };
+
+    function cloneSpecialEffect(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        const trigger = typeof raw.trigger === 'string' ? raw.trigger.trim() : '';
+        const action = typeof raw.action === 'string' ? raw.action.trim() : '';
+        if (!trigger || !action) return null;
+        return {
+            trigger,
+            action,
+            value: Number.isFinite(Number(raw.value)) ? Number(raw.value) : 0
+        };
+    }
+
+    function formatSpecialEffect(specialEffect, runtimeCard = null) {
+        const fx = cloneSpecialEffect(specialEffect);
+        if (!fx) return null;
+        const tMeta = SPECIAL_EFFECT_META.triggers[fx.trigger];
+        const aMeta = SPECIAL_EFFECT_META.actions[fx.action];
+        const icon = (tMeta && tMeta.icon) || '✦';
+        const trigText = (tMeta && tMeta.label) || fx.trigger;
+        const actText = aMeta ? aMeta.format(fx.value) : fx.action;
+
+        let suffix = '';
+        if (runtimeCard && fx.action === 'shield_once') {
+            suffix = runtimeCard.shieldUsed ? ' (Consumido)' : ' (Ativo)';
+        } else if (runtimeCard && fx.trigger === 'on_summon' && runtimeCard.specialEffectTriggered) {
+            suffix = ' (Já ativado)';
+        }
+
+        return `${icon} ${trigText}: ${actText}${suffix}`;
+    }
+
     let nextInstanceCounter = 1;
 
     /**
@@ -230,6 +372,9 @@
             instance.def = template.def;
             instance.baseAtk = template.atk;
             instance.baseDef = template.def;
+            instance.specialEffect = cloneSpecialEffect(template.specialEffect);
+            instance.specialEffectTriggered = false;
+            instance.shieldUsed = false;
         } else if (template.type === 'spell') {
             instance.effectType = template.effectType;
             instance.value = template.value;
@@ -265,6 +410,8 @@
         SPELL_POOL,
         TRAP_POOL,
         NPC_PROFILES,
+        SPECIAL_EFFECT_META,
+        formatSpecialEffect,
         shuffle,
         createCardInstance,
         buildDeckInstances,
