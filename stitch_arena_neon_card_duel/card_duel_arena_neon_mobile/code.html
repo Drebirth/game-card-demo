@@ -1,0 +1,673 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CARD DUEL — ARENA NEON (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'ground': '#070b14',
+        'surface': '#101728',
+        'surface-slot': '#0b1120',
+        'surface-elevated': '#162036',
+        'on-surface': '#f1f5f9',
+        'on-surface-muted': '#94a3b8',
+        'outline': '#334155',
+        'outline-subtle': '#1e293b',
+        'primary': '#06b6d4',
+        'primary-bright': '#38bdf8',
+        'primary-deep': '#0284c7',
+        'on-primary': '#070b14',
+        'primary-container': '#082f49',
+        'on-primary-container': '#e0f2fe',
+        'secondary': '#f59e0b',
+        'secondary-deep': '#d97706',
+        'on-secondary': '#070b14',
+        'secondary-container': '#451a03',
+        'on-secondary-container': '#fef3c7',
+        'tertiary': '#d946ef',
+        'tertiary-purple': '#a855f7',
+        'on-tertiary': '#070b14',
+        'tertiary-container': '#3b0764',
+        'on-tertiary-container': '#fae8ff',
+        'success': '#22c55e',
+        'on-success': '#070b14',
+        'danger': '#ef4444',
+        'on-danger': '#070b14',
+        'warning': '#fbbf24',
+        'on-warning': '#070b14',
+      },
+      borderRadius: {
+        'xs': '6px',
+        'sm': '10px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Chivo Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'headline-sm': ['16px', { lineHeight: '22px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'body-md': ['13px', { lineHeight: '19px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.04em', fontWeight: '600' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '600' }],
+        'mono-sm': ['10px', { lineHeight: '13px', letterSpacing: '0.03em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '140ms',
+        'card-focus': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'card-focus': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'card-focus': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Chivo+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    .arena-canvas {
+      background-color: #070b14;
+      background-image:
+        radial-gradient(circle at 10% 6%, rgba(6, 182, 212, 0.12) 0%, transparent 45%),
+        radial-gradient(circle at 90% 94%, rgba(217, 70, 239, 0.12) 0%, transparent 45%);
+    }
+
+    .neon-panel {
+      background-color: #101728;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px;
+      box-shadow: 0 12px 28px rgba(2, 6, 23, 0.65);
+    }
+
+    .hud-opponent {
+      border-left: 3px solid #d946ef;
+    }
+
+    .hud-player {
+      border-left: 3px solid #06b6d4;
+    }
+
+    .grad-monster {
+      background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
+    }
+    .grad-spell {
+      background: linear-gradient(135deg, #0284c7 0%, #06b6d4 100%);
+    }
+    .grad-trap {
+      background: linear-gradient(135deg, #a855f7 0%, #d946ef 100%);
+    }
+    .grad-reviravolta {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.25) 0%, rgba(245, 158, 11, 0.22) 100%);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.28);
+    }
+
+    .hp-trail-opponent {
+      background: linear-gradient(90deg, #a855f7 0%, #d946ef 70%, #f0abfc 100%);
+      box-shadow: 0 0 10px rgba(217, 70, 239, 0.55);
+    }
+    .hp-trail-player {
+      background: linear-gradient(90deg, #0284c7 0%, #06b6d4 70%, #38bdf8 100%);
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.55);
+    }
+
+    .glow-monster {
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.22);
+    }
+    .glow-spell {
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.22);
+    }
+    .glow-trap {
+      box-shadow: 0 0 12px rgba(217, 70, 239, 0.22);
+    }
+    .card-selected {
+      box-shadow: 0 0 0 2px #38bdf8, 0 0 14px rgba(56, 189, 248, 0.45);
+    }
+
+    .hand-scroll::-webkit-scrollbar {
+      height: 4px;
+    }
+    .hand-scroll::-webkit-scrollbar-track {
+      background: #0b1120;
+      border-radius: 9999px;
+    }
+    .hand-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.28);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="arena-canvas text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto p-2.5 flex flex-col gap-2" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. TOPBAR COMPACTA MOBILE -->
+    <header class="neon-panel px-3 py-2 flex flex-col gap-2">
+      <!-- Linha 1: Marca + Controles rápidos -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Arena conectada" class="inline-block w-2 h-2 rounded-full bg-primary-bright shadow-[0_0_8px_#38bdf8] shrink-0"></span>
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface font-bold truncate">
+            CARD DUEL
+          </h1>
+          <span class="px-2 py-0.5 rounded-full bg-primary-container text-primary-bright border border-primary/40 font-mono text-mono-sm uppercase shrink-0">
+            NEON
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btn-speed" class="px-2 py-1 rounded-full bg-surface-slot border border-outline text-on-surface font-mono text-mono-sm inline-flex items-center gap-0.5" aria-label="Velocidade da animação">
+            <span class="material-symbols-outlined text-xs text-warning" aria-hidden="true">bolt</span>
+            <span id="speed-label">1x</span>
+          </button>
+          <button type="button" id="btn-sfx" aria-label="Alternar som" class="w-7 h-7 rounded-full bg-surface-slot border border-outline text-on-surface flex items-center justify-center">
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">volume_up</span>
+          </button>
+          <button type="button" aria-label="Render-se" class="w-7 h-7 rounded-full bg-surface-slot border border-danger/40 text-danger flex items-center justify-center" title="Render-se">
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">flag</span>
+          </button>
+          <button type="button" aria-label="Voltar ao Lobby" class="px-2 py-1 rounded-full bg-surface-slot border border-outline text-on-surface font-label text-label-sm">
+            Lobby
+          </button>
+        </div>
+      </div>
+
+      <!-- Linha 2: Badges de Turno, Fase, Reviravolta e Sala -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="px-2 py-0.5 rounded-full bg-surface-slot border border-outline text-on-surface font-mono text-mono-sm">
+          Turno 5
+        </span>
+        <span class="px-2 py-0.5 rounded-full bg-primary-container/70 border border-primary/40 text-on-primary-container font-label text-label-sm">
+          Fase Principal
+        </span>
+        <span class="px-2 py-0.5 rounded-full grad-reviravolta text-warning font-label text-label-sm inline-flex items-center gap-1">
+          <span class="material-symbols-outlined text-xs" aria-hidden="true">casino</span>
+          <span>Reviravolta!</span>
+        </span>
+        <span class="px-2 py-0.5 rounded-full bg-surface-slot border border-outline text-on-surface-muted font-mono text-mono-sm">
+          Sala A7K9P2
+        </span>
+      </div>
+    </header>
+
+    <!-- 2. HUD SUPERIOR DO OPONENTE (borda esquerda magenta #d946ef) -->
+    <section class="neon-panel hud-opponent px-3 py-2 flex flex-col gap-1.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrC7axhQBRmIpqk-Hoc3zBvvgu7jLPWzdhA1maVU5_fT4rmRJvPgI1fam_VSkT0axx2keWi3hrgXRck9cb3s1SrjhY-XwyuV4VNNXYDnNAeaFR-cYBnD8doPu-iL-UBs401oh_raM7-HfYb48aQdvMyIsliWbORFEKl6vluum_DeBd-cQHrIO22Qt1YsQmrA0ZddSqAZ_dXkUqlpBk3MbBDG_rZsBSIcpDHGIcmC535DzoV-m-pITPvVN1A" alt="Avatar do Soberano Ômega" class="w-9 h-9 rounded-sm object-cover border border-tertiary/70 shrink-0">
+          <div class="flex flex-col min-w-0">
+            <span data-design-text-token="label-lg" class="font-title text-label-lg text-on-surface truncate">
+              Soberano Ômega • Nv. 3
+            </span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-tertiary tabular-nums">
+              3200 / 4000 PV
+            </span>
+          </div>
+        </div>
+
+        <!-- Mini-cartas da mão inimiga -->
+        <div class="flex items-center gap-1 shrink-0" aria-label="4 cartas na mão do oponente">
+          <div class="w-4 h-6 rounded-xs bg-surface-slot border border-tertiary/50"></div>
+          <div class="w-4 h-6 rounded-xs bg-surface-slot border border-tertiary/50"></div>
+          <div class="w-4 h-6 rounded-xs bg-surface-slot border border-tertiary/50"></div>
+          <div class="w-4 h-6 rounded-xs bg-surface-slot border border-tertiary/50"></div>
+        </div>
+      </div>
+
+      <div class="w-full h-2 rounded-full bg-surface-slot border border-outline overflow-hidden relative">
+        <div class="h-full w-[88%] bg-tertiary/25 rounded-full absolute inset-y-0 left-0"></div>
+        <div class="h-full w-[80%] hp-trail-opponent rounded-full relative"></div>
+      </div>
+
+      <div class="flex items-center justify-between font-mono text-mono-sm text-on-surface-muted">
+        <span>Mão <strong class="text-on-surface">4</strong></span>
+        <span>Baralho <strong class="text-on-surface">11 cartas</strong></span>
+        <span>Cemitério <strong class="text-on-surface">3</strong></span>
+      </div>
+    </section>
+
+    <!-- 3. TABULEIRO CENTRAL 2x5 POR LADO -->
+    <section class="neon-panel p-2.5 flex flex-col gap-2">
+
+      <!-- Lado do Oponente: Magias/Armadilhas (5 slots) -->
+      <div class="grid grid-cols-5 gap-1.5">
+        <div class="h-9 rounded-xs bg-surface-slot border border-outline-subtle flex items-center justify-center">
+          <span class="font-mono text-mono-sm text-on-surface-muted">M/A</span>
+        </div>
+        <div class="h-9 rounded-xs bg-surface-slot border border-tertiary/70 glow-trap flex items-center justify-center">
+          <span class="font-mono text-mono-sm text-on-tertiary-container">◈</span>
+        </div>
+        <div class="h-9 rounded-xs bg-surface-slot border border-outline-subtle flex items-center justify-center">
+          <span class="font-mono text-mono-sm text-on-surface-muted">M/A</span>
+        </div>
+        <div class="h-9 rounded-xs bg-surface-slot border border-outline-subtle flex items-center justify-center">
+          <span class="font-mono text-mono-sm text-on-surface-muted">M/A</span>
+        </div>
+        <div class="h-9 rounded-xs bg-surface-slot border border-outline-subtle flex items-center justify-center">
+          <span class="font-mono text-mono-sm text-on-surface-muted">M/A</span>
+        </div>
+      </div>
+
+      <!-- Lado do Oponente: Monstros (5 slots) -->
+      <div class="grid grid-cols-5 gap-1.5">
+        <div class="h-16 rounded-xs bg-surface-slot border border-outline-subtle flex items-center justify-center">
+          <span class="font-mono text-mono-sm text-on-surface-muted">M1</span>
+        </div>
+
+        <button type="button" data-card-id="tita-obsidiana" class="card-trigger h-16 rounded-xs bg-surface-slot border border-secondary glow-monster p-1 flex flex-col justify-between text-left">
+          <span class="font-label text-label-sm text-on-surface truncate w-full">Titã</span>
+          <span class="material-symbols-outlined text-secondary text-base mx-auto" aria-hidden="true">smart_toy</span>
+          <span class="font-mono text-mono-sm text-warning text-center w-full tabular-nums">1900</span>
+        </button>
+
+        <div class="h-16 rounded-xs bg-surface-slot border border-outline-subtle flex items-center justify-center">
+          <span class="font-mono text-mono-sm text-on-surface-muted">M3</span>
+        </div>
+
+        <!-- Monstro em Defesa virado para baixo -->
+        <div class="h-16 rounded-xs bg-surface-slot border border-outline-subtle flex items-center justify-center">
+          <div class="w-12 h-9 rounded-xs bg-surface-elevated border border-primary-bright/70 flex items-center justify-center">
+            <span class="material-symbols-outlined text-primary-bright text-sm" aria-hidden="true">shield</span>
+          </div>
+        </div>
+
+        <div class="h-16 rounded-xs bg-surface-slot border border-outline-subtle flex items-center justify-center">
+          <span class="font-mono text-mono-sm text-on-surface-muted">M5</span>
+        </div>
+      </div>
+
+      <!-- Divisor Central + Contadores de Baralho -->
+      <div class="flex items-center justify-between gap-2 py-0.5">
+        <span class="px-2 py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container border border-tertiary/50 font-mono text-mono-sm">
+          Deck: 11
+        </span>
+        <div class="h-px flex-1 bg-gradient-to-r from-tertiary/40 via-primary/40 to-primary/40"></div>
+        <span class="font-mono text-mono-sm text-on-surface-muted uppercase tracking-wider">COMBATE</span>
+        <div class="h-px flex-1 bg-gradient-to-r from-primary/40 via-primary/40 to-tertiary/40"></div>
+        <span class="px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container border border-primary/50 font-mono text-mono-sm">
+          Deck: 14
+        </span>
+      </div>
+
+      <!-- Lado do Jogador: Monstros (5 slots) -->
+      <div class="grid grid-cols-5 gap-1.5">
+        <div class="h-16 rounded-xs bg-surface-slot border border-outline-subtle flex items-center justify-center">
+          <span class="font-mono text-mono-sm text-on-surface-muted">M1</span>
+        </div>
+
+        <!-- Sentinela Áurea (Selecionada) -->
+        <button type="button" data-card-id="sentinela-aurea" class="card-trigger h-16 rounded-xs bg-surface-slot border border-secondary card-selected p-1 flex flex-col justify-between text-left">
+          <span class="font-label text-label-sm text-on-surface truncate w-full">Sentinela</span>
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrB5kzKduuf8eoqY0aVVps0K2tqvFrMXJhbCtGBq44BtiSh3VArI2gSS8q2WiGlNMOmngReNhsOUvc8vDmzE2LCfn1O4U1F0jAp6Ueqnd9bN-z6xUA-ROAI9yYEtyKoeHxt1dQ2x9UODsJlXBIcwhUTw-4JrJCQVoAM34Vbz_KkDfV4NFnvSRzjlXVaXLvN8i5_SK2Rw9PRT7_ZXB7chAaaRwMgobj0i_iwopUZcz1nYDJAFZ4VxL6K4Rco3tm85" alt="Sentinela Áurea" class="w-full h-6 rounded-xs object-cover">
+          <span class="font-mono text-mono-sm text-warning text-center w-full tabular-nums">2100</span>
+        </button>
+
+        <!-- Dragão Solar -->
+        <button type="button" data-card-id="dragao-solar" class="card-trigger h-16 rounded-xs bg-surface-slot border border-secondary glow-monster p-1 flex flex-col justify-between text-left">
+          <span class="font-label text-label-sm text-on-surface truncate w-full">Dragão</span>
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCuaO7PJZykSazRASnQvGJaq0VJZIpWUeHeN5sGaRhsGKVykv1tAwph1ZE0FT7H1F16zHgFlJnqVFGtAlfEb7kJs4TLwrmgh18T7MOc_nyjLJWvJrFuXYyddNmrzkUQZcQXz4CXhtjlmNBfBeA27bNI3JkuZnjgo7s7sBmyAF-thphdOB16wRp5CaB9inIiQpAy22APK7FQH8VaS8vn8wN6C_pyhWLY8A5ATsB8aB03TKoLwvulU0saviDvog" alt="Dragão Ciber-Solar" class="w-full h-6 rounded-xs object-cover">
+          <span class="font-mono text-mono-sm text-warning text-center w-full tabular-nums">2400</span>
+        </button>
+
+        <div class="h-16 rounded-xs bg-surface-slot border border-outline-subtle flex items-center justify-center">
+          <span class="font-mono text-mono-sm text-on-surface-muted">M4</span>
+        </div>
+        <div class="h-16 rounded-xs bg-surface-slot border border-outline-subtle flex items-center justify-center">
+          <span class="font-mono text-mono-sm text-on-surface-muted">M5</span>
+        </div>
+      </div>
+
+      <!-- Lado do Jogador: Magias/Armadilhas (5 slots) -->
+      <div class="grid grid-cols-5 gap-1.5">
+        <div class="h-9 rounded-xs bg-surface-slot border border-outline-subtle flex items-center justify-center">
+          <span class="font-mono text-mono-sm text-on-surface-muted">M/A</span>
+        </div>
+        <div class="h-9 rounded-xs bg-surface-slot border border-outline-subtle flex items-center justify-center">
+          <span class="font-mono text-mono-sm text-on-surface-muted">M/A</span>
+        </div>
+        <div class="h-9 rounded-xs bg-surface-slot border border-primary/70 glow-spell flex items-center justify-center">
+          <span class="font-mono text-mono-sm text-on-primary-container">◈</span>
+        </div>
+        <div class="h-9 rounded-xs bg-surface-slot border border-outline-subtle flex items-center justify-center">
+          <span class="font-mono text-mono-sm text-on-surface-muted">M/A</span>
+        </div>
+        <div class="h-9 rounded-xs bg-surface-slot border border-outline-subtle flex items-center justify-center">
+          <span class="font-mono text-mono-sm text-on-surface-muted">M/A</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. BARRA DE AÇÃO CENTRAL -->
+    <section class="neon-panel p-2.5 flex flex-col gap-2">
+      <div class="flex items-center gap-2">
+        <span class="px-2.5 py-0.5 rounded-full grad-spell text-on-primary font-label text-label-sm uppercase shrink-0">
+          SEU TURNO
+        </span>
+        <p class="font-body text-body-sm text-on-surface-muted truncate">
+          Ative uma magia ou avance para Batalha.
+        </p>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button type="button" class="py-1.5 px-2 rounded-sm grad-reviravolta text-warning font-label text-label-sm inline-flex items-center justify-center gap-1">
+          <span class="material-symbols-outlined text-xs" aria-hidden="true">casino</span>
+          <span>Reviravolta</span>
+        </button>
+        <button type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="py-1.5 px-2 rounded-sm grad-monster text-on-secondary font-label text-label-sm text-center">
+          Batalha
+        </button>
+        <button type="button" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="py-1.5 px-2 rounded-sm grad-spell text-on-primary font-label text-label-sm text-center">
+          Encerrar
+        </button>
+      </div>
+    </section>
+
+    <!-- 5. HUD DO JOGADOR + MÃO HORIZONTAL DESLIZÁVEL (5 CARTAS) -->
+    <section class="neon-panel hud-player p-2.5 flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrB7_x77zBGby7LzsSQiGgUHYRPvfOJ37RqvdwNiTMmpcQkLy4p-RrEbn6CkKjamRk5-ogJV49Bg9vA-L6KukOlE-V84v6z5Wi1nOuulYVSPh52GIH-wClPUSc8mG4jzn_emFgVLNMpaVVyPp4QVmvrAhyG3p-pn4XH311-h15Yggq9HEGcAKzJhKQj54ZahyQSpirGt0Pk4QZOYZrNVbc2Ob6LMh633cZ7BpI5crzSinMWQqvPe0iPI" alt="Avatar do Comandante Kael" class="w-8 h-8 rounded-sm object-cover border border-primary/70 shrink-0">
+          <span class="font-title text-label-lg text-on-surface truncate">Kael • Nv. 5</span>
+        </div>
+        <span class="font-mono text-mono-sm text-primary-bright tabular-nums shrink-0">4000 / 4000 PV</span>
+      </div>
+
+      <div class="w-full h-2 rounded-full bg-surface-slot border border-outline overflow-hidden">
+        <div class="h-full w-full hp-trail-player rounded-full"></div>
+      </div>
+
+      <!-- Mão do Jogador (5 cartas em linha rolável) -->
+      <div class="hand-scroll flex items-stretch gap-2 overflow-x-auto pb-1">
+        <button type="button" data-card-id="guardiao-nucleo" class="card-trigger w-28 shrink-0 rounded-sm bg-surface-slot border border-secondary glow-monster p-2 flex flex-col justify-between gap-1 text-left">
+          <span class="font-label text-label-sm text-on-surface truncate">Guardião</span>
+          <span class="font-mono text-mono-sm text-on-surface-muted">Monstro</span>
+          <span class="font-mono text-mono-sm text-warning tabular-nums">1800 / 1500</span>
+        </button>
+
+        <button type="button" data-card-id="valquiria-neon" class="card-trigger w-28 shrink-0 rounded-sm bg-surface-slot border border-secondary glow-monster p-2 flex flex-col justify-between gap-1 text-left">
+          <span class="font-label text-label-sm text-on-surface truncate">Valquíria</span>
+          <span class="font-mono text-mono-sm text-on-surface-muted">Monstro</span>
+          <span class="font-mono text-mono-sm text-warning tabular-nums">1700 / 1900</span>
+        </button>
+
+        <button type="button" data-card-id="golem-plasma" class="card-trigger w-28 shrink-0 rounded-sm bg-surface-slot border border-secondary glow-monster p-2 flex flex-col justify-between gap-1 text-left">
+          <span class="font-label text-label-sm text-on-surface truncate">Gólem Plasma</span>
+          <span class="font-mono text-mono-sm text-on-surface-muted">Monstro</span>
+          <span class="font-mono text-mono-sm text-warning tabular-nums">2200 / 2000</span>
+        </button>
+
+        <button type="button" data-card-id="sobrecarga-quantica" class="card-trigger w-28 shrink-0 rounded-sm bg-surface-slot border border-primary glow-spell p-2 flex flex-col justify-between gap-1 text-left">
+          <span class="font-label text-label-sm text-on-surface truncate">Sobrecarga</span>
+          <span class="font-mono text-mono-sm text-primary-bright">Magia</span>
+          <span class="font-body text-body-sm text-on-surface-muted truncate">+400 ATK</span>
+        </button>
+
+        <button type="button" data-card-id="armadilha-pulso" class="card-trigger w-28 shrink-0 rounded-sm bg-surface-slot border border-tertiary glow-trap p-2 flex flex-col justify-between gap-1 text-left">
+          <span class="font-label text-label-sm text-on-surface truncate">Pulso Laser</span>
+          <span class="font-mono text-mono-sm text-tertiary">Armadilha</span>
+          <span class="font-body text-body-sm text-on-surface-muted truncate">Anula ataque</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 6. PAINEL INFERIOR COM ABAS: INSPETOR DE CARTA | HISTÓRICO DO DUELO -->
+    <section class="neon-panel p-3 flex flex-col gap-2.5">
+      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-sm bg-surface-slot border border-outline-subtle">
+        <button type="button" id="tab-inspector" class="py-1.5 rounded-xs bg-primary text-on-primary font-label text-label-sm text-center">
+          Inspetor de Carta
+        </button>
+        <button type="button" id="tab-history" class="py-1.5 rounded-xs text-on-surface-muted font-label text-label-sm text-center hover:text-on-surface">
+          Histórico do Duelo
+        </button>
+      </div>
+
+      <!-- Painel Inspetor -->
+      <div id="panel-inspector" class="flex flex-col gap-2">
+        <div class="flex items-center gap-2.5">
+          <img id="inspector-img" src="https://lh3.googleusercontent.com/aida/ALJJyrB5kzKduuf8eoqY0aVVps0K2tqvFrMXJhbCtGBq44BtiSh3VArI2gSS8q2WiGlNMOmngReNhsOUvc8vDmzE2LCfn1O4U1F0jAp6Ueqnd9bN-z6xUA-ROAI9yYEtyKoeHxt1dQ2x9UODsJlXBIcwhUTw-4JrJCQVoAM34Vbz_KkDfV4NFnvSRzjlXVaXLvN8i5_SK2Rw9PRT7_ZXB7chAaaRwMgobj0i_iwopUZcz1nYDJAFZ4VxL6K4Rco3tm85" alt="Sentinela Áurea" class="w-16 h-16 rounded-xs object-cover border border-secondary/60 shrink-0">
+          <div class="flex flex-col gap-1 min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <h2 id="inspector-name" class="font-headline text-title-md text-on-surface truncate">
+                Sentinela Áurea
+              </h2>
+              <span id="inspector-type" class="px-2 py-0.5 rounded-full bg-secondary-container text-warning font-mono text-mono-sm shrink-0">
+                Monstro
+              </span>
+            </div>
+            <div class="flex items-center gap-3 font-mono text-mono-sm">
+              <span class="text-warning tabular-nums">ATK <strong id="inspector-atk">2100</strong></span>
+              <span class="text-primary-bright tabular-nums">DEF <strong id="inspector-def">1600</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xs bg-secondary-container/70 border border-warning/50 px-2.5 py-1.5">
+          <p id="inspector-effect" class="font-label text-label-sm text-warning">
+            ⚡ Ao Invocar/Revelar: Comprar 1 carta
+          </p>
+        </div>
+
+        <p id="inspector-desc" class="font-body text-body-sm text-on-surface-muted">
+          Unidade de vanguarda blindada com núcleo fotônico. Recebe escudo de proteção no turno em que entra em campo.
+        </p>
+      </div>
+
+      <!-- Painel Histórico (oculto inicialmente) -->
+      <ul id="panel-history" class="flex flex-col gap-1.5" hidden>
+        <li class="rounded-xs bg-surface-slot border-l-2 border-warning px-2.5 py-1.5">
+          <span class="font-mono text-mono-sm text-warning">[T5] Reviravolta</span>
+          <p class="font-body text-body-sm text-on-surface">Bônus tático disponível nesta rodada.</p>
+        </li>
+        <li class="rounded-xs bg-surface-slot border-l-2 border-primary px-2.5 py-1.5">
+          <span class="font-mono text-mono-sm text-primary-bright">[T5] Efeito Especial</span>
+          <p class="font-body text-body-sm text-on-surface-muted">Sentinela Áurea comprou 1 carta.</p>
+        </li>
+        <li class="rounded-xs bg-surface-slot border-l-2 border-secondary px-2.5 py-1.5">
+          <span class="font-mono text-mono-sm text-secondary">[T4] Combate</span>
+          <p class="font-body text-body-sm text-on-surface-muted">Dragão Solar causou 800 de dano.</p>
+        </li>
+        <li class="rounded-xs bg-surface-slot border-l-2 border-tertiary px-2.5 py-1.5">
+          <span class="font-mono text-mono-sm text-tertiary">[T4] Armadilha</span>
+          <p class="font-body text-body-sm text-on-surface-muted">Oponente baixou 1 carta oculta.</p>
+        </li>
+      </ul>
+    </section>
+  </div>
+
+  <script data-stitch-original-script="d235f64b0e7ced5e===../../images/card_sentinela_aurea.jpg|||f4d39c3574e778fc===../../images/card_dragao_solar.jpg|||f4d39c3574e778fc===../../images/card_dragao_solar.jpg|||d235f64b0e7ced5e===../../images/card_sentinela_aurea.jpg|||d235f64b0e7ced5e===../../images/card_sentinela_aurea.jpg|||f4d39c3574e778fc===../../images/card_dragao_solar.jpg|||22d56c80e42e4125===../../images/card_sobrecarga_quantica.jpg|||32bd8ae20aaa7d76===../../images/card_armadilha_pulso.jpg">
+    (function () {
+      const cards = {
+        'sentinela-aurea': {
+          name: 'Sentinela Áurea',
+          type: 'Monstro',
+          atk: '2100',
+          def: '1600',
+          effect: '⚡ Ao Invocar/Revelar: Comprar 1 carta',
+          desc: 'Unidade de vanguarda blindada com núcleo fotônico. Recebe escudo de proteção no turno em que entra em campo.',
+          img: 'https://lh3.googleusercontent.com/aida/ALJJyrB5kzKduuf8eoqY0aVVps0K2tqvFrMXJhbCtGBq44BtiSh3VArI2gSS8q2WiGlNMOmngReNhsOUvc8vDmzE2LCfn1O4U1F0jAp6Ueqnd9bN-z6xUA-ROAI9yYEtyKoeHxt1dQ2x9UODsJlXBIcwhUTw-4JrJCQVoAM34Vbz_KkDfV4NFnvSRzjlXVaXLvN8i5_SK2Rw9PRT7_ZXB7chAaaRwMgobj0i_iwopUZcz1nYDJAFZ4VxL6K4Rco3tm85'
+        },
+        'dragao-solar': {
+          name: 'Dragão Ciber-Solar',
+          type: 'Monstro',
+          atk: '2400',
+          def: '1800',
+          effect: '⚡ Ao atacar: +300 ATK se houver outro Monstro aliado',
+          desc: 'Dragão mecânico forjado em titânio orbital que dispara rajadas solares concentradas contra a linha inimiga.',
+          img: 'https://lh3.googleusercontent.com/aida/ALJJyrCuaO7PJZykSazRASnQvGJaq0VJZIpWUeHeN5sGaRhsGKVykv1tAwph1ZE0FT7H1F16zHgFlJnqVFGtAlfEb7kJs4TLwrmgh18T7MOc_nyjLJWvJrFuXYyddNmrzkUQZcQXz4CXhtjlmNBfBeA27bNI3JkuZnjgo7s7sBmyAF-thphdOB16wRp5CaB9inIiQpAy22APK7FQH8VaS8vn8wN6C_pyhWLY8A5ATsB8aB03TKoLwvulU0saviDvog'
+        },
+        'tita-obsidiana': {
+          name: 'Titã de Obsidiana',
+          type: 'Oponente',
+          atk: '1900',
+          def: '1400',
+          effect: '⚡ Ao ser destruído: Reduz 200 ATK do atacante',
+          desc: 'Colosso de defesa pesada controlado por Soberano Ômega para conter avanços diretos.',
+          img: 'https://lh3.googleusercontent.com/aida/ALJJyrCuaO7PJZykSazRASnQvGJaq0VJZIpWUeHeN5sGaRhsGKVykv1tAwph1ZE0FT7H1F16zHgFlJnqVFGtAlfEb7kJs4TLwrmgh18T7MOc_nyjLJWvJrFuXYyddNmrzkUQZcQXz4CXhtjlmNBfBeA27bNI3JkuZnjgo7s7sBmyAF-thphdOB16wRp5CaB9inIiQpAy22APK7FQH8VaS8vn8wN6C_pyhWLY8A5ATsB8aB03TKoLwvulU0saviDvog'
+        },
+        'guardiao-nucleo': {
+          name: 'Guardião do Núcleo',
+          type: 'Monstro',
+          atk: '1800',
+          def: '1500',
+          effect: '⚡ Ao Invocar: Concede +200 DEF aos aliados',
+          desc: 'Sentinela tática projetada para estabilizar a linha de frente durante turnos de pressão.',
+          img: 'https://lh3.googleusercontent.com/aida/ALJJyrB5kzKduuf8eoqY0aVVps0K2tqvFrMXJhbCtGBq44BtiSh3VArI2gSS8q2WiGlNMOmngReNhsOUvc8vDmzE2LCfn1O4U1F0jAp6Ueqnd9bN-z6xUA-ROAI9yYEtyKoeHxt1dQ2x9UODsJlXBIcwhUTw-4JrJCQVoAM34Vbz_KkDfV4NFnvSRzjlXVaXLvN8i5_SK2Rw9PRT7_ZXB7chAaaRwMgobj0i_iwopUZcz1nYDJAFZ4VxL6K4Rco3tm85'
+        },
+        'valquiria-neon': {
+          name: 'Valquíria Neon',
+          type: 'Monstro',
+          atk: '1700',
+          def: '1900',
+          effect: '🛡️ Escudo: Resiste ao primeiro ataque em Defesa',
+          desc: 'Especialista em interceptação ágil com lâminas de plasma e campo defletor integrado.',
+          img: 'https://lh3.googleusercontent.com/aida/ALJJyrB5kzKduuf8eoqY0aVVps0K2tqvFrMXJhbCtGBq44BtiSh3VArI2gSS8q2WiGlNMOmngReNhsOUvc8vDmzE2LCfn1O4U1F0jAp6Ueqnd9bN-z6xUA-ROAI9yYEtyKoeHxt1dQ2x9UODsJlXBIcwhUTw-4JrJCQVoAM34Vbz_KkDfV4NFnvSRzjlXVaXLvN8i5_SK2Rw9PRT7_ZXB7chAaaRwMgobj0i_iwopUZcz1nYDJAFZ4VxL6K4Rco3tm85'
+        },
+        'golem-plasma': {
+          name: 'Gólem de Plasma',
+          type: 'Monstro',
+          atk: '2200',
+          def: '2000',
+          effect: '⚡ Efeito Especial: Perfura defesa inimiga',
+          desc: 'Construto energético de alto impacto capaz de causar dano excedente contra monstros em Defesa.',
+          img: 'https://lh3.googleusercontent.com/aida/ALJJyrCuaO7PJZykSazRASnQvGJaq0VJZIpWUeHeN5sGaRhsGKVykv1tAwph1ZE0FT7H1F16zHgFlJnqVFGtAlfEb7kJs4TLwrmgh18T7MOc_nyjLJWvJrFuXYyddNmrzkUQZcQXz4CXhtjlmNBfBeA27bNI3JkuZnjgo7s7sBmyAF-thphdOB16wRp5CaB9inIiQpAy22APK7FQH8VaS8vn8wN6C_pyhWLY8A5ATsB8aB03TKoLwvulU0saviDvog'
+        },
+        'sobrecarga-quantica': {
+          name: 'Sobrecarga Quântica',
+          type: 'Magia',
+          atk: '—',
+          def: '—',
+          effect: '⚡ Ativação: +400 ATK até o fim do turno e compre 1 carta',
+          desc: 'Injeta energia ciano diretamente nos reatores de combate de um monstro aliado.',
+          img: 'https://lh3.googleusercontent.com/aida/ALJJyrAyw1RmkCapk-w6VRWAIJSNFv99N4p-JLPYnxEs4aSGyVa63mWmIg8s2ID2sGczLWvXzVxatEt55h-xpj9EIdM_GkkFVSwFwQkhvY8fMhbEsxyp9ufROo_SlSjTulsy2qLd7SbSBbEfEl04-XABVzlrMuMUgUwS7b_rXO_tD85FqtuC90SCWFN5y89KEowAlmew5ozPQd9WNDqCa7rYE_iPX6fxyEP9ZeFeoXpLiVgcXAj9UkYqHEpVxQzZ8VebLnOx_8U'
+        },
+        'armadilha-pulso': {
+          name: 'Armadilha de Pulso',
+          type: 'Armadilha',
+          atk: '—',
+          def: '—',
+          effect: '⚡ Gatilho: Anula o próximo ataque inimigo e causa 400 de dano',
+          desc: 'Barreira de laser magenta oculta que intercepta investidas adversárias de surpresa.',
+          img: 'https://lh3.googleusercontent.com/aida/ALJJyrAvAfQrdv7S1jRVrKfu1RPBZINsZU3Nu9B5SB56Y0Urr_ufp8dzYULKm9_soP7HlomEx6G4Afbs41CM3QYwKkH-gNM-JxTSWfUtn0t_3-gFK92EMv-HepTyAu1d0fj6cZoNf6dinagUn4-rzDUi3FfQleX4u--x3Bhdy0VqY1-7iJVxZO-92pSrDoDqHL3xJXUaBSc_KISlo1MCuJt8g8S6fIaqYTcdTNwSPVk7Etf9qJzE-fnoXx2OG5WhkiMK'
+        }
+      };
+
+      const triggers = document.querySelectorAll('.card-trigger');
+      const elName = document.getElementById('inspector-name');
+      const elType = document.getElementById('inspector-type');
+      const elAtk = document.getElementById('inspector-atk');
+      const elDef = document.getElementById('inspector-def');
+      const elEffect = document.getElementById('inspector-effect');
+      const elDesc = document.getElementById('inspector-desc');
+      const elImg = document.getElementById('inspector-img');
+
+      const tabInspector = document.getElementById('tab-inspector');
+      const tabHistory = document.getElementById('tab-history');
+      const panelInspector = document.getElementById('panel-inspector');
+      const panelHistory = document.getElementById('panel-history');
+
+      function showTab(tab) {
+        if (tab === 'inspector') {
+          panelInspector.hidden = false;
+          panelHistory.hidden = true;
+          tabInspector.className = 'py-1.5 rounded-xs bg-primary text-on-primary font-label text-label-sm text-center';
+          tabHistory.className = 'py-1.5 rounded-xs text-on-surface-muted font-label text-label-sm text-center hover:text-on-surface';
+        } else {
+          panelInspector.hidden = true;
+          panelHistory.hidden = false;
+          tabHistory.className = 'py-1.5 rounded-xs bg-primary text-on-primary font-label text-label-sm text-center';
+          tabInspector.className = 'py-1.5 rounded-xs text-on-surface-muted font-label text-label-sm text-center hover:text-on-surface';
+        }
+      }
+
+      tabInspector.addEventListener('click', () => showTab('inspector'));
+      tabHistory.addEventListener('click', () => showTab('history'));
+
+      triggers.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-card-id');
+          const data = cards[id];
+          if (!data) return;
+
+          triggers.forEach((t) => t.classList.remove('card-selected'));
+          btn.classList.add('card-selected');
+
+          elName.textContent = data.name;
+          elType.textContent = data.type;
+          elAtk.textContent = data.atk;
+          elDef.textContent = data.def;
+          elEffect.textContent = data.effect;
+          elDesc.textContent = data.desc;
+          elImg.src = data.img;
+          elImg.alt = data.name;
+          showTab('inspector');
+        });
+      });
+
+      const speedBtn = document.getElementById('btn-speed');
+      const speedLabel = document.getElementById('speed-label');
+      const speeds = ['1x', '2x', '3x'];
+      let speedIdx = 0;
+      if (speedBtn && speedLabel) {
+        speedBtn.addEventListener('click', () => {
+          speedIdx = (speedIdx + 1) % speeds.length;
+          speedLabel.textContent = speeds[speedIdx];
+        });
+      }
+
+      const sfxBtn = document.getElementById('btn-sfx');
+      if (sfxBtn) {
+        sfxBtn.addEventListener('click', () => {
+          const icon = sfxBtn.querySelector('.material-symbols-outlined');
+          if (icon) {
+            icon.textContent = icon.textContent.trim() === 'volume_up' ? 'volume_off' : 'volume_up';
+          }
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

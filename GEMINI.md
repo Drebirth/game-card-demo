@@ -147,3 +147,14 @@ Antes de considerar qualquer tarefa concluída, verifique todos os itens aplicá
 - [ ] **Testes de Regras e IA**: executar testes automatizados em Node validando a nova mecânica e garantindo ausência de regressão nas regras existentes.
 - [ ] **Testes de API** (se houve alteração de rota/banco): validar endpoints em banco temporário isolado e limpar arquivos temporários depois.
 - [ ] **Documentação**: para novas funcionalidades, criar/atualizar o respectivo arquivo em `Funcionalidades/<Subdominio>/<nome_funcionalidade>.md`.
+- [ ] **Controle de Versão (Git)**: após concluir e verificar a implementação, executar `git add .` e `git commit -m "<descrição objetiva em PT-BR>"` para registrar o histórico no repositório.
+
+---
+
+## 9. Controle de Versão (Git)
+
+- **Commit obrigatório após implementação**: após concluir qualquer implementação e passar por todo o checklist de verificação acima, execute:
+  - `git add .`
+  - `git commit -m "<tipo>: <descrição clara em PT-BR>"` (ex.: `feat:`, `fix:`, `docs:`, `refactor:`)
+- **Higiene antes do commit**: confira previamente com `git status` que nenhum arquivo temporário de teste (como bancos `data/test_*.db`) ou dado sensível fora do `.gitignore` está sendo incluído.
+- **Push apenas sob demanda**: não execute `git push` automaticamente, salvo quando o usuário solicitar explicitamente.

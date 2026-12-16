@@ -1,0 +1,192 @@
+/* =========================================================
+   MOBILE LOBBY — Exclusivo para Quartel General (#view-lobby)
+   Baseado no protótipo Stitch: Quartel General Mobile
+   ========================================================= */
+
+/* Topbar do Quartel General em grade mobile */
+#view-lobby .topbar {
+    gap: 10px;
+}
+
+#view-lobby .lobby-user-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    align-items: center;
+}
+
+#view-lobby .lobby-profile-chip {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    padding: 8px 12px;
+}
+
+#view-lobby .badge-win,
+#view-lobby .badge-loss {
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+#view-lobby #btn-open-admin-panel,
+#view-lobby #btn-open-card-studio {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 10px;
+    font-size: 0.8rem;
+}
+
+/* Se o usuário não for admin, o botão de Estúdio ocupa toda a linha */
+#view-lobby #btn-open-admin-panel.hidden + #btn-open-card-studio {
+    grid-column: 1 / -1;
+}
+
+#view-lobby #btn-logout {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 36px;
+}
+
+/* Fluxo vertical priorizado: PvP -> NPC -> Coleção -> Meu Deck */
+#view-lobby .lobby-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+#view-lobby .lobby-left,
+#view-lobby .lobby-right {
+    display: contents;
+}
+
+#view-lobby .pvp-lobby-panel {
+    order: 1;
+    border-color: rgba(6, 182, 212, 0.42);
+    box-shadow: 0 0 18px rgba(6, 182, 212, 0.08);
+}
+
+#view-lobby .pvp-lobby-panel .brand-sub {
+    margin-bottom: 10px;
+}
+
+#view-lobby .npc-panel {
+    order: 2;
+}
+
+#view-lobby .collection-panel {
+    order: 3;
+}
+
+#view-lobby .deck-panel {
+    order: 4;
+}
+
+/* Cartões de Oponentes NPC */
+#view-lobby .npc-selector-box {
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+#view-lobby .npc-card {
+    padding: 10px;
+    gap: 10px;
+}
+
+#view-lobby .npc-card .avatar {
+    width: 38px;
+    height: 38px;
+    font-size: 1.25rem;
+}
+
+/* Coleção em 2 colunas compactas */
+#view-lobby .collection-panel .panel-header-row {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+#view-lobby .collection-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+#view-lobby .collection-card {
+    padding: 8px;
+    gap: 6px;
+    border-radius: 10px;
+}
+
+#view-lobby .collection-icon {
+    font-size: 1.55rem;
+}
+
+#view-lobby .card-art-mini {
+    height: 58px;
+}
+
+#view-lobby .collection-card-name {
+    font-size: 0.79rem;
+    line-height: 1.2;
+}
+
+#view-lobby .collection-stats {
+    gap: 8px;
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+}
+
+#view-lobby .collection-desc {
+    font-size: 0.7rem;
+    min-height: 28px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+#view-lobby .collection-special-pill {
+    font-size: 0.64rem;
+    padding: 3px 5px;
+}
+
+#view-lobby .collection-card-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+}
+
+#view-lobby .copy-counter {
+    font-size: 0.68rem;
+    text-align: center;
+}
+
+#view-lobby .qty-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+#view-lobby .qty-controls .btn-xs {
+    width: 100%;
+    min-height: 34px;
+    font-size: 0.95rem;
+}
+
+/* Painel Meu Deck Ativo */
+#view-lobby .deck-list {
+    max-height: 250px;
+}
+
+#view-lobby .deck-item {
+    padding: 7px 9px;
+}
+
+#view-lobby .deck-item-actions .btn-xs {
+    min-height: 30px;
+    min-width: 30px;
+}
+
+@media (max-width: 360px) {
+    #view-lobby .collection-grid {
+        grid-template-columns: 1fr;
+    }
+}

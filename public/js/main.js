@@ -990,6 +990,61 @@
         getApis().Renderer.renderInspector(state);
     }
 
+    function inspectCardFromTap(event) {
+        if (!state) return;
+        const targetNode = event.target.closest('.card') || event.target.closest('.zone-slot.is-occupied');
+        const resolved = getCardFromNode(targetNode);
+        if (!resolved) {
+            if (isHiddenDefenseMonster(state.inspectedCard)) {
+                state.inspectedCard = null;
+                getApis().Renderer.renderInspector(state);
+            }
+            return;
+        }
+
+        const { owner, location, card } = resolved;
+        if (owner === 'npc') {
+            if (location === 'hand' && !getApis().Rules.isHandRevealed(state, 'npc')) {
+                return;
+            }
+            if (card.faceDown) {
+                return;
+            }
+        }
+
+        if (isHiddenDefenseMonster(card)) {
+            return;
+        }
+
+        if (state.inspectedCard !== card) {
+            state.inspectedCard = card;
+            getApis().Renderer.renderInspector(state);
+        }
+    }
+
+    function setArenaMobileTab(tabName) {
+        const isLog = tabName === 'log';
+        const inspectorBtn = document.getElementById('btn-tab-inspector');
+        const logBtn = document.getElementById('btn-tab-log');
+        const inspectorPanel = document.querySelector('.inspector-panel');
+        const logPanel = document.querySelector('.log-panel');
+
+        if (inspectorBtn) {
+            inspectorBtn.classList.toggle('is-active', !isLog);
+            inspectorBtn.setAttribute('aria-selected', String(!isLog));
+        }
+        if (logBtn) {
+            logBtn.classList.toggle('is-active', isLog);
+            logBtn.setAttribute('aria-selected', String(isLog));
+        }
+        if (inspectorPanel) {
+            inspectorPanel.classList.toggle('is-mobile-tab-active', !isLog);
+        }
+        if (logPanel) {
+            logPanel.classList.toggle('is-mobile-tab-active', isLog);
+        }
+    }
+
     async function runOpeningDealAnimation() {
         const { Renderer, VFX } = getApis();
         if (!state) return;
@@ -1443,9 +1498,21 @@
         const { Api, Lobby, CardStudio } = getApis();
 
         const arena = document.querySelector('.arena-column');
-        arena.addEventListener('click', handleArenaClick);
+        arena.addEventListener('click', event => {
+            inspectCardFromTap(event);
+            handleArenaClick(event);
+        });
         arena.addEventListener('mouseover', handleHover);
         arena.addEventListener('mouseout', handleMouseOut);
+
+        const mobileTabs = document.getElementById('arena-mobile-tabs');
+        if (mobileTabs) {
+            mobileTabs.addEventListener('click', event => {
+                const btn = event.target.closest('[data-mobile-tab]');
+                if (!btn) return;
+                setArenaMobileTab(btn.dataset.mobileTab);
+            });
+        }
 
         document.getElementById('btn-new-duel').addEventListener('click', startNewDuel);
         document.getElementById('btn-toggle-speed').addEventListener('click', () => {

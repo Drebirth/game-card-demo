@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Card Duel // Arena Neon</title>
     <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/mobile/base.css" media="(max-width: 900px)" />
+    <link rel="stylesheet" href="css/mobile/auth.css" media="(max-width: 900px)" />
+    <link rel="stylesheet" href="css/mobile/lobby.css" media="(max-width: 900px)" />
+    <link rel="stylesheet" href="css/mobile/card-studio.css" media="(max-width: 900px)" />
+    <link rel="stylesheet" href="css/mobile/arena.css" media="(max-width: 900px)" />
+    <link rel="stylesheet" href="css/mobile/modals.css" media="(max-width: 900px)" />
     <script defer src="js/data/cards.js"></script>
     <script defer src="js/api.js"></script>
     <script defer src="js/engine/gameState.js"></script>
@@ -84,7 +90,7 @@
 
         <div class="lobby-grid">
             <div class="lobby-left">
-                <section class="panel">
+                <section class="panel collection-panel">
                     <div class="panel-header-row">
                         <h2 class="panel-title">Sua Coleção de Cartas</h2>
                         <div id="collection-filters" class="filter-group">
@@ -99,7 +105,7 @@
             </div>
 
             <aside class="lobby-right">
-                <section class="panel">
+                <section class="panel npc-panel">
                     <h2 class="panel-title">Oponente NPC</h2>
                     <div id="npc-selector-box" class="npc-selector-box"></div>
                     <button id="btn-start-duel" class="btn btn-combat btn-full" type="button">Duelar Agora</button>
@@ -439,10 +445,15 @@
 
             <!-- Painel Lateral -->
             <aside class="sidebar-column" aria-label="Detalhes e Registro">
-                <section class="panel inspector-panel">
+                <div id="arena-mobile-tabs" class="arena-mobile-tabs" role="tablist" aria-label="Painéis auxiliares">
+                    <button id="btn-tab-inspector" class="arena-mobile-tab is-active" data-mobile-tab="inspector" type="button" role="tab" aria-selected="true">Inspetor de Carta</button>
+                    <button id="btn-tab-log" class="arena-mobile-tab" data-mobile-tab="log" type="button" role="tab" aria-selected="false">Histórico do Duelo</button>
+                </div>
+
+                <section class="panel inspector-panel is-mobile-tab-active">
                     <h2 class="panel-title">Inspetor de Carta</h2>
                     <div id="card-inspector" class="inspector-body">
-                        <p class="inspector-empty">Passe o mouse ou clique em uma carta revelada para ver seus atributos e efeito.</p>
+                        <p class="inspector-empty">Passe o mouse ou toque em uma carta revelada para ver seus atributos e efeito.</p>
                     </div>
                 </section>
 

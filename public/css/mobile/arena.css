@@ -1,0 +1,469 @@
+/* =========================================================
+   MOBILE ARENA — Exclusivo para Arena de Duelo (#view-arena)
+   Baseado no protótipo Stitch: Arena Neon Mobile
+   ========================================================= */
+
+/* Topbar em 2 faixas enxutas */
+#view-arena .topbar {
+    gap: 8px;
+    padding: 10px;
+}
+
+#view-arena .brand-sub {
+    display: none;
+}
+
+#view-arena .topbar-meta {
+    gap: 6px;
+    justify-content: flex-start;
+    width: 100%;
+}
+
+#view-arena .topbar-meta .badge {
+    padding: 4px 8px;
+    font-size: 0.7rem;
+}
+
+#view-arena .bgm-control-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#view-arena #btn-new-duel,
+#view-arena #btn-concede-duel,
+#view-arena #btn-back-lobby {
+    padding: 6px 10px;
+    min-height: 34px;
+    font-size: 0.75rem;
+}
+
+/* Layout principal em coluna única */
+#view-arena .main-layout {
+    grid-template-columns: 1fr;
+    gap: 10px;
+}
+
+#view-arena .arena-column {
+    padding: 10px;
+    gap: 8px;
+    border-radius: 14px;
+}
+
+/* HUDs de Duelistas (NPC e Jogador) */
+#view-arena .duelist-hud {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 9px 10px;
+}
+
+#view-arena .duelist-identity {
+    gap: 10px;
+}
+
+#view-arena .avatar {
+    width: 34px;
+    height: 34px;
+    font-size: 1.15rem;
+    border-radius: 8px;
+}
+
+#view-arena .duelist-name-row {
+    margin-bottom: 4px;
+    gap: 6px;
+}
+
+#view-arena .duelist-name-row strong {
+    font-size: 0.88rem;
+}
+
+#view-arena .lp-bar-track {
+    max-width: none;
+    height: 7px;
+}
+
+#view-arena .duelist-stats {
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+#view-arena .lp-readout {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    text-align: left;
+}
+
+#view-arena .lp-number {
+    font-size: 1.1rem;
+}
+
+#view-arena .mini-counters {
+    gap: 4px;
+}
+
+#view-arena .counter-pill {
+    padding: 3px 6px;
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Mão do NPC compacta */
+#view-arena .npc-hand {
+    gap: 5px;
+    min-height: 28px;
+    flex-wrap: wrap;
+}
+
+#view-arena .npc-mini-back {
+    width: 24px;
+    height: 34px;
+    border-radius: 5px;
+    font-size: 0.65rem;
+}
+
+#view-arena .npc-hand.is-revealed {
+    min-height: 62px;
+}
+
+#view-arena .npc-revealed-card {
+    width: 78px;
+    height: 66px;
+}
+
+/* Tabuleiro 2x5 com largura otimizada (mantendo baralhos visíveis para VFX) */
+#view-arena .board-half {
+    gap: 6px;
+}
+
+#view-arena .board-npc {
+    grid-template-columns: 58px minmax(0, 1fr);
+}
+
+#view-arena .board-player {
+    grid-template-columns: minmax(0, 1fr) 58px;
+}
+
+#view-arena .board-zones-col {
+    gap: 6px;
+}
+
+#view-arena .zone-label {
+    font-size: 0.64rem;
+    letter-spacing: 0.06em;
+}
+
+#view-arena .card-zone {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+}
+
+#view-arena .zone-slot {
+    height: 86px;
+    padding: 2px;
+    border-radius: 8px;
+}
+
+#view-arena .spell-zone .zone-slot {
+    height: 62px;
+}
+
+#view-arena .slot-placeholder {
+    font-size: 0.56rem;
+    letter-spacing: 0.03em;
+}
+
+/* Pilhas de baralho compactas na mesa */
+#view-arena .deck-pile {
+    width: 54px;
+    height: 78px;
+    border-radius: 8px;
+}
+
+#view-arena .deck-card-back {
+    padding: 4px 2px;
+}
+
+#view-arena .deck-emblem {
+    font-size: 0.8rem;
+}
+
+#view-arena .deck-pile-count {
+    font-size: 1rem;
+}
+
+#view-arena .deck-pile-caption {
+    font-size: 0.54rem;
+}
+
+/* Cartas no tabuleiro em tamanho mobile sem estouro */
+#view-arena .card-zone .card {
+    padding: 3px;
+    border-radius: 6px;
+}
+
+#view-arena .card-zone .card-type-dot {
+    font-size: 0.5rem;
+    padding: 1px 3px;
+}
+
+#view-arena .card-zone .card-pos-badge,
+#view-arena .card-zone .card-special-badge {
+    font-size: 0.5rem;
+    padding: 1px 3px;
+}
+
+#view-arena .card-zone .card-icon {
+    font-size: 1.05rem;
+}
+
+#view-arena .spell-zone .card-icon {
+    font-size: 0.95rem;
+}
+
+#view-arena .card-zone .card-art {
+    height: 28px;
+}
+
+#view-arena .card-zone .card-name {
+    font-size: 0.58rem;
+    line-height: 1.1;
+}
+
+#view-arena .card-zone .card-stats {
+    font-size: 0.54rem;
+    padding-top: 2px;
+    gap: 2px;
+}
+
+#view-arena .card-zone .card-short-desc {
+    display: none;
+}
+
+#view-arena .card-facedown-emblem {
+    font-size: 0.95rem;
+}
+
+#view-arena .card-facedown-label {
+    font-size: 0.52rem;
+}
+
+/* Modo defesa rotacionado sem invadir slots vizinhos */
+#view-arena .card-defense-wrap {
+    width: 66px;
+    height: 70px;
+    transform: rotate(90deg) scale(0.74);
+}
+
+/* Barra central de ações */
+#view-arena .control-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 9px 10px;
+}
+
+#view-arena .control-status {
+    gap: 8px;
+}
+
+#view-arena .action-hint {
+    font-size: 0.76rem;
+    line-height: 1.25;
+}
+
+#view-arena .control-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 6px;
+    width: 100%;
+}
+
+#view-arena .control-actions .btn {
+    width: 100%;
+    min-height: 38px;
+    padding: 6px 8px;
+    font-size: 0.76rem;
+}
+
+/* Mão do Jogador: carrossel horizontal rolável por toque */
+#view-arena .player-hand-wrapper {
+    gap: 6px;
+}
+
+#view-arena .player-hand-header {
+    flex-wrap: wrap;
+}
+
+#view-arena .player-hand {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 8px;
+    min-height: 146px;
+    padding: 4px 2px 8px;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(56, 189, 248, 0.4) rgba(11, 17, 32, 0.6);
+}
+
+#view-arena .player-hand::-webkit-scrollbar {
+    height: 5px;
+}
+
+#view-arena .player-hand::-webkit-scrollbar-thumb {
+    background: rgba(56, 189, 248, 0.45);
+    border-radius: 999px;
+}
+
+#view-arena .player-hand .card {
+    flex: 0 0 104px;
+    width: 104px;
+    height: 138px;
+    padding: 6px;
+    scroll-snap-align: start;
+}
+
+#view-arena .player-hand .card:hover {
+    transform: none;
+}
+
+#view-arena .player-hand .card-name {
+    font-size: 0.72rem;
+}
+
+#view-arena .player-hand .card-icon {
+    font-size: 1.55rem;
+}
+
+#view-arena .player-hand .card-art {
+    height: 40px;
+}
+
+/* Painel inferior com abas: Inspetor de Carta | Histórico do Duelo */
+#view-arena .sidebar-column {
+    gap: 8px;
+}
+
+#view-arena .arena-mobile-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 4px;
+    border-radius: 12px;
+    background: rgba(11, 17, 32, 0.92);
+    border: 1px solid var(--border-subtle);
+}
+
+#view-arena .arena-mobile-tab {
+    cursor: pointer;
+    min-height: 38px;
+    border: none;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    background: transparent;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+#view-arena .arena-mobile-tab.is-active {
+    background: rgba(6, 182, 212, 0.22);
+    color: #67e8f9;
+    box-shadow: inset 0 0 0 1px rgba(6, 182, 212, 0.45);
+}
+
+#view-arena .inspector-panel,
+#view-arena .log-panel {
+    display: none;
+}
+
+#view-arena .inspector-panel.is-mobile-tab-active,
+#view-arena .log-panel.is-mobile-tab-active {
+    display: block;
+}
+
+#view-arena .inspector-body {
+    min-height: 120px;
+}
+
+#view-arena .duel-log {
+    max-height: 230px;
+}
+
+/* Ajustes finos para smartphones estreitos (<= 540px) */
+@media (max-width: 540px) {
+    #view-arena .bgm-volume-slider {
+        display: none;
+    }
+
+    /* Empilha o baralho em uma faixa compacta para liberar 100% da largura às 5 colunas */
+    #view-arena .board-npc,
+    #view-arena .board-player {
+        grid-template-columns: 1fr;
+        gap: 6px;
+    }
+
+    #view-arena .board-deck-col {
+        flex-direction: row;
+        justify-content: space-between;
+        padding: 4px 10px;
+        border-radius: 10px;
+        background: rgba(11, 17, 32, 0.75);
+        border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    #view-arena .board-deck-npc {
+        order: -1;
+    }
+
+    #view-arena .board-deck-player {
+        order: 2;
+    }
+
+    #view-arena .deck-pile {
+        width: 72px;
+        height: 30px;
+        border-radius: 6px;
+    }
+
+    #view-arena .deck-pile[data-stack="3"],
+    #view-arena .deck-pile[data-stack="2"],
+    #view-arena .deck-pile[data-stack="1"] {
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+
+    #view-arena .deck-card-back {
+        flex-direction: row;
+        justify-content: center;
+        gap: 5px;
+        padding: 2px 6px;
+    }
+
+    #view-arena .deck-pile-caption {
+        display: none;
+    }
+
+    #view-arena .deck-pile-count {
+        font-size: 0.85rem;
+    }
+
+    #view-arena .zone-slot {
+        height: 76px;
+    }
+
+    #view-arena .spell-zone .zone-slot {
+        height: 52px;
+    }
+
+    #view-arena .card-defense-wrap {
+        width: 56px;
+        height: 60px;
+        transform: rotate(90deg) scale(0.7);
+    }
+}

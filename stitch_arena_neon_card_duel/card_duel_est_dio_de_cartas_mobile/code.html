@@ -1,0 +1,528 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CARD DUEL — ESTÚDIO DE CARTAS (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'ground': '#070b14',
+        'surface': '#101728',
+        'surface-slot': '#0b1120',
+        'surface-elevated': '#162036',
+        'on-surface': '#f1f5f9',
+        'on-surface-muted': '#94a3b8',
+        'outline': '#334155',
+        'outline-subtle': '#1e293b',
+        'primary': '#06b6d4',
+        'primary-bright': '#38bdf8',
+        'primary-deep': '#0284c7',
+        'on-primary': '#070b14',
+        'primary-container': '#082f49',
+        'on-primary-container': '#e0f2fe',
+        'secondary': '#f59e0b',
+        'secondary-deep': '#d97706',
+        'on-secondary': '#070b14',
+        'secondary-container': '#451a03',
+        'on-secondary-container': '#fef3c7',
+        'tertiary': '#d946ef',
+        'tertiary-purple': '#a855f7',
+        'on-tertiary': '#070b14',
+        'tertiary-container': '#3b0764',
+        'on-tertiary-container': '#fae8ff',
+        'success': '#22c55e',
+        'on-success': '#070b14',
+        'danger': '#ef4444',
+        'on-danger': '#070b14',
+        'warning': '#fbbf24',
+        'on-warning': '#070b14',
+      },
+      borderRadius: {
+        'xs': '6px',
+        'sm': '10px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Chivo Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'headline-sm': ['16px', { lineHeight: '22px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'body-md': ['13px', { lineHeight: '19px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.04em', fontWeight: '600' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '600' }],
+        'mono-sm': ['10px', { lineHeight: '13px', letterSpacing: '0.03em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '140ms',
+        'card-focus': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'card-focus': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'card-focus': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Chivo+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    .arena-canvas {
+      background-color: #070b14;
+      background-image:
+        radial-gradient(circle at 10% 5%, rgba(6, 182, 212, 0.12) 0%, transparent 45%),
+        radial-gradient(circle at 90% 92%, rgba(217, 70, 239, 0.12) 0%, transparent 45%);
+    }
+
+    .neon-panel {
+      background-color: #101728;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px;
+      box-shadow: 0 12px 28px rgba(2, 6, 23, 0.65);
+    }
+
+    .grad-spell {
+      background: linear-gradient(135deg, #0284c7 0%, #06b6d4 100%);
+    }
+
+    .glow-monster {
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.24);
+    }
+    .glow-spell {
+      box-shadow: 0 0 16px rgba(6, 182, 212, 0.24);
+    }
+    .glow-trap {
+      box-shadow: 0 0 16px rgba(217, 70, 239, 0.24);
+    }
+  </style>
+</head>
+<body class="arena-canvas text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto p-2.5 flex flex-col gap-2.5" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. TOPBAR MOBILE -->
+    <header class="neon-panel p-3 flex flex-col gap-2.5">
+      <div class="flex items-center gap-2 min-w-0">
+        <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Estúdio ativo" class="inline-block w-2.5 h-2.5 rounded-full bg-primary-bright shadow-[0_0_8px_#38bdf8] shrink-0"></span>
+        <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface truncate">
+          CARD DUEL — ESTÚDIO DE CARTAS
+        </h1>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="btn-new-card" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="py-1.5 px-3 rounded-sm grad-spell text-on-primary font-label text-label-sm inline-flex items-center justify-center gap-1">
+          <span class="material-symbols-outlined text-sm" aria-hidden="true">add</span>
+          <span>Nova Carta</span>
+        </button>
+        <button type="button" class="py-1.5 px-3 rounded-sm bg-surface-slot border border-outline text-on-surface font-label text-label-sm hover:border-primary transition-colors duration-state-change text-center">
+          Voltar ao Lobby
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. CATÁLOGO GLOBAL DE CARTAS -->
+    <section class="neon-panel p-3 flex flex-col gap-2.5">
+      <header class="flex items-center justify-between gap-2">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">
+          Catálogo Global de Cartas
+        </h2>
+        <span class="font-mono text-mono-sm text-on-surface-muted">4 cartas</span>
+      </header>
+
+      <!-- Barra de busca + seletor de raridade -->
+      <div class="flex items-center gap-2">
+        <div class="relative flex-1 min-w-0">
+          <span class="material-symbols-outlined text-sm text-on-surface-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+          <input type="text" id="search-input" placeholder="Buscar nome ou código..." aria-label="Buscar carta por nome ou código" class="w-full pl-8 pr-2.5 py-1.5 rounded-sm bg-surface-slot border border-outline text-body-sm text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:ring-0">
+        </div>
+        <select id="rarity-filter" aria-label="Filtrar por raridade" class="px-2.5 py-1.5 rounded-sm bg-surface-slot border border-outline text-body-sm text-on-surface focus:border-primary focus:ring-0">
+          <option value="todas">Raridade</option>
+          <option value="Comum">Comum</option>
+          <option value="Rara">Rara</option>
+          <option value="Épica">Épica</option>
+        </select>
+      </div>
+
+      <!-- Filtros por tipo -->
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <button type="button" data-type-filter="todas" class="type-pill px-3 py-1 rounded-full bg-primary text-on-primary font-label text-label-sm shrink-0">
+          Todas
+        </button>
+        <button type="button" data-type-filter="Monstro" class="type-pill px-3 py-1 rounded-full bg-surface-slot border border-outline text-on-surface-muted font-label text-label-sm shrink-0">
+          Monstros
+        </button>
+        <button type="button" data-type-filter="Magia" class="type-pill px-3 py-1 rounded-full bg-surface-slot border border-outline text-on-surface-muted font-label text-label-sm shrink-0">
+          Magias
+        </button>
+        <button type="button" data-type-filter="Armadilha" class="type-pill px-3 py-1 rounded-full bg-surface-slot border border-outline text-on-surface-muted font-label text-label-sm shrink-0">
+          Armadilhas
+        </button>
+      </div>
+
+      <!-- Lista de Cartas do Catálogo -->
+      <div class="flex flex-col gap-2" id="catalog-list">
+
+        <!-- Card 1: Sentinela Áurea (Deck de NPC) -->
+        <article data-type="Monstro" data-rarity="Épica" data-search="sentinela áurea cdn-001" class="catalog-item rounded-sm bg-surface-slot border border-secondary glow-monster p-2.5 flex flex-col gap-2">
+          <div class="flex items-start gap-2.5">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrB5kzKduuf8eoqY0aVVps0K2tqvFrMXJhbCtGBq44BtiSh3VArI2gSS8q2WiGlNMOmngReNhsOUvc8vDmzE2LCfn1O4U1F0jAp6Ueqnd9bN-z6xUA-ROAI9yYEtyKoeHxt1dQ2x9UODsJlXBIcwhUTw-4JrJCQVoAM34Vbz_KkDfV4NFnvSRzjlXVaXLvN8i5_SK2Rw9PRT7_ZXB7chAaaRwMgobj0i_iwopUZcz1nYDJAFZ4VxL6K4Rco3tm85" alt="Sentinela Áurea" class="w-14 h-14 rounded-xs object-cover border border-secondary/50 shrink-0">
+            <div class="flex-1 min-w-0 flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-1">
+                <h3 class="font-label text-label-lg text-on-surface truncate">Sentinela Áurea</h3>
+                <span class="font-mono text-mono-sm text-on-surface-muted shrink-0">CDN-001</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-mono text-mono-sm text-warning tabular-nums">ATK 2100 / DEF 1600</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-secondary-container text-warning font-mono text-mono-sm">⚡ Efeito</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-elevated border border-outline text-on-surface-muted font-mono text-mono-sm">
+                  <span class="material-symbols-outlined text-xs text-tertiary" aria-hidden="true">lock</span>
+                  <span>Deck de NPC</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1.5 border-t border-outline-subtle">
+            <button type="button" data-edit="CDN-001" class="btn-edit py-1 rounded-xs bg-surface-elevated border border-outline text-on-surface font-label text-label-sm hover:border-primary">
+              Editar
+            </button>
+            <button type="button" disabled class="py-1 rounded-xs bg-surface-elevated border border-outline-subtle text-on-surface-muted font-label text-label-sm opacity-50 cursor-not-allowed">
+              Excluir
+            </button>
+          </div>
+        </article>
+
+        <!-- Card 2: Sobrecarga Quântica (Livre p/ excluir) -->
+        <article data-type="Magia" data-rarity="Rara" data-search="sobrecarga quântica cdn-014" class="catalog-item rounded-sm bg-surface-slot border border-primary glow-spell p-2.5 flex flex-col gap-2">
+          <div class="flex items-start gap-2.5">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAyw1RmkCapk-w6VRWAIJSNFv99N4p-JLPYnxEs4aSGyVa63mWmIg8s2ID2sGczLWvXzVxatEt55h-xpj9EIdM_GkkFVSwFwQkhvY8fMhbEsxyp9ufROo_SlSjTulsy2qLd7SbSBbEfEl04-XABVzlrMuMUgUwS7b_rXO_tD85FqtuC90SCWFN5y89KEowAlmew5ozPQd9WNDqCa7rYE_iPX6fxyEP9ZeFeoXpLiVgcXAj9UkYqHEpVxQzZ8VebLnOx_8U" alt="Sobrecarga Quântica" class="w-14 h-14 rounded-xs object-cover border border-primary/50 shrink-0">
+            <div class="flex-1 min-w-0 flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-1">
+                <h3 class="font-label text-label-lg text-on-surface truncate">Sobrecarga Quântica</h3>
+                <span class="font-mono text-mono-sm text-on-surface-muted shrink-0">CDN-014</span>
+              </div>
+              <p class="font-body text-body-sm text-primary-bright truncate">+400 ATK até o fim do turno e compra 1.</p>
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full bg-surface-elevated border border-success/50 text-success font-mono text-mono-sm">
+                  Livre p/ excluir
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1.5 border-t border-outline-subtle">
+            <button type="button" data-edit="CDN-014" class="btn-edit py-1 rounded-xs bg-surface-elevated border border-outline text-on-surface font-label text-label-sm hover:border-primary">
+              Editar
+            </button>
+            <button type="button" class="btn-delete py-1 rounded-xs bg-surface-slot border border-danger/50 text-danger font-label text-label-sm hover:bg-danger/10">
+              Excluir
+            </button>
+          </div>
+        </article>
+
+        <!-- Card 3: Armadilha de Pulso (Livre p/ excluir) -->
+        <article data-type="Armadilha" data-rarity="Épica" data-search="armadilha de pulso cdn-022" class="catalog-item rounded-sm bg-surface-slot border border-tertiary glow-trap p-2.5 flex flex-col gap-2">
+          <div class="flex items-start gap-2.5">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAvAfQrdv7S1jRVrKfu1RPBZINsZU3Nu9B5SB56Y0Urr_ufp8dzYULKm9_soP7HlomEx6G4Afbs41CM3QYwKkH-gNM-JxTSWfUtn0t_3-gFK92EMv-HepTyAu1d0fj6cZoNf6dinagUn4-rzDUi3FfQleX4u--x3Bhdy0VqY1-7iJVxZO-92pSrDoDqHL3xJXUaBSc_KISlo1MCuJt8g8S6fIaqYTcdTNwSPVk7Etf9qJzE-fnoXx2OG5WhkiMK" alt="Armadilha de Pulso" class="w-14 h-14 rounded-xs object-cover border border-tertiary/50 shrink-0">
+            <div class="flex-1 min-w-0 flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-1">
+                <h3 class="font-label text-label-lg text-on-surface truncate">Armadilha de Pulso</h3>
+                <span class="font-mono text-mono-sm text-on-surface-muted shrink-0">CDN-022</span>
+              </div>
+              <p class="font-body text-body-sm text-tertiary truncate">Anula ataque inimigo e causa 400 de dano.</p>
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full bg-surface-elevated border border-success/50 text-success font-mono text-mono-sm">
+                  Livre p/ excluir
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1.5 border-t border-outline-subtle">
+            <button type="button" data-edit="CDN-022" class="btn-edit py-1 rounded-xs bg-surface-elevated border border-outline text-on-surface font-label text-label-sm hover:border-primary">
+              Editar
+            </button>
+            <button type="button" class="btn-delete py-1 rounded-xs bg-surface-slot border border-danger/50 text-danger font-label text-label-sm hover:bg-danger/10">
+              Excluir
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 3. EDITOR DE CARTA -->
+    <section class="neon-panel p-3 flex flex-col gap-3" id="editor-section">
+      <header class="flex items-center justify-between gap-2 pb-2 border-b border-outline-subtle">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">
+          Editor de Carta
+        </h2>
+        <span class="px-2 py-0.5 rounded-full bg-primary-container text-primary-bright font-mono text-mono-sm">
+          Prévia ao vivo
+        </span>
+      </header>
+
+      <!-- Palco com prévia ao vivo da carta sendo editada -->
+      <div class="rounded-sm bg-surface-slot border border-outline p-3 flex justify-center">
+        <div id="preview-card" class="w-52 rounded-sm bg-surface border border-secondary glow-monster p-2.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-1">
+            <span id="preview-name" class="font-label text-label-sm text-on-surface truncate">Sentinela Áurea</span>
+            <span id="preview-code" class="font-mono text-mono-sm text-on-surface-muted shrink-0">CDN-001</span>
+          </div>
+          <img id="preview-img" src="https://lh3.googleusercontent.com/aida/ALJJyrB5kzKduuf8eoqY0aVVps0K2tqvFrMXJhbCtGBq44BtiSh3VArI2gSS8q2WiGlNMOmngReNhsOUvc8vDmzE2LCfn1O4U1F0jAp6Ueqnd9bN-z6xUA-ROAI9yYEtyKoeHxt1dQ2x9UODsJlXBIcwhUTw-4JrJCQVoAM34Vbz_KkDfV4NFnvSRzjlXVaXLvN8i5_SK2Rw9PRT7_ZXB7chAaaRwMgobj0i_iwopUZcz1nYDJAFZ4VxL6K4Rco3tm85" alt="Prévia da carta" class="w-full h-24 rounded-xs object-cover border border-secondary/50">
+          <div class="flex items-center justify-between gap-1">
+            <span id="preview-type-rarity" class="font-mono text-mono-sm text-warning">Monstro • Épica</span>
+            <span id="preview-stats" class="font-mono text-mono-sm text-on-surface tabular-nums">2100 / 1600</span>
+          </div>
+          <div class="rounded-xs bg-secondary-container/70 border border-warning/50 px-2 py-1">
+            <p id="preview-effect" class="font-mono text-mono-sm text-warning truncate">
+              ⚡ Ao Invocar: Comprar 1
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Formulário -->
+      <form class="flex flex-col gap-2.5" id="card-editor-form">
+        <div class="flex flex-col gap-1">
+          <label for="field-name" class="font-label text-label-sm text-on-surface-muted">Nome da Carta</label>
+          <input id="field-name" type="text" value="Sentinela Áurea" class="w-full px-2.5 py-1.5 rounded-sm bg-surface-slot border border-outline text-body-md text-on-surface focus:border-primary focus:ring-0">
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="flex flex-col gap-1">
+            <label for="field-type" class="font-label text-label-sm text-on-surface-muted">Tipo</label>
+            <select id="field-type" class="w-full px-2.5 py-1.5 rounded-sm bg-surface-slot border border-outline text-body-md text-on-surface focus:border-primary focus:ring-0">
+              <option value="Monstro" selected>Monstro</option>
+              <option value="Magia">Magia</option>
+              <option value="Armadilha">Armadilha</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="field-rarity" class="font-label text-label-sm text-on-surface-muted">Raridade</label>
+            <select id="field-rarity" class="w-full px-2.5 py-1.5 rounded-sm bg-surface-slot border border-outline text-body-md text-on-surface focus:border-primary focus:ring-0">
+              <option value="Comum">Comum</option>
+              <option value="Rara">Rara</option>
+              <option value="Épica" selected>Épica</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="flex flex-col gap-1">
+            <label for="field-icon" class="font-label text-label-sm text-on-surface-muted">Ícone</label>
+            <input id="field-icon" type="text" value="shield_spark" class="w-full px-2.5 py-1.5 rounded-sm bg-surface-slot border border-outline text-body-md text-on-surface font-mono focus:border-primary focus:ring-0">
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="field-code" class="font-label text-label-sm text-on-surface-muted">Código</label>
+            <input id="field-code" type="text" value="CDN-001" class="w-full px-2.5 py-1.5 rounded-sm bg-surface-slot border border-outline text-body-md text-on-surface font-mono focus:border-primary focus:ring-0">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="flex flex-col gap-1">
+            <label for="field-atk" class="font-label text-label-sm text-on-surface-muted">ATK</label>
+            <input id="field-atk" type="number" value="2100" class="w-full px-2.5 py-1.5 rounded-sm bg-surface-slot border border-outline text-body-md text-warning font-mono tabular-nums focus:border-primary focus:ring-0">
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="field-def" class="font-label text-label-sm text-on-surface-muted">DEF</label>
+            <input id="field-def" type="number" value="1600" class="w-full px-2.5 py-1.5 rounded-sm bg-surface-slot border border-outline text-body-md text-primary-bright font-mono tabular-nums focus:border-primary focus:ring-0">
+          </div>
+        </div>
+
+        <!-- Caixa tracejada dourada Efeito Especial (opcional) -->
+        <fieldset class="rounded-sm bg-surface-slot border border-dashed border-secondary p-2.5 flex flex-col gap-2">
+          <legend class="px-1.5 font-label text-label-sm text-warning">
+            Efeito Especial (opcional)
+          </legend>
+
+          <div class="flex flex-col gap-1">
+            <label for="field-trigger" class="font-label text-label-sm text-on-surface-muted">Gatilho</label>
+            <select id="field-trigger" class="w-full px-2.5 py-1.5 rounded-sm bg-surface border border-outline text-body-sm text-on-surface focus:border-secondary focus:ring-0">
+              <option selected>⚡ Ao Invocar / Revelar</option>
+              <option>⚔️ Ao Atacar</option>
+              <option>🛡️ Ao Defender</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-[1fr_76px] gap-2">
+            <div class="flex flex-col gap-1">
+              <label for="field-ability" class="font-label text-label-sm text-on-surface-muted">Habilidade</label>
+              <select id="field-ability" class="w-full px-2.5 py-1.5 rounded-sm bg-surface border border-outline text-body-sm text-on-surface focus:border-secondary focus:ring-0">
+                <option selected>Comprar cartas</option>
+                <option>Aumentar ATK</option>
+                <option>Dano direto</option>
+              </select>
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="field-value" class="font-label text-label-sm text-on-surface-muted">Valor</label>
+              <select id="field-value" class="w-full px-2.5 py-1.5 rounded-sm bg-surface border border-outline text-body-sm text-on-surface font-mono focus:border-secondary focus:ring-0">
+                <option selected>1</option>
+                <option>2</option>
+                <option>300</option>
+                <option>500</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="flex flex-col gap-1">
+          <label for="field-img" class="font-label text-label-sm text-on-surface-muted">URL da Imagem</label>
+          <input id="field-img" type="text" value="../../images/card_sentinela_aurea.jpg" class="w-full px-2.5 py-1.5 rounded-sm bg-surface-slot border border-outline text-body-sm text-on-surface font-mono focus:border-primary focus:ring-0">
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label for="field-desc" class="font-label text-label-sm text-on-surface-muted">Descrição</label>
+          <textarea id="field-desc" rows="2" class="w-full px-2.5 py-1.5 rounded-sm bg-surface-slot border border-outline text-body-sm text-on-surface focus:border-primary focus:ring-0">Unidade de vanguarda blindada com núcleo fotônico. Recebe escudo no turno em que entra em campo.</textarea>
+        </div>
+
+        <button type="submit" id="btn-submit-card" class="w-full py-2 px-4 rounded-sm grad-spell text-on-primary font-label text-label-lg text-center">
+          Criar Carta
+        </button>
+      </form>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const fName = document.getElementById('field-name');
+      const fType = document.getElementById('field-type');
+      const fRarity = document.getElementById('field-rarity');
+      const fCode = document.getElementById('field-code');
+      const fAtk = document.getElementById('field-atk');
+      const fDef = document.getElementById('field-def');
+      const fImg = document.getElementById('field-img');
+      const fAbility = document.getElementById('field-ability');
+      const fValue = document.getElementById('field-value');
+
+      const pCard = document.getElementById('preview-card');
+      const pName = document.getElementById('preview-name');
+      const pCode = document.getElementById('preview-code');
+      const pTypeRarity = document.getElementById('preview-type-rarity');
+      const pStats = document.getElementById('preview-stats');
+      const pEffect = document.getElementById('preview-effect');
+      const pImg = document.getElementById('preview-img');
+
+      function updatePreview() {
+        pName.textContent = fName.value || 'Nova Carta';
+        pCode.textContent = fCode.value || 'CDN-000';
+        pTypeRarity.textContent = fType.value + ' • ' + fRarity.value;
+        pStats.textContent = (fAtk.value || '0') + ' / ' + (fDef.value || '0');
+        pEffect.textContent = '⚡ ' + fAbility.value + ': ' + fValue.value;
+        if (fImg.value) pImg.src = fImg.value;
+
+        pCard.classList.remove('border-secondary', 'glow-monster', 'border-primary', 'glow-spell', 'border-tertiary', 'glow-trap');
+        if (fType.value === 'Monstro') {
+          pCard.classList.add('border-secondary', 'glow-monster');
+        } else if (fType.value === 'Magia') {
+          pCard.classList.add('border-primary', 'glow-spell');
+        } else {
+          pCard.classList.add('border-tertiary', 'glow-trap');
+        }
+      }
+
+      [fName, fType, fRarity, fCode, fAtk, fDef, fImg, fAbility, fValue].forEach((el) => {
+        el.addEventListener('input', updatePreview);
+        el.addEventListener('change', updatePreview);
+      });
+
+      // Filtros do catálogo
+      const searchInput = document.getElementById('search-input');
+      const rarityFilter = document.getElementById('rarity-filter');
+      const typePills = document.querySelectorAll('.type-pill');
+      const items = document.querySelectorAll('.catalog-item');
+      let currentType = 'todas';
+
+      function filterCatalog() {
+        const q = (searchInput.value || '').toLowerCase();
+        const rar = rarityFilter.value;
+        items.forEach((item) => {
+          const t = item.getAttribute('data-type');
+          const r = item.getAttribute('data-rarity');
+          const s = item.getAttribute('data-search') || '';
+          const matchType = currentType === 'todas' || t === currentType;
+          const matchRar = rar === 'todas' || r === rar;
+          const matchSearch = !q || s.includes(q);
+          item.hidden = !(matchType && matchRar && matchSearch);
+        });
+      }
+
+      typePills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          currentType = pill.getAttribute('data-type-filter');
+          typePills.forEach((p) => {
+            p.className = 'type-pill px-3 py-1 rounded-full bg-surface-slot border border-outline text-on-surface-muted font-label text-label-sm shrink-0';
+          });
+          pill.className = 'type-pill px-3 py-1 rounded-full bg-primary text-on-primary font-label text-label-sm shrink-0';
+          filterCatalog();
+        });
+      });
+
+      searchInput.addEventListener('input', filterCatalog);
+      rarityFilter.addEventListener('change', filterCatalog);
+
+      document.getElementById('btn-new-card').addEventListener('click', () => {
+        fName.value = '';
+        fCode.value = 'CDN-025';
+        fAtk.value = '1800';
+        fDef.value = '1400';
+        updatePreview();
+        document.getElementById('editor-section').scrollIntoView({ behavior: 'smooth' });
+      });
+
+      document.getElementById('card-editor-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('btn-submit-card');
+        btn.textContent = 'Carta Criada!';
+        setTimeout(() => {
+          btn.textContent = 'Criar Carta';
+        }, 1400);
+      });
+    })();
+  </script>
+
+
+</body></html>

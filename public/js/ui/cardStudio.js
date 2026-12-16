@@ -350,6 +350,14 @@
         renderCatalog();
     }
 
+    function scrollToEditorOnMobile() {
+        if (typeof window === 'undefined' || window.innerWidth > 900) return;
+        const editor = document.querySelector('.studio-editor-panel');
+        if (editor && typeof editor.scrollIntoView === 'function') {
+            editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }
+
     function openDeleteModal(card) {
         pendingDeleteCard = card;
         const usage = card.usage || { playerOwnersCount: 0, playerDecksCount: 0 };
@@ -481,7 +489,10 @@
             btnEdit.type = 'button';
             btnEdit.className = 'btn btn-outline btn-xs';
             btnEdit.textContent = 'Editar';
-            btnEdit.addEventListener('click', () => startEdit(card));
+            btnEdit.addEventListener('click', () => {
+                startEdit(card);
+                scrollToEditorOnMobile();
+            });
 
             const btnDelete = document.createElement('button');
             btnDelete.type = 'button';
@@ -565,7 +576,10 @@
     function init(opts) {
         callbacks = opts || {};
 
-        document.getElementById('btn-studio-new-card').addEventListener('click', startCreate);
+        document.getElementById('btn-studio-new-card').addEventListener('click', () => {
+            startCreate();
+            scrollToEditorOnMobile();
+        });
         document.getElementById('btn-studio-cancel-edit').addEventListener('click', startCreate);
         document.getElementById('btn-studio-back-lobby').addEventListener('click', () => {
             closeDeleteModal();

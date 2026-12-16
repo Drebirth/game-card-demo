@@ -1,0 +1,553 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CARD DUEL — QUARTEL GENERAL (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'ground': '#070b14',
+        'surface': '#101728',
+        'surface-slot': '#0b1120',
+        'surface-elevated': '#162036',
+        'on-surface': '#f1f5f9',
+        'on-surface-muted': '#94a3b8',
+        'outline': '#334155',
+        'outline-subtle': '#1e293b',
+        'primary': '#06b6d4',
+        'primary-bright': '#38bdf8',
+        'primary-deep': '#0284c7',
+        'on-primary': '#070b14',
+        'primary-container': '#082f49',
+        'on-primary-container': '#e0f2fe',
+        'secondary': '#f59e0b',
+        'secondary-deep': '#d97706',
+        'on-secondary': '#070b14',
+        'secondary-container': '#451a03',
+        'on-secondary-container': '#fef3c7',
+        'tertiary': '#d946ef',
+        'tertiary-purple': '#a855f7',
+        'on-tertiary': '#070b14',
+        'tertiary-container': '#3b0764',
+        'on-tertiary-container': '#fae8ff',
+        'success': '#22c55e',
+        'on-success': '#070b14',
+        'danger': '#ef4444',
+        'on-danger': '#070b14',
+        'warning': '#fbbf24',
+        'on-warning': '#070b14',
+      },
+      borderRadius: {
+        'xs': '6px',
+        'sm': '10px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Chivo Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'headline-sm': ['16px', { lineHeight: '22px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'body-md': ['13px', { lineHeight: '19px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.04em', fontWeight: '600' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '600' }],
+        'mono-sm': ['10px', { lineHeight: '13px', letterSpacing: '0.03em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '140ms',
+        'card-focus': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'card-focus': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'card-focus': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Chivo+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    .arena-canvas {
+      background-color: #070b14;
+      background-image:
+        radial-gradient(circle at 10% 5%, rgba(6, 182, 212, 0.12) 0%, transparent 45%),
+        radial-gradient(circle at 90% 92%, rgba(217, 70, 239, 0.12) 0%, transparent 45%);
+    }
+
+    .neon-panel {
+      background-color: #101728;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px;
+      box-shadow: 0 12px 28px rgba(2, 6, 23, 0.65);
+    }
+
+    .grad-monster {
+      background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
+    }
+    .grad-spell {
+      background: linear-gradient(135deg, #0284c7 0%, #06b6d4 100%);
+    }
+    .grad-admin {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.3) 0%, rgba(245, 158, 11, 0.26) 100%);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+    }
+
+    .glow-monster {
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.16);
+    }
+    .glow-spell {
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.16);
+    }
+    .glow-trap {
+      box-shadow: 0 0 12px rgba(217, 70, 239, 0.16);
+    }
+  </style>
+</head>
+<body class="arena-canvas text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto p-2.5 flex flex-col gap-2.5" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. TOPBAR MOBILE -->
+    <header class="neon-panel p-3 flex flex-col gap-2.5">
+      <!-- Marca + Botão Sair -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Servidor online" class="inline-block w-2.5 h-2.5 rounded-full bg-primary-bright shadow-[0_0_8px_#38bdf8] shrink-0"></span>
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface truncate">
+            CARD DUEL — QUARTEL GENERAL
+          </h1>
+        </div>
+        <button type="button" class="px-2.5 py-1 rounded-full bg-surface-slot border border-outline text-on-surface font-label text-label-sm hover:border-primary transition-colors duration-state-change shrink-0">
+          Sair
+        </button>
+      </div>
+
+      <!-- Chip de Perfil + Vitórias / Derrotas -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 px-2.5 py-1 rounded-full bg-surface-slot border border-outline min-w-0">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrB7_x77zBGby7LzsSQiGgUHYRPvfOJ37RqvdwNiTMmpcQkLy4p-RrEbn6CkKjamRk5-ogJV49Bg9vA-L6KukOlE-V84v6z5Wi1nOuulYVSPh52GIH-wClPUSc8mG4jzn_emFgVLNMpaVVyPp4QVmvrAhyG3p-pn4XH311-h15Yggq9HEGcAKzJhKQj54ZahyQSpirGt0Pk4QZOYZrNVbc2Ob6LMh633cZ7BpI5crzSinMWQqvPe0iPI" alt="Avatar de Daniel" class="w-5 h-5 rounded-full object-cover border border-primary/70 shrink-0">
+          <span class="font-label text-label-sm text-on-surface truncate">Daniel @drebirth</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span class="px-2 py-0.5 rounded-full bg-surface-slot border border-success/60 text-success font-mono text-mono-sm">
+            Vitórias: 12
+          </span>
+          <span class="px-2 py-0.5 rounded-full bg-surface-slot border border-danger/60 text-danger font-mono text-mono-sm">
+            Derrotas: 3
+          </span>
+        </div>
+      </div>
+
+      <!-- Ações Administrativas / Estúdio -->
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" class="py-1.5 px-2.5 rounded-sm grad-admin text-warning font-label text-label-sm inline-flex items-center justify-center gap-1.5">
+          <span class="material-symbols-outlined text-sm" aria-hidden="true">shield</span>
+          <span>Painel Admin</span>
+        </button>
+        <button type="button" class="py-1.5 px-2.5 rounded-sm grad-spell text-on-primary font-label text-label-sm inline-flex items-center justify-center gap-1.5">
+          <span class="material-symbols-outlined text-sm" aria-hidden="true">construction</span>
+          <span>Estúdio de Cartas</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. DUELO PvP ONLINE (1v1) -->
+    <section class="neon-panel p-3 flex flex-col gap-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">
+          Duelo PvP Online (1v1)
+        </h2>
+        <span class="px-2.5 py-0.5 rounded-full bg-primary-container text-primary-bright border border-primary/50 font-mono text-mono-sm">
+          WebSocket
+        </span>
+      </div>
+      <p class="font-body text-body-sm text-on-surface-muted">
+        Entre na fila ranqueada em tempo real contra outros duelistas da Arena Neon.
+      </p>
+      <button type="button" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full py-2 px-4 rounded-sm grad-spell text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-2">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">swords</span>
+        <span>Jogar PvP Online</span>
+      </button>
+    </section>
+
+    <!-- 3. OPONENTE NPC -->
+    <section class="neon-panel p-3 flex flex-col gap-2.5">
+      <header class="flex items-center justify-between gap-2">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">
+          Oponente NPC
+        </h2>
+        <span class="font-mono text-mono-sm text-on-surface-muted">Modo Campanha</span>
+      </header>
+
+      <div class="flex flex-col gap-2">
+        <!-- Nv. 1 Duelista Virtual (Selecionado) -->
+        <button type="button" data-npc="1" class="npc-option w-full p-2 rounded-sm bg-surface-slot border border-secondary glow-monster flex items-center justify-between gap-2.5 text-left">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDcyFOTAoaEUYK931lBttjpp00BIrRdcR54moDS0uEq2-CXnZTZ1jThs_--AviFg1nSTY5vqVTbw5hjtshFFNey9Cys71kl7NM0AhDaoXmptzTQ3-qaqML_rlN9eJOvAJVBD6FLLc4anBURK-41DPucgajc7BS12KdG90XgCwpw0Xss7gCYHxrDzKSuifx3L2Jc0HNqabf6G8a4bTvcnxW6axrcXO4jFABaFFTwlSmhLKGXKu5lRYeARKYuew" alt="Duelista Virtual" class="w-9 h-9 rounded-sm object-cover border border-primary/60 shrink-0">
+            <div class="flex flex-col min-w-0">
+              <span class="font-label text-label-lg text-on-surface truncate">Nv. 1 Duelista Virtual</span>
+              <span class="font-body text-body-sm text-on-surface-muted">Deck Equilibrado • Treino</span>
+            </div>
+          </div>
+          <span class="npc-badge px-2 py-0.5 rounded-full bg-secondary-container text-warning font-mono text-mono-sm shrink-0">
+            Selecionado
+          </span>
+        </button>
+
+        <!-- Nv. 2 Estrategista Prisma (Desbloqueado) -->
+        <button type="button" data-npc="2" class="npc-option w-full p-2 rounded-sm bg-surface-slot border border-outline flex items-center justify-between gap-2.5 text-left hover:border-primary/60 transition-colors duration-state-change">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAxbvS3ydhJsim2MkN1VzJlt5bkXQ7DMFwRprvB1wznII17FMYVocLOqsjd8JDJvWNvUJmMne8eJ-HKn78ZJM3RmwtYy6lUGDhoGi9Dk54QfihliNeoubJk0H0HrZ0m_SwHp-7zJqDGbgJcidwOjnIaJZ7X1T9hlfAUh6DDZDnuIJKVYCZ4XKTFFTebcXYpSC9MZDPWp_0p3KaNKCJgIVsproAhzk0C-8xkRA_wXlSJn10DPUE6XeFFSRTR-Q" alt="Estrategista Prisma" class="w-9 h-9 rounded-sm object-cover border border-secondary/60 shrink-0">
+            <div class="flex flex-col min-w-0">
+              <span class="font-label text-label-lg text-on-surface truncate">Nv. 2 Estrategista Prisma</span>
+              <span class="font-body text-body-sm text-on-surface-muted">Deck Controle • Desbloqueado</span>
+            </div>
+          </div>
+          <span class="npc-badge px-2 py-0.5 rounded-full bg-surface-elevated text-on-surface-muted font-mono text-mono-sm shrink-0">
+            Pronto
+          </span>
+        </button>
+
+        <!-- Nv. 3 Soberano Ômega (Bloqueado) -->
+        <div class="w-full p-2 rounded-sm bg-surface-slot border border-outline-subtle flex items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrC7axhQBRmIpqk-Hoc3zBvvgu7jLPWzdhA1maVU5_fT4rmRJvPgI1fam_VSkT0axx2keWi3hrgXRck9cb3s1SrjhY-XwyuV4VNNXYDnNAeaFR-cYBnD8doPu-iL-UBs401oh_raM7-HfYb48aQdvMyIsliWbORFEKl6vluum_DeBd-cQHrIO22Qt1YsQmrA0ZddSqAZ_dXkUqlpBk3MbBDG_rZsBSIcpDHGIcmC535DzoV-m-pITPvVN1A" alt="Soberano Ômega" class="w-9 h-9 rounded-sm object-cover border border-tertiary/50 grayscale shrink-0">
+            <div class="flex flex-col min-w-0">
+              <span class="font-label text-label-lg text-on-surface truncate">Nv. 3 Soberano Ômega</span>
+              <span class="font-body text-body-sm text-on-surface-muted">Vença o Nv. 2 para liberar</span>
+            </div>
+          </div>
+          <span class="w-7 h-7 rounded-full bg-surface-elevated border border-outline flex items-center justify-center text-tertiary shrink-0" aria-label="Bloqueado">
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">lock</span>
+          </span>
+        </div>
+      </div>
+
+      <button type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="w-full py-2 px-4 rounded-sm grad-monster text-on-secondary font-label text-label-lg text-center">
+        Duelar Agora
+      </button>
+    </section>
+
+    <!-- 4. SUA COLEÇÃO DE CARTAS -->
+    <section class="neon-panel p-3 flex flex-col gap-2.5">
+      <header class="flex items-center justify-between gap-2">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">
+          Sua Coleção de Cartas
+        </h2>
+        <span class="font-mono text-mono-sm text-on-surface-muted">6 modelos</span>
+      </header>
+
+      <!-- Filtros em pílula -->
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <button type="button" data-filter="todas" class="filter-pill px-3 py-1 rounded-full bg-primary text-on-primary font-label text-label-sm shrink-0">
+          Todas
+        </button>
+        <button type="button" data-filter="monstro" class="filter-pill px-3 py-1 rounded-full bg-surface-slot border border-outline text-on-surface-muted font-label text-label-sm shrink-0">
+          Monstros
+        </button>
+        <button type="button" data-filter="magia" class="filter-pill px-3 py-1 rounded-full bg-surface-slot border border-outline text-on-surface-muted font-label text-label-sm shrink-0">
+          Magias
+        </button>
+        <button type="button" data-filter="armadilha" class="filter-pill px-3 py-1 rounded-full bg-surface-slot border border-outline text-on-surface-muted font-label text-label-sm shrink-0">
+          Armadilhas
+        </button>
+      </div>
+
+      <!-- Grid responsivo de cartas (2 colunas no mobile) -->
+      <div class="grid grid-cols-2 gap-2" id="collection-grid">
+
+        <!-- Carta 1: Monstro Épico -->
+        <article data-type="monstro" class="collection-card rounded-sm bg-surface-slot border border-secondary glow-monster p-2 flex flex-col justify-between gap-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="px-1.5 py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container font-mono text-mono-sm">Épica</span>
+            <span class="px-1.5 py-0.5 rounded-full bg-secondary-container text-warning font-mono text-mono-sm">⚡ Efeito</span>
+          </div>
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrB5kzKduuf8eoqY0aVVps0K2tqvFrMXJhbCtGBq44BtiSh3VArI2gSS8q2WiGlNMOmngReNhsOUvc8vDmzE2LCfn1O4U1F0jAp6Ueqnd9bN-z6xUA-ROAI9yYEtyKoeHxt1dQ2x9UODsJlXBIcwhUTw-4JrJCQVoAM34Vbz_KkDfV4NFnvSRzjlXVaXLvN8i5_SK2Rw9PRT7_ZXB7chAaaRwMgobj0i_iwopUZcz1nYDJAFZ4VxL6K4Rco3tm85" alt="Sentinela Áurea" class="w-full h-16 rounded-xs object-cover border border-secondary/40">
+          <div>
+            <h3 class="font-label text-label-sm text-on-surface truncate">Sentinela Áurea</h3>
+            <p class="font-mono text-mono-sm text-warning tabular-nums">ATK 2100 / DEF 1600</p>
+          </div>
+          <div class="flex items-center justify-between gap-1 pt-1 border-t border-outline-subtle">
+            <span class="font-mono text-mono-sm text-on-surface-muted">Deck: <strong class="card-count text-on-surface">2</strong>/3 (3)</span>
+            <div class="flex items-center gap-1">
+              <button type="button" class="btn-minus w-6 h-6 rounded-xs bg-surface-elevated border border-outline text-on-surface font-mono text-mono-sm flex items-center justify-center" aria-label="Remover Sentinela Áurea">-</button>
+              <button type="button" class="btn-plus w-6 h-6 rounded-xs bg-surface-elevated border border-primary/60 text-primary-bright font-mono text-mono-sm flex items-center justify-center" aria-label="Adicionar Sentinela Áurea">+</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Carta 2: Monstro Raro -->
+        <article data-type="monstro" class="collection-card rounded-sm bg-surface-slot border border-secondary glow-monster p-2 flex flex-col justify-between gap-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="px-1.5 py-0.5 rounded-full bg-primary-container text-primary-bright font-mono text-mono-sm">Rara</span>
+            <span class="px-1.5 py-0.5 rounded-full bg-secondary-container text-warning font-mono text-mono-sm">⚡ Efeito</span>
+          </div>
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCuaO7PJZykSazRASnQvGJaq0VJZIpWUeHeN5sGaRhsGKVykv1tAwph1ZE0FT7H1F16zHgFlJnqVFGtAlfEb7kJs4TLwrmgh18T7MOc_nyjLJWvJrFuXYyddNmrzkUQZcQXz4CXhtjlmNBfBeA27bNI3JkuZnjgo7s7sBmyAF-thphdOB16wRp5CaB9inIiQpAy22APK7FQH8VaS8vn8wN6C_pyhWLY8A5ATsB8aB03TKoLwvulU0saviDvog" alt="Dragão Solar" class="w-full h-16 rounded-xs object-cover border border-secondary/40">
+          <div>
+            <h3 class="font-label text-label-sm text-on-surface truncate">Dragão Solar</h3>
+            <p class="font-mono text-mono-sm text-warning tabular-nums">ATK 2400 / DEF 1800</p>
+          </div>
+          <div class="flex items-center justify-between gap-1 pt-1 border-t border-outline-subtle">
+            <span class="font-mono text-mono-sm text-on-surface-muted">Deck: <strong class="card-count text-on-surface">2</strong>/3 (3)</span>
+            <div class="flex items-center gap-1">
+              <button type="button" class="btn-minus w-6 h-6 rounded-xs bg-surface-elevated border border-outline text-on-surface font-mono text-mono-sm flex items-center justify-center" aria-label="Remover Dragão Solar">-</button>
+              <button type="button" class="btn-plus w-6 h-6 rounded-xs bg-surface-elevated border border-primary/60 text-primary-bright font-mono text-mono-sm flex items-center justify-center" aria-label="Adicionar Dragão Solar">+</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Carta 3: Monstro Comum -->
+        <article data-type="monstro" class="collection-card rounded-sm bg-surface-slot border border-secondary glow-monster p-2 flex flex-col justify-between gap-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="px-1.5 py-0.5 rounded-full bg-surface-elevated text-on-surface-muted font-mono text-mono-sm">Comum</span>
+          </div>
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrB5kzKduuf8eoqY0aVVps0K2tqvFrMXJhbCtGBq44BtiSh3VArI2gSS8q2WiGlNMOmngReNhsOUvc8vDmzE2LCfn1O4U1F0jAp6Ueqnd9bN-z6xUA-ROAI9yYEtyKoeHxt1dQ2x9UODsJlXBIcwhUTw-4JrJCQVoAM34Vbz_KkDfV4NFnvSRzjlXVaXLvN8i5_SK2Rw9PRT7_ZXB7chAaaRwMgobj0i_iwopUZcz1nYDJAFZ4VxL6K4Rco3tm85" alt="Guardião Núcleo" class="w-full h-16 rounded-xs object-cover border border-secondary/40">
+          <div>
+            <h3 class="font-label text-label-sm text-on-surface truncate">Guardião Núcleo</h3>
+            <p class="font-mono text-mono-sm text-warning tabular-nums">ATK 1800 / DEF 1500</p>
+          </div>
+          <div class="flex items-center justify-between gap-1 pt-1 border-t border-outline-subtle">
+            <span class="font-mono text-mono-sm text-on-surface-muted">Deck: <strong class="card-count text-on-surface">3</strong>/3 (4)</span>
+            <div class="flex items-center gap-1">
+              <button type="button" class="btn-minus w-6 h-6 rounded-xs bg-surface-elevated border border-outline text-on-surface font-mono text-mono-sm flex items-center justify-center" aria-label="Remover Guardião Núcleo">-</button>
+              <button type="button" class="btn-plus w-6 h-6 rounded-xs bg-surface-elevated border border-primary/60 text-primary-bright font-mono text-mono-sm flex items-center justify-center" aria-label="Adicionar Guardião Núcleo">+</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Carta 4: Magia Rara -->
+        <article data-type="magia" class="collection-card rounded-sm bg-surface-slot border border-primary glow-spell p-2 flex flex-col justify-between gap-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="px-1.5 py-0.5 rounded-full bg-primary-container text-primary-bright font-mono text-mono-sm">Rara</span>
+            <span class="font-mono text-mono-sm text-primary-bright">Magia</span>
+          </div>
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAyw1RmkCapk-w6VRWAIJSNFv99N4p-JLPYnxEs4aSGyVa63mWmIg8s2ID2sGczLWvXzVxatEt55h-xpj9EIdM_GkkFVSwFwQkhvY8fMhbEsxyp9ufROo_SlSjTulsy2qLd7SbSBbEfEl04-XABVzlrMuMUgUwS7b_rXO_tD85FqtuC90SCWFN5y89KEowAlmew5ozPQd9WNDqCa7rYE_iPX6fxyEP9ZeFeoXpLiVgcXAj9UkYqHEpVxQzZ8VebLnOx_8U" alt="Sobrecarga Quântica" class="w-full h-16 rounded-xs object-cover border border-primary/40">
+          <div>
+            <h3 class="font-label text-label-sm text-on-surface truncate">Sobrecarga Quântica</h3>
+            <p class="font-body text-body-sm text-on-surface-muted truncate">+400 ATK e compra 1</p>
+          </div>
+          <div class="flex items-center justify-between gap-1 pt-1 border-t border-outline-subtle">
+            <span class="font-mono text-mono-sm text-on-surface-muted">Deck: <strong class="card-count text-on-surface">2</strong>/3 (3)</span>
+            <div class="flex items-center gap-1">
+              <button type="button" class="btn-minus w-6 h-6 rounded-xs bg-surface-elevated border border-outline text-on-surface font-mono text-mono-sm flex items-center justify-center" aria-label="Remover Sobrecarga Quântica">-</button>
+              <button type="button" class="btn-plus w-6 h-6 rounded-xs bg-surface-elevated border border-primary/60 text-primary-bright font-mono text-mono-sm flex items-center justify-center" aria-label="Adicionar Sobrecarga Quântica">+</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Carta 5: Armadilha Épica -->
+        <article data-type="armadilha" class="collection-card rounded-sm bg-surface-slot border border-tertiary glow-trap p-2 flex flex-col justify-between gap-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="px-1.5 py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container font-mono text-mono-sm">Épica</span>
+            <span class="font-mono text-mono-sm text-tertiary">Armadilha</span>
+          </div>
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAvAfQrdv7S1jRVrKfu1RPBZINsZU3Nu9B5SB56Y0Urr_ufp8dzYULKm9_soP7HlomEx6G4Afbs41CM3QYwKkH-gNM-JxTSWfUtn0t_3-gFK92EMv-HepTyAu1d0fj6cZoNf6dinagUn4-rzDUi3FfQleX4u--x3Bhdy0VqY1-7iJVxZO-92pSrDoDqHL3xJXUaBSc_KISlo1MCuJt8g8S6fIaqYTcdTNwSPVk7Etf9qJzE-fnoXx2OG5WhkiMK" alt="Armadilha de Pulso" class="w-full h-16 rounded-xs object-cover border border-tertiary/40">
+          <div>
+            <h3 class="font-label text-label-sm text-on-surface truncate">Armadilha de Pulso</h3>
+            <p class="font-body text-body-sm text-on-surface-muted truncate">Anula ataque inimigo</p>
+          </div>
+          <div class="flex items-center justify-between gap-1 pt-1 border-t border-outline-subtle">
+            <span class="font-mono text-mono-sm text-on-surface-muted">Deck: <strong class="card-count text-on-surface">2</strong>/3 (2)</span>
+            <div class="flex items-center gap-1">
+              <button type="button" class="btn-minus w-6 h-6 rounded-xs bg-surface-elevated border border-outline text-on-surface font-mono text-mono-sm flex items-center justify-center" aria-label="Remover Armadilha de Pulso">-</button>
+              <button type="button" class="btn-plus w-6 h-6 rounded-xs bg-surface-elevated border border-primary/60 text-primary-bright font-mono text-mono-sm flex items-center justify-center" aria-label="Adicionar Armadilha de Pulso">+</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Carta 6: Monstro Raro -->
+        <article data-type="monstro" class="collection-card rounded-sm bg-surface-slot border border-secondary glow-monster p-2 flex flex-col justify-between gap-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="px-1.5 py-0.5 rounded-full bg-primary-container text-primary-bright font-mono text-mono-sm">Rara</span>
+            <span class="px-1.5 py-0.5 rounded-full bg-secondary-container text-warning font-mono text-mono-sm">⚡ Efeito</span>
+          </div>
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCuaO7PJZykSazRASnQvGJaq0VJZIpWUeHeN5sGaRhsGKVykv1tAwph1ZE0FT7H1F16zHgFlJnqVFGtAlfEb7kJs4TLwrmgh18T7MOc_nyjLJWvJrFuXYyddNmrzkUQZcQXz4CXhtjlmNBfBeA27bNI3JkuZnjgo7s7sBmyAF-thphdOB16wRp5CaB9inIiQpAy22APK7FQH8VaS8vn8wN6C_pyhWLY8A5ATsB8aB03TKoLwvulU0saviDvog" alt="Gólem de Plasma" class="w-full h-16 rounded-xs object-cover border border-secondary/40">
+          <div>
+            <h3 class="font-label text-label-sm text-on-surface truncate">Gólem de Plasma</h3>
+            <p class="font-mono text-mono-sm text-warning tabular-nums">ATK 2200 / DEF 2000</p>
+          </div>
+          <div class="flex items-center justify-between gap-1 pt-1 border-t border-outline-subtle">
+            <span class="font-mono text-mono-sm text-on-surface-muted">Deck: <strong class="card-count text-on-surface">2</strong>/3 (3)</span>
+            <div class="flex items-center gap-1">
+              <button type="button" class="btn-minus w-6 h-6 rounded-xs bg-surface-elevated border border-outline text-on-surface font-mono text-mono-sm flex items-center justify-center" aria-label="Remover Gólem de Plasma">-</button>
+              <button type="button" class="btn-plus w-6 h-6 rounded-xs bg-surface-elevated border border-primary/60 text-primary-bright font-mono text-mono-sm flex items-center justify-center" aria-label="Adicionar Gólem de Plasma">+</button>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 5. MEU DECK ATIVO -->
+    <section class="neon-panel p-3 flex flex-col gap-2.5">
+      <header class="flex items-center justify-between gap-2">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">
+          Meu Deck Ativo
+        </h2>
+        <span id="deck-total-badge" class="px-2.5 py-0.5 rounded-full bg-primary-container text-primary-bright border border-primary/50 font-mono text-mono-sm">
+          18 / 15-20
+        </span>
+      </header>
+
+      <p class="font-mono text-mono-sm text-on-surface-muted">
+        Monstros: <strong class="text-warning">12</strong> • Magias: <strong class="text-primary-bright">4</strong> • Armadilhas: <strong class="text-tertiary">2</strong>
+      </p>
+
+      <ul class="flex flex-col gap-1.5">
+        <li class="px-2.5 py-1.5 rounded-xs bg-surface-slot border-l-2 border-secondary flex items-center justify-between">
+          <span class="font-label text-label-sm text-on-surface">Sentinela Áurea</span>
+          <span class="font-mono text-mono-sm text-warning">x2</span>
+        </li>
+        <li class="px-2.5 py-1.5 rounded-xs bg-surface-slot border-l-2 border-secondary flex items-center justify-between">
+          <span class="font-label text-label-sm text-on-surface">Dragão Solar</span>
+          <span class="font-mono text-mono-sm text-warning">x2</span>
+        </li>
+        <li class="px-2.5 py-1.5 rounded-xs bg-surface-slot border-l-2 border-secondary flex items-center justify-between">
+          <span class="font-label text-label-sm text-on-surface">Guardião Núcleo</span>
+          <span class="font-mono text-mono-sm text-warning">x3</span>
+        </li>
+        <li class="px-2.5 py-1.5 rounded-xs bg-surface-slot border-l-2 border-primary flex items-center justify-between">
+          <span class="font-label text-label-sm text-on-surface">Sobrecarga Quântica</span>
+          <span class="font-mono text-mono-sm text-primary-bright">x2</span>
+        </li>
+        <li class="px-2.5 py-1.5 rounded-xs bg-surface-slot border-l-2 border-tertiary flex items-center justify-between">
+          <span class="font-label text-label-sm text-on-surface">Armadilha de Pulso</span>
+          <span class="font-mono text-mono-sm text-tertiary">x2</span>
+        </li>
+      </ul>
+
+      <button type="button" id="btn-save-deck" class="w-full py-2 px-4 rounded-sm grad-spell text-on-primary font-label text-label-lg text-center">
+        Salvar Deck
+      </button>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      // Filtro de coleção
+      const pills = document.querySelectorAll('.filter-pill');
+      const cards = document.querySelectorAll('.collection-card');
+
+      pills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          const filter = pill.getAttribute('data-filter');
+          pills.forEach((p) => {
+            p.className = 'filter-pill px-3 py-1 rounded-full bg-surface-slot border border-outline text-on-surface-muted font-label text-label-sm shrink-0';
+          });
+          pill.className = 'filter-pill px-3 py-1 rounded-full bg-primary text-on-primary font-label text-label-sm shrink-0';
+
+          cards.forEach((card) => {
+            const type = card.getAttribute('data-type');
+            card.hidden = !(filter === 'todas' || type === filter);
+          });
+        });
+      });
+
+      // Seleção de NPC
+      const npcs = document.querySelectorAll('.npc-option');
+      npcs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          npcs.forEach((item) => {
+            item.classList.remove('border-secondary', 'glow-monster');
+            item.classList.add('border-outline');
+            const badge = item.querySelector('.npc-badge');
+            if (badge) {
+              badge.textContent = 'Pronto';
+              badge.className = 'npc-badge px-2 py-0.5 rounded-full bg-surface-elevated text-on-surface-muted font-mono text-mono-sm shrink-0';
+            }
+          });
+          btn.classList.remove('border-outline');
+          btn.classList.add('border-secondary', 'glow-monster');
+          const badge = btn.querySelector('.npc-badge');
+          if (badge) {
+            badge.textContent = 'Selecionado';
+            badge.className = 'npc-badge px-2 py-0.5 rounded-full bg-secondary-container text-warning font-mono text-mono-sm shrink-0';
+          }
+        });
+      });
+
+      // Botões + / - da coleção
+      const deckBadge = document.getElementById('deck-total-badge');
+      let totalDeck = 18;
+
+      document.querySelectorAll('.collection-card').forEach((card) => {
+        const countEl = card.querySelector('.card-count');
+        const plus = card.querySelector('.btn-plus');
+        const minus = card.querySelector('.btn-minus');
+        if (!countEl || !plus || !minus) return;
+
+        plus.addEventListener('click', () => {
+          const val = parseInt(countEl.textContent, 10);
+          if (val < 3 && totalDeck < 20) {
+            countEl.textContent = String(val + 1);
+            totalDeck += 1;
+            deckBadge.textContent = totalDeck + ' / 15-20';
+          }
+        });
+
+        minus.addEventListener('click', () => {
+          const val = parseInt(countEl.textContent, 10);
+          if (val > 0) {
+            countEl.textContent = String(val - 1);
+            totalDeck -= 1;
+            deckBadge.textContent = totalDeck + ' / 15-20';
+          }
+        });
+      });
+
+      const saveBtn = document.getElementById('btn-save-deck');
+      if (saveBtn) {
+        saveBtn.addEventListener('click', () => {
+          saveBtn.textContent = 'Deck Salvo!';
+          setTimeout(() => {
+            saveBtn.textContent = 'Salvar Deck';
+          }, 1500);
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

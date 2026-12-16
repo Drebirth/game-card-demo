@@ -2928,3 +2928,8 @@ body {
     color: #cbd5e1;
     text-align: center;
 }
+
+/* Abas mobile ocultas no desktop (> 900px) */
+.arena-mobile-tabs {
+    display: none;
+}
