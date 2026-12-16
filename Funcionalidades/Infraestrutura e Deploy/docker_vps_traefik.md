@@ -21,9 +21,12 @@ Encapsular o **Card Duel (Arena Neon)** em uma imagem Docker multi-stage pronta 
 - `./data:/app/data`: mantém `card_duel.db` (e arquivos `-wal` / `-shm`) fora do container.
 - `./public/audio:/app/public/audio`: permite enviar músicas `.mp3`/`.ogg` personalizadas direto na pasta da VPS sem precisar rebuildar a imagem.
 
-### 4. Integração Traefik (`docker-compose.yml`)
-- Conecta o serviço `card-duel` à rede externa configurada em `TRAEFIK_NETWORK` (padrão `traefik`).
-- Roteia o domínio `APP_DOMAIN` via entrypoint `TRAEFIK_ENTRYPOINT` (padrão `websecure`) com TLS via `TRAEFIK_CERT_RESOLVER` (padrão `letsencrypt`) para a porta interna `3000`, atendendo HTTP, API REST, `/admin` e WebSocket `wss://<APP_DOMAIN>/ws`.
+### 4. Integração Traefik (`docker-compose.yml`) e Variáveis de Ambiente
+- Não depende de arquivo `.env`: todas as configurações são injetadas diretamente pelas variáveis de ambiente da VPS (ou painel/Portainer/alias de shell) via seção `environment:` e interpolação no `docker-compose.yml`:
+  - `PORT` (padrão `3000`), `DATABASE_URL` (padrão `file:../data/card_duel.db`), `JWT_SECRET`, `DEFAULT_ADMIN_PASSWORD`.
+  - Traefik: `APP_DOMAIN`, `TRAEFIK_NETWORK` (padrão `traefik`), `TRAEFIK_ENTRYPOINT` (padrão `websecure`), `TRAEFIK_CERT_RESOLVER` (padrão `letsencrypt`).
+- Conecta o serviço `card-duel` à rede externa configurada em `TRAEFIK_NETWORK`.
+- Roteia o domínio `APP_DOMAIN` via entrypoint `TRAEFIK_ENTRYPOINT` com TLS via `TRAEFIK_CERT_RESOLVER` para a porta interna `3000`, atendendo HTTP, API REST, `/admin` e WebSocket `wss://<APP_DOMAIN>/ws`.
 - Para testes locais sem Traefik, utiliza-se `docker-compose.local.yml` expondo `3000:3000`.
 
 ---
@@ -31,7 +34,7 @@ Encapsular o **Card Duel (Arena Neon)** em uma imagem Docker multi-stage pronta 
 ## Fluxo e Uso
 
 ### Deploy na VPS com Traefik
-1. Copie `.env.example` para `.env` e ajuste `JWT_SECRET`, `DEFAULT_ADMIN_PASSWORD`, `APP_DOMAIN`, `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT` e `TRAEFIK_CERT_RESOLVER`.
+1. Defina as variáveis de ambiente na sessão/servidor/Portainer (ou no alias de deploy): `JWT_SECRET`, `DEFAULT_ADMIN_PASSWORD`, `APP_DOMAIN`, `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT` e `TRAEFIK_CERT_RESOLVER` (sem necessidade de arquivo `.env`).
 2. Garanta que a rede externa do Traefik exista (`docker network ls`).
 3. Suba em produção:
    ```bash

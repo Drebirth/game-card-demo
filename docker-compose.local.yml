@@ -5,12 +5,12 @@ services:
       dockerfile: Dockerfile
     container_name: card-duel-local
     restart: unless-stopped
-    env_file:
-      - .env
     environment:
       NODE_ENV: production
       PORT: ${PORT:-3000}
-      DATABASE_URL: file:../data/card_duel.db
+      DATABASE_URL: ${DATABASE_URL:-file:../data/card_duel.db}
+      JWT_SECRET: ${JWT_SECRET:-troque-este-segredo-em-producao}
+      DEFAULT_ADMIN_PASSWORD: ${DEFAULT_ADMIN_PASSWORD:-Discipline@1}
     ports:
       - "${PORT:-3000}:3000"
     volumes:

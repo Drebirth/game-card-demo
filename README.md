@@ -95,8 +95,8 @@ Jogo web de duelo de cartas estratégicas 1v1 com visual **Arena Neon**, backend
 
 O projeto inclui `Dockerfile` multi-stage (já compila o Painel Admin React em `public/admin`), `docker/entrypoint.sh` seguro (`prisma db push --skip-generate`) e bind mounts persistentes para `./data` e `./public/audio`.
 
-- **Na VPS com Traefik**:
-  1. Copie `.env.example` para `.env` e preencha `JWT_SECRET`, `DEFAULT_ADMIN_PASSWORD`, `APP_DOMAIN`, `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT` e `TRAEFIK_CERT_RESOLVER`.
+- **Na VPS com Traefik** (configurado por variáveis de ambiente do host/Portainer/alias, sem exigir arquivo `.env`):
+  1. Exporte/configure `JWT_SECRET`, `DEFAULT_ADMIN_PASSWORD`, `APP_DOMAIN`, `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT` e `TRAEFIK_CERT_RESOLVER`.
   2. Suba o serviço conectado à rede do Traefik (cobre HTTP/HTTPS e WebSocket `wss://.../ws`):
      ```bash
      docker compose up -d --build
