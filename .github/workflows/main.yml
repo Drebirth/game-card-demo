@@ -1,0 +1,57 @@
+name: Deploy VPS (Card Duel)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch: # permite rodar deploy manual pelo botão do GitHub
+
+concurrency:
+  group: deploy-vps-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy via SSH na VPS
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          envs: VPS_APP_DIR
+          script: |
+            set -euo pipefail
+
+            # Carrega variáveis configuradas no ambiente da VPS (login shell)
+            [ -f /etc/environment ] && set -a && source /etc/environment && set +a
+            [ -f ~/.profile ] && source ~/.profile
+
+            cd "${VPS_APP_DIR}"
+
+            # Backup rápido do SQLite antes do rebuild (se já existir)
+            if [ -f data/card_duel.db ]; then
+              mkdir -p data/backups
+              cp data/card_duel.db "data/backups/card_duel_$(date +%Y%m%d_%H%M%S).db"
+              ls -1t data/backups/card_duel_*.db | tail -n +8 | xargs -r rm -f
+            fi
+
+            # Atualiza código preservando data/card_duel.db (ignorado pelo .gitignore)
+            git fetch origin main
+            git reset --hard origin/main
+
+            # Rebuild e subida sem derrubar o volume ./data
+            docker compose up -d --build --remove-orphans
+
+            # Aguarda container ficar pronto e testa o endpoint /api/health
+            sleep 5
+            docker exec card-duel wget -qO- http://127.0.0.1:3000/api/health
+            echo ""
+
+            # Limpa imagens antigas sem uso para economizar disco
+            docker image prune -f
+        env:
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
