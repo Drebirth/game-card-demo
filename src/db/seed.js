@@ -1,6 +1,27 @@
 import 'dotenv/config';
 import { fileURLToPath } from 'node:url';
+import bcrypt from 'bcryptjs';
 import { createPrismaClient } from './database.js';
+
+export const SEED_ROLES = [
+    {
+        code: 'player',
+        name: 'Jogador',
+        description: 'Acesso padrão à arena, coleção, decks e Estúdio de Cartas.'
+    },
+    {
+        code: 'admin',
+        name: 'Administrador',
+        description: 'Acesso total ao jogo e ao Painel Admin (usuários, roles, senhas e acessos).'
+    }
+];
+
+export const DEFAULT_ADMIN_CONFIG = {
+    username: 'admin',
+    displayName: 'Admin',
+    password: process.env.DEFAULT_ADMIN_PASSWORD || 'Discipline@1',
+    role: 'admin'
+};
 
 export const SEED_CARDS = [
     // 14 Monstros
@@ -453,7 +474,23 @@ async function getCardMapByCode(tx) {
 }
 
 export async function seedDatabase(prisma) {
+    const existingAdmin = await prisma.user.findUnique({
+        where: { username: DEFAULT_ADMIN_CONFIG.username },
+        select: { id: true }
+    });
+    const adminPasswordHash = existingAdmin
+        ? null
+        : await bcrypt.hash(DEFAULT_ADMIN_CONFIG.password, 10);
+
     await prisma.$transaction(async (tx) => {
+        for (const r of SEED_ROLES) {
+            await tx.role.upsert({
+                where: { code: r.code },
+                create: r,
+                update: { name: r.name, description: r.description }
+            });
+        }
+
         for (const c of SEED_CARDS) {
             const cardData = {
                 name: c.name,
@@ -518,6 +555,26 @@ export async function seedDatabase(prisma) {
                 if (npcDeckItems.length > 0) {
                     await tx.npcDeckCard.createMany({ data: npcDeckItems });
                 }
+            }
+        }
+
+        if (adminPasswordHash) {
+            const doubleCheckAdmin = await tx.user.findUnique({
+                where: { username: DEFAULT_ADMIN_CONFIG.username },
+                select: { id: true }
+            });
+            if (!doubleCheckAdmin) {
+                const createdAdmin = await tx.user.create({
+                    data: {
+                        username: DEFAULT_ADMIN_CONFIG.username,
+                        displayName: DEFAULT_ADMIN_CONFIG.displayName,
+                        passwordHash: adminPasswordHash,
+                        role: DEFAULT_ADMIN_CONFIG.role,
+                        isActive: true,
+                        mustChangePassword: false
+                    }
+                });
+                await grantStarterPack(tx, createdAdmin.id);
             }
         }
     });

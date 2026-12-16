@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth } from '../middleware/auth.js';
+import { createRequireAuth } from '../middleware/auth.js';
 import { mapCard, sortCards } from '../db/database.js';
 
 export const CARD_LIMITS = {
@@ -300,6 +300,7 @@ const USAGE_INCLUDE = {
 
 export function createCardsRouter(prisma) {
     const router = Router();
+    const requireAuth = createRequireAuth(prisma);
 
     router.get('/cards', async (req, res) => {
         const includeUsage = req.query.includeUsage === '1';

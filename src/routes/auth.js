@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { signToken, requireAuth } from '../middleware/auth.js';
+import { signToken, createRequireAuth } from '../middleware/auth.js';
 import { sanitizeUser } from '../db/database.js';
 import { grantStarterPack } from '../db/seed.js';
 
@@ -8,6 +8,7 @@ const USERNAME_REGEX = /^[a-zA-Z0-9_]{3,20}$/;
 
 export function createAuthRouter(prisma) {
     const router = Router();
+    const requireAuth = createRequireAuth(prisma);
 
     router.post('/register', async (req, res) => {
         const rawUsername = String(req.body?.username || '').trim();
@@ -60,7 +61,7 @@ export function createAuthRouter(prisma) {
         }
 
         const user = sanitizeUser(userRow);
-        const token = signToken(user);
+        const token = signToken(userRow);
 
         return res.status(201).json({ token, user });
     });
@@ -81,22 +82,55 @@ export function createAuthRouter(prisma) {
             return res.status(401).json({ error: 'Username ou senha inválidos.' });
         }
 
+        if (!row.isActive) {
+            return res.status(403).json({ error: 'Seu acesso foi suspenso por um administrador.' });
+        }
+
         const user = sanitizeUser(row);
-        const token = signToken(user);
+        const token = signToken(row);
 
         return res.json({ token, user });
     });
 
     router.get('/me', requireAuth, async (req, res) => {
-        const row = await prisma.user.findUnique({
-            where: { id: req.userId }
-        });
+        return res.json({ user: sanitizeUser(req.user) });
+    });
 
-        if (!row) {
-            return res.status(401).json({ error: 'Usuário não encontrado.' });
+    router.post('/change-password', requireAuth, async (req, res) => {
+        const currentPassword = String(req.body?.currentPassword || '');
+        const newPassword = String(req.body?.newPassword || '');
+
+        if (!currentPassword || !newPassword) {
+            return res.status(400).json({ error: 'Informe a senha atual e a nova senha.' });
         }
 
-        return res.json({ user: sanitizeUser(row) });
+        if (newPassword.length < 4 || newPassword.length > 100) {
+            return res.status(400).json({ error: 'A nova senha deve ter entre 4 e 100 caracteres.' });
+        }
+
+        const matchesCurrent = await bcrypt.compare(currentPassword, req.user.passwordHash);
+        if (!matchesCurrent) {
+            return res.status(401).json({ error: 'A senha atual está incorreta.' });
+        }
+
+        if (currentPassword === newPassword) {
+            return res.status(400).json({ error: 'A nova senha deve ser diferente da senha atual.' });
+        }
+
+        const passwordHash = await bcrypt.hash(newPassword, 10);
+        const updated = await prisma.user.update({
+            where: { id: req.user.id },
+            data: {
+                passwordHash,
+                mustChangePassword: false,
+                tokenVersion: { increment: 1 }
+            }
+        });
+
+        return res.json({
+            token: signToken(updated),
+            user: sanitizeUser(updated)
+        });
     });
 
     return router;

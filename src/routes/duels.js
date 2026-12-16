@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth } from '../middleware/auth.js';
+import { createRequireAuth } from '../middleware/auth.js';
 import { mapCard, sanitizeUser } from '../db/database.js';
 import { DECK_RULES } from './deck.js';
 
@@ -125,6 +125,7 @@ async function getNpcProgressionForUser(prisma, userId) {
 
 export function createDuelsRouter(prisma) {
     const router = Router();
+    const requireAuth = createRequireAuth(prisma);
 
     router.get('/npcs', requireAuth, async (req, res) => {
         const npcs = await getNpcProgressionForUser(prisma, req.userId);

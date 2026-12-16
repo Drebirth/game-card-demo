@@ -71,6 +71,10 @@
         return request('/api/auth/me');
     }
 
+    function changePassword(payload) {
+        return request('/api/auth/change-password', { method: 'POST', body: payload });
+    }
+
     function getCards(includeUsage = false) {
         return request(includeUsage ? '/api/cards?includeUsage=1' : '/api/cards');
     }
@@ -118,6 +122,7 @@
         register,
         login,
         me,
+        changePassword,
         getCards,
         createCard,
         updateCard,

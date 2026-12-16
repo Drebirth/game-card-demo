@@ -1035,6 +1035,34 @@
         await getApis().Lobby.loadLobbyData();
     }
 
+    function openChangePasswordModal() {
+        const modal = document.getElementById('change-password-modal');
+        if (!modal) return;
+        document.getElementById('change-pw-current').value = '';
+        document.getElementById('change-pw-new').value = '';
+        document.getElementById('change-pw-confirm').value = '';
+        const errEl = document.getElementById('change-pw-error');
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+        modal.classList.remove('hidden');
+    }
+
+    function closeChangePasswordModal() {
+        const modal = document.getElementById('change-password-modal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    async function proceedAfterAuth(user) {
+        const { Lobby } = getApis();
+        if (user && user.mustChangePassword) {
+            openChangePasswordModal();
+            return;
+        }
+        closeChangePasswordModal();
+        showView('view-lobby');
+        await Lobby.loadLobbyData();
+    }
+
     async function init() {
         const { Api, Lobby, CardStudio } = getApis();
 
@@ -1121,10 +1149,50 @@
             }
         });
 
-        Lobby.init({
-            onAuthenticated: async () => {
+        document.getElementById('change-password-form').addEventListener('submit', async event => {
+            event.preventDefault();
+            const errEl = document.getElementById('change-pw-error');
+            const submitBtn = document.getElementById('btn-change-pw-submit');
+            errEl.textContent = '';
+            errEl.classList.add('hidden');
+
+            const currentPassword = document.getElementById('change-pw-current').value;
+            const newPassword = document.getElementById('change-pw-new').value;
+            const confirmPassword = document.getElementById('change-pw-confirm').value;
+
+            if (newPassword !== confirmPassword) {
+                errEl.textContent = 'A confirmação não confere com a nova senha.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            submitBtn.disabled = true;
+            try {
+                const res = await Api.changePassword({ currentPassword, newPassword });
+                Api.setToken(res.token);
+                Lobby.setCurrentUser(res.user);
+                closeChangePasswordModal();
                 showView('view-lobby');
                 await Lobby.loadLobbyData();
+            } catch (err) {
+                errEl.textContent = err.message;
+                errEl.classList.remove('hidden');
+            } finally {
+                submitBtn.disabled = false;
+            }
+        });
+
+        document.getElementById('btn-change-pw-logout').addEventListener('click', () => {
+            closeChangePasswordModal();
+            Api.setToken(null);
+            activeNpcId = null;
+            state = null;
+            showView('view-auth');
+        });
+
+        Lobby.init({
+            onAuthenticated: async user => {
+                await proceedAfterAuth(user);
             },
             onOpenCardStudio: async () => {
                 showView('view-cards-studio');
@@ -1134,6 +1202,7 @@
                 await startDuelFromServer(npcId);
             },
             onLogout: () => {
+                closeChangePasswordModal();
                 Api.setToken(null);
                 CardStudio.closeDeleteModal();
                 if (getApis().BGM) getApis().BGM.stop(false);
@@ -1145,10 +1214,13 @@
 
         if (Api.getToken()) {
             try {
-                await Api.me();
-                showView('view-lobby');
-                await Lobby.loadLobbyData();
-                return;
+                const meRes = await Api.me();
+                const user = meRes && meRes.user;
+                if (user) {
+                    Lobby.setCurrentUser(user);
+                    await proceedAfterAuth(user);
+                    return;
+                }
             } catch {
                 Api.setToken(null);
             }

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth } from '../middleware/auth.js';
+import { createRequireAuth } from '../middleware/auth.js';
 import { mapCard, sanitizeUser, sortCards } from '../db/database.js';
 
 export const DECK_RULES = {
@@ -39,6 +39,7 @@ async function getUserCollectionAndDeck(prisma, userId) {
 
 export function createDeckRouter(prisma) {
     const router = Router();
+    const requireAuth = createRequireAuth(prisma);
 
     router.get('/me/collection', requireAuth, async (req, res) => {
         const data = await getUserCollectionAndDeck(prisma, req.userId);

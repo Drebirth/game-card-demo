@@ -7,14 +7,27 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model Role {
+  id          Int    @id @default(autoincrement())
+  code        String @unique
+  name        String
+  description String
+
+  @@map("roles")
+}
+
 model User {
-  id           Int      @id @default(autoincrement())
-  username     String   @unique
-  displayName  String   @map("display_name")
-  passwordHash String   @map("password_hash")
-  wins         Int      @default(0)
-  losses       Int      @default(0)
-  createdAt    DateTime @default(now()) @map("created_at")
+  id                 Int      @id @default(autoincrement())
+  username           String   @unique
+  displayName        String   @map("display_name")
+  passwordHash       String   @map("password_hash")
+  role               String   @default("player")
+  isActive           Boolean  @default(true) @map("is_active")
+  tokenVersion       Int      @default(0) @map("token_version")
+  mustChangePassword Boolean  @default(false) @map("must_change_password")
+  wins               Int      @default(0)
+  losses             Int      @default(0)
+  createdAt          DateTime @default(now()) @map("created_at")
 
   playerCards     PlayerCard[]
   playerDeckCards PlayerDeckCard[]

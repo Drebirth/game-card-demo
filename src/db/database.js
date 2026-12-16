@@ -57,6 +57,9 @@ export function sanitizeUser(user) {
         id: user.id,
         username: user.username,
         displayName: user.displayName,
+        role: user.role || 'player',
+        isActive: user.isActive !== false,
+        mustChangePassword: Boolean(user.mustChangePassword),
         wins: user.wins,
         losses: user.losses,
         createdAt: user.createdAt

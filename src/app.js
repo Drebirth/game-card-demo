@@ -5,10 +5,12 @@ import { createAuthRouter } from './routes/auth.js';
 import { createCardsRouter } from './routes/cards.js';
 import { createDeckRouter } from './routes/deck.js';
 import { createDuelsRouter } from './routes/duels.js';
+import { createAdminRouter } from './routes/admin.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
+const ADMIN_DIR = path.resolve(PUBLIC_DIR, 'admin');
 
 export function createApp(prisma) {
     const app = express();
@@ -18,9 +20,15 @@ export function createApp(prisma) {
     app.use('/api', createCardsRouter(prisma));
     app.use('/api', createDeckRouter(prisma));
     app.use('/api', createDuelsRouter(prisma));
+    app.use('/api/admin', createAdminRouter(prisma));
 
     app.use('/api', (req, res) => {
         res.status(404).json({ error: 'Rota da API não encontrada.' });
+    });
+
+    app.use('/admin', express.static(ADMIN_DIR));
+    app.use('/admin', (_req, res) => {
+        res.sendFile(path.join(ADMIN_DIR, 'index.html'));
     });
 
     app.use(express.static(PUBLIC_DIR));

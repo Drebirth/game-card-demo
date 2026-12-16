@@ -75,6 +75,7 @@
                 </div>
                 <span class="badge badge-win">Vitórias: <strong id="lobby-wins">0</strong></span>
                 <span class="badge badge-loss">Derrotas: <strong id="lobby-losses">0</strong></span>
+                <a id="btn-open-admin-panel" class="btn btn-admin hidden" href="/admin">🛡️ Painel Admin</a>
                 <button id="btn-open-card-studio" class="btn btn-primary" type="button">🛠️ Estúdio de Cartas</button>
                 <button id="btn-logout" class="btn btn-outline" type="button">Sair</button>
             </div>
@@ -522,6 +523,33 @@
                 <button id="btn-confirm-delete-card" class="btn btn-danger" type="button">Excluir Definitivamente</button>
                 <button id="btn-cancel-delete-card" class="btn btn-ghost" type="button">Cancelar</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Modal Obrigatório de Troca de Senha -->
+    <div id="change-password-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="change-pw-title">
+        <div class="modal-card">
+            <h3 id="change-pw-title" class="modal-title">🔐 Troca de Senha Obrigatória</h3>
+            <p class="modal-subtitle">Sua senha foi redefinida por um administrador. Defina uma nova senha pessoal para continuar.</p>
+            <form id="change-password-form" class="auth-form">
+                <div class="form-field">
+                    <label for="change-pw-current">Senha Atual / Temporária</label>
+                    <input id="change-pw-current" type="password" autocomplete="current-password" required />
+                </div>
+                <div class="form-field">
+                    <label for="change-pw-new">Nova Senha (mín. 4 caracteres)</label>
+                    <input id="change-pw-new" type="password" autocomplete="new-password" minlength="4" maxlength="100" required />
+                </div>
+                <div class="form-field">
+                    <label for="change-pw-confirm">Confirmar Nova Senha</label>
+                    <input id="change-pw-confirm" type="password" autocomplete="new-password" minlength="4" maxlength="100" required />
+                </div>
+                <div id="change-pw-error" class="auth-error hidden"></div>
+                <div class="modal-actions">
+                    <button id="btn-change-pw-submit" class="btn btn-primary" type="submit">Salvar Nova Senha</button>
+                    <button id="btn-change-pw-logout" class="btn btn-ghost" type="button">Sair</button>
+                </div>
+            </form>
         </div>
     </div>
 </body>

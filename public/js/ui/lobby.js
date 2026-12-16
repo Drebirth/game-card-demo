@@ -76,6 +76,11 @@
         document.getElementById('lobby-username').textContent = '@' + currentUser.username;
         document.getElementById('lobby-wins').textContent = String(currentUser.wins || 0);
         document.getElementById('lobby-losses').textContent = String(currentUser.losses || 0);
+
+        const adminBtn = document.getElementById('btn-open-admin-panel');
+        if (adminBtn) {
+            adminBtn.classList.toggle('hidden', currentUser.role !== 'admin');
+        }
     }
 
     function renderCollection() {
