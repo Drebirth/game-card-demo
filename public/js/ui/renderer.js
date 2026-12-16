@@ -281,7 +281,9 @@
             npcBadge.classList.toggle('hidden', !npcRevealed);
             if (npcRevealed) {
                 const left = (state.players.npc.handRevealedUntilTurn - state.turnNumber) + 1;
-                npcBadge.textContent = `👁️ Mão do NPC revelada (${left}T)`;
+                npcBadge.textContent = state.mode === 'p2p'
+                    ? `👁️ Mão do Oponente revelada (${left}T)`
+                    : `👁️ Mão do NPC revelada (${left}T)`;
             }
         }
 
@@ -315,7 +317,9 @@
             playerBadge.classList.toggle('hidden', !playerRevealed);
             if (playerRevealed) {
                 const left = (state.players.player.handRevealedUntilTurn - state.turnNumber) + 1;
-                playerBadge.textContent = `👁️ Mão revelada ao NPC (${left}T)`;
+                playerBadge.textContent = state.mode === 'p2p'
+                    ? `👁️ Mão revelada ao Oponente (${left}T)`
+                    : `👁️ Mão revelada ao NPC (${left}T)`;
             }
         }
 
@@ -377,8 +381,21 @@
         if (state.winner) {
             return state.winReason;
         }
+        if (state.mode === 'p2p' && state.pvp) {
+            if (!state.pvp.opponentConnected) {
+                return 'Oponente desconectou — aguardando reconexão (30s)...';
+            }
+            if (state.pvp.awaitingTrap) {
+                return 'Aguardando decisão de Armadilha do defensor...';
+            }
+            if (state.pvp.awaitingGraveyard) {
+                return 'Aguardando escolha de carta do cemitério na Reviravolta...';
+            }
+        }
         if (state.isBusy || state.activePlayer !== 'player') {
-            return state.players.npc.name + ' está pensando e executando suas jogadas...';
+            return state.mode === 'p2p'
+                ? state.players.npc.name + ' está pensando e executando sua jogada...'
+                : state.players.npc.name + ' está pensando e executando suas jogadas...';
         }
         if (state.pendingSpellAction) {
             const targetDesc = state.pendingSpellAction.card.needsTarget === 'ally_monster'
@@ -423,10 +440,31 @@
         }
 
         const statusPill = document.getElementById('turn-status-pill');
+        const isP2p = state.mode === 'p2p';
         const isPlayerTurn = state.activePlayer === 'player';
-        statusPill.textContent = isPlayerTurn ? 'SEU TURNO' : 'TURNO DO NPC';
+        statusPill.textContent = isPlayerTurn ? 'SEU TURNO' : (isP2p ? 'TURNO DO OPONENTE' : 'TURNO DO NPC');
         statusPill.classList.toggle('is-player', isPlayerTurn);
         statusPill.classList.toggle('is-npc', !isPlayerTurn);
+
+        const pvpBadge = document.getElementById('pvp-room-badge');
+        if (pvpBadge) {
+            const showRoom = isP2p && state.pvp && state.pvp.roomCode;
+            pvpBadge.classList.toggle('hidden', !showRoom);
+            if (showRoom) {
+                pvpBadge.textContent = state.pvp.opponentConnected === false
+                    ? `🌐 Sala ${state.pvp.roomCode} • Reconectando`
+                    : `🌐 Sala ${state.pvp.roomCode}`;
+            }
+        }
+
+        const btnNewDuel = document.getElementById('btn-new-duel');
+        if (btnNewDuel) {
+            btnNewDuel.classList.toggle('hidden', isP2p);
+        }
+        const btnConcede = document.getElementById('btn-concede-duel');
+        if (btnConcede) {
+            btnConcede.classList.toggle('hidden', !isP2p || Boolean(state.winner));
+        }
 
         document.getElementById('action-hint').textContent = getHintMessage(state);
 
@@ -552,10 +590,31 @@
         }
 
         document.getElementById('gameover-reason').textContent = state.winReason;
+        const isP2p = state.mode === 'p2p';
+        const oppStatLabel = isP2p ? 'PV do Oponente' : 'PV do NPC';
         document.getElementById('gameover-stats').innerHTML =
             '<span>Seus PV: <strong>' + state.players.player.lp + '</strong></span>' +
-            '<span>PV do NPC: <strong>' + state.players.npc.lp + '</strong></span>' +
+            '<span>' + oppStatLabel + ': <strong>' + state.players.npc.lp + '</strong></span>' +
             '<span>Turnos: <strong>' + state.turnNumber + '</strong></span>';
+
+        const playAgainBtn = document.getElementById('btn-play-again');
+        if (playAgainBtn) {
+            if (isP2p && state.pvp) {
+                if (state.pvp.rematchRequestedByMe) {
+                    playAgainBtn.textContent = 'Aguardando Revanche...';
+                    playAgainBtn.disabled = true;
+                } else if (state.pvp.rematchRequestedByOpponent) {
+                    playAgainBtn.textContent = 'Aceitar Revanche!';
+                    playAgainBtn.disabled = false;
+                } else {
+                    playAgainBtn.textContent = 'Pedir Revanche';
+                    playAgainBtn.disabled = false;
+                }
+            } else {
+                playAgainBtn.textContent = 'Jogar Novamente';
+                playAgainBtn.disabled = false;
+            }
+        }
 
         modal.classList.remove('hidden');
     }

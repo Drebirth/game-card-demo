@@ -124,16 +124,20 @@
             npcHand = cardsApi.createDemoHand();
         }
 
+        const mode = configOrNpc && configOrNpc.mode === 'p2p' ? 'p2p' : 'pve';
+        const startingPlayer = configOrNpc && configOrNpc.startingPlayer === 'npc' ? 'npc' : 'player';
+
         const state = {
             duelId: duelCounter++,
+            mode,
             turnNumber: 1,
-            activePlayer: 'player',
+            activePlayer: startingPlayer,
             phase: PHASES.MAIN,
             winner: null,
             winReason: '',
             isBusy: false,
             useDeckRules: isDeckConfig,
-            npcId: chosenNpc.id || null,
+            npcId: mode === 'p2p' ? null : (chosenNpc.id || null),
             resultReported: false,
             selectedAttackerSlot: null,
             pendingSpellAction: null,
@@ -153,7 +157,9 @@
 
         addLog(
             state,
-            'Duelo iniciado! Turno 1 — Sua vez (sem ataques no 1º turno).',
+            mode === 'p2p'
+                ? `Duelo PvP iniciado! Turno 1 — Vez de ${state.players[startingPlayer].name} (sem ataques no 1º turno).`
+                : 'Duelo iniciado! Turno 1 — Sua vez (sem ataques no 1º turno).',
             'phase'
         );
 

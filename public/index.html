@@ -16,6 +16,7 @@
     <script defer src="js/ui/renderer.js"></script>
     <script defer src="js/ui/lobby.js"></script>
     <script defer src="js/ui/cardStudio.js"></script>
+    <script defer src="js/net/pvpClient.js"></script>
     <script defer src="js/main.js"></script>
 </head>
 <body>
@@ -102,6 +103,15 @@
                     <h2 class="panel-title">Oponente NPC</h2>
                     <div id="npc-selector-box" class="npc-selector-box"></div>
                     <button id="btn-start-duel" class="btn btn-combat btn-full" type="button">Duelar Agora</button>
+                </section>
+
+                <section class="panel pvp-lobby-panel">
+                    <div class="panel-header-row">
+                        <h2 class="panel-title">Duelo PvP Online (1v1)</h2>
+                        <span class="badge badge-pvp">WebSocket</span>
+                    </div>
+                    <p class="brand-sub">Desafie outro jogador com seu deck salvo em salas privadas ou fila aleatória.</p>
+                    <button id="btn-open-pvp-modal" class="btn btn-primary btn-full" type="button">⚔️ Jogar PvP Online</button>
                 </section>
 
                 <section class="panel deck-panel">
@@ -279,6 +289,7 @@
                 <span id="turn-badge" class="badge badge-turn">Turno 1</span>
                 <span id="phase-badge" class="badge badge-phase">Fase Principal</span>
                 <span id="twist-badge" class="badge badge-twist">🎲 Reviravolta em 4T</span>
+                <span id="pvp-room-badge" class="badge badge-pvp hidden">🌐 Sala</span>
                 <button id="btn-toggle-speed" class="btn btn-outline btn-compact" type="button" title="Alternar velocidade das animações">⚡ 1x</button>
                 <button id="btn-toggle-sound" class="btn btn-outline btn-compact" type="button" title="Ativar/silenciar efeitos sonoros">🔊</button>
                 <div class="bgm-control-group">
@@ -286,6 +297,7 @@
                     <input id="bgm-volume-slider" class="bgm-volume-slider" type="range" min="0" max="100" step="5" value="35" aria-label="Volume da música" title="Volume da música" />
                 </div>
                 <button id="btn-new-duel" class="btn btn-outline" type="button">Novo Duelo</button>
+                <button id="btn-concede-duel" class="btn btn-danger hidden" type="button">🏳️ Render-se</button>
                 <button id="btn-back-lobby" class="btn btn-ghost" type="button">Voltar ao Lobby</button>
             </div>
         </header>
@@ -459,6 +471,7 @@
     <div id="trap-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="trap-modal-title">
         <div class="modal-card modal-trap">
             <h3 id="trap-modal-title" class="modal-title">Ativar Armadilha?</h3>
+            <p id="trap-modal-timer" class="trap-timer hidden">Tempo restante: 20s</p>
             <p id="trap-modal-desc" class="modal-subtitle"></p>
             <div id="trap-modal-options" class="modal-actions"></div>
             <button id="btn-skip-trap" class="btn btn-ghost modal-close-btn" type="button">Não Ativar (Deixar Atacar)</button>
@@ -550,6 +563,44 @@
                     <button id="btn-change-pw-logout" class="btn btn-ghost" type="button">Sair</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Modal Duelo PvP Online (WebSocket) -->
+    <div id="pvp-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pvp-modal-title">
+        <div class="modal-card modal-pvp">
+            <h3 id="pvp-modal-title" class="modal-title">⚔️ Duelo PvP Online (WebSocket)</h3>
+            <p class="modal-subtitle">Crie uma sala privada, entre com o código de um amigo ou busque um oponente aleatório.</p>
+
+            <div id="pvp-idle-stage" class="pvp-stage">
+                <div class="pvp-section">
+                    <button id="btn-pvp-create-room" class="btn btn-primary btn-full" type="button">➕ Criar Sala Privada</button>
+                    <button id="btn-pvp-join-queue" class="btn btn-combat btn-full" type="button">🎯 Buscar Partida Aleatória</button>
+                </div>
+
+                <form id="pvp-join-form" class="pvp-join-form">
+                    <input id="pvp-join-code" type="text" maxlength="8" placeholder="Código da sala (ex: A7K9P2)" required />
+                    <button class="btn btn-outline" type="submit">Entrar</button>
+                </form>
+            </div>
+
+            <div id="pvp-waiting-room-stage" class="pvp-stage hidden">
+                <div class="pvp-code-box">
+                    <span class="pvp-code-label">Código da Sala</span>
+                    <strong id="pvp-room-code-display" class="pvp-code-value">------</strong>
+                    <button id="btn-pvp-copy-code" class="btn btn-outline btn-xs" type="button">Copiar Código</button>
+                </div>
+                <p class="pvp-waiting-text">⏳ Aguardando outro duelista entrar na sala...</p>
+                <button id="btn-pvp-cancel-wait" class="btn btn-ghost btn-full" type="button">Cancelar Sala</button>
+            </div>
+
+            <div id="pvp-waiting-queue-stage" class="pvp-stage hidden">
+                <p class="pvp-waiting-text">🔍 Procurando adversário online com deck válido...</p>
+                <button id="btn-pvp-leave-queue" class="btn btn-ghost btn-full" type="button">Sair da Fila</button>
+            </div>
+
+            <div id="pvp-modal-feedback" class="auth-error hidden"></div>
+            <button id="btn-pvp-close" class="btn btn-ghost modal-close-btn" type="button">Fechar</button>
         </div>
     </div>
 </body>

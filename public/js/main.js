@@ -11,6 +11,11 @@
     let pendingGraveyardResolver = null;
     let activeNpcId = null;
     let outcomeStingerPlayed = false;
+    let trapCountdownTimer = null;
+    let pvpEventsBound = false;
+    let pvpVfxChain = Promise.resolve();
+
+    const PVP_ACTIVE_KEY = 'card_duel_pvp_active';
 
     function getApis() {
         return {
@@ -21,10 +26,34 @@
             Renderer: root.CardDuel.Renderer,
             Lobby: root.CardDuel.Lobby,
             CardStudio: root.CardDuel.CardStudio,
+            PvpClient: root.CardDuel.PvpClient,
             VFX: root.CardDuel.VFX,
             SFX: root.CardDuel.SFX,
             BGM: root.CardDuel.BGM
         };
+    }
+
+    function isP2pMode() {
+        return Boolean(state && state.mode === 'p2p');
+    }
+
+    function setPvpActiveFlag(active) {
+        try {
+            if (typeof sessionStorage !== 'undefined') {
+                if (active) sessionStorage.setItem(PVP_ACTIVE_KEY, '1');
+                else sessionStorage.removeItem(PVP_ACTIVE_KEY);
+            }
+        } catch {
+            // Ignora indisponibilidade de storage
+        }
+    }
+
+    function hasPvpActiveFlag() {
+        try {
+            return typeof sessionStorage !== 'undefined' && sessionStorage.getItem(PVP_ACTIVE_KEY) === '1';
+        } catch {
+            return false;
+        }
     }
 
     function syncArenaUtilityButtons() {
@@ -179,6 +208,12 @@
     }
 
     function closeTrapModal(chosenSlot) {
+        if (trapCountdownTimer) {
+            clearInterval(trapCountdownTimer);
+            trapCountdownTimer = null;
+        }
+        const timerEl = document.getElementById('trap-modal-timer');
+        if (timerEl) timerEl.classList.add('hidden');
         const modal = document.getElementById('trap-modal');
         modal.classList.add('hidden');
         if (pendingTrapResolver) {
@@ -188,12 +223,17 @@
         }
     }
 
-    function askPlayerTrap(attackerCard, targetCard, readyTraps) {
+    function askPlayerTrap(attackerCard, targetCard, readyTraps, timeoutMs = null) {
         return new Promise(resolve => {
             pendingTrapResolver = resolve;
+            if (trapCountdownTimer) {
+                clearInterval(trapCountdownTimer);
+                trapCountdownTimer = null;
+            }
 
             const descEl = document.getElementById('trap-modal-desc');
             const optionsEl = document.getElementById('trap-modal-options');
+            const timerEl = document.getElementById('trap-modal-timer');
 
             descEl.textContent = targetCard
                 ? attackerCard.name + ' (ATK ' + attackerCard.atk + ') está atacando seu ' + targetCard.name + '! Deseja ativar uma Armadilha?'
@@ -208,6 +248,26 @@
                 btn.textContent = 'Ativar ' + entry.card.name + ' (' + entry.card.desc + ')';
                 btn.addEventListener('click', () => closeTrapModal(entry.slot));
                 optionsEl.appendChild(btn);
+            }
+
+            if (timerEl) {
+                if (timeoutMs && timeoutMs > 0) {
+                    const deadline = Date.now() + timeoutMs;
+                    const updateTimer = () => {
+                        const secs = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+                        timerEl.textContent = `Tempo restante: ${secs}s`;
+                        if (secs <= 0 && trapCountdownTimer) {
+                            clearInterval(trapCountdownTimer);
+                            trapCountdownTimer = null;
+                            closeTrapModal(null);
+                        }
+                    };
+                    timerEl.classList.remove('hidden');
+                    updateTimer();
+                    trapCountdownTimer = setInterval(updateTimer, 500);
+                } else {
+                    timerEl.classList.add('hidden');
+                }
             }
 
             document.getElementById('trap-modal').classList.remove('hidden');
@@ -314,6 +374,11 @@
             btn.appendChild(icon);
             btn.appendChild(text);
             btn.addEventListener('click', () => {
+                if (isP2pMode()) {
+                    closeTwistModal();
+                    getApis().PvpClient.send('TWIST_SELECT', { optionId: opt.id });
+                    return;
+                }
                 runTwistSequence('player', opt.id);
             });
             list.appendChild(btn);
@@ -336,6 +401,76 @@
         });
     }
 
+    async function showTwistDiceResultModal(result, rollerKey, isStale) {
+        const { VFX } = getApis();
+        const modal = document.getElementById('twist-modal');
+        const optionsStage = document.getElementById('twist-options-stage');
+        const diceStage = document.getElementById('twist-dice-stage');
+        const chosenLabel = document.getElementById('twist-chosen-label');
+        const dieBox = document.getElementById('twist-die-box');
+        const dieValue = document.getElementById('twist-die-value');
+        const resultText = document.getElementById('twist-result-text');
+        const resultDetail = document.getElementById('twist-result-detail');
+        const continueBtn = document.getElementById('btn-twist-continue');
+
+        const oppLabel = state && state.mode === 'p2p' ? state.players.npc.name : 'NPC';
+        document.getElementById('twist-modal-title').textContent = rollerKey === 'player'
+            ? '🎲 Sua Reviravolta!'
+            : `🎲 Reviravolta de ${state.players.npc.name}!`;
+        document.getElementById('twist-modal-subtitle').textContent =
+            '6–10 ativa para quem rolou • 5 anula • 1–4 reverte para o oponente.';
+
+        optionsStage.classList.add('hidden');
+        diceStage.classList.remove('hidden');
+        continueBtn.classList.add('hidden');
+
+        chosenLabel.textContent = `${result.option.icon} ${result.option.title}`;
+        dieBox.className = 'twist-die-box is-rolling';
+        resultText.textContent = 'Rolando dado d10...';
+        resultText.className = 'twist-result-text';
+        resultDetail.textContent = '';
+
+        modal.classList.remove('hidden');
+
+        const rollStart = Date.now();
+        while (Date.now() - rollStart < 850) {
+            if (isStale()) return;
+            dieValue.textContent = String(Math.floor(Math.random() * 10) + 1);
+            await VFX.wait(75);
+        }
+        if (isStale()) return;
+
+        dieValue.textContent = String(result.roll);
+        dieBox.classList.remove('is-rolling');
+
+        if (result.outcome === 'cancelled') {
+            dieBox.classList.add('is-cancelled');
+            resultText.textContent = 'Dado 5 — Reviravolta ANULADA!';
+            resultText.classList.add('is-cancelled');
+            resultDetail.textContent = 'Ninguém recebeu a vantagem neste turno.';
+        } else if (result.outcome === 'roller') {
+            dieBox.classList.add('is-success');
+            resultText.textContent = rollerKey === 'player'
+                ? `Dado ${result.roll} — Vantagem ATIVADA!`
+                : `Dado ${result.roll} — ${oppLabel} ativou a vantagem!`;
+            resultText.classList.add('is-success');
+            resultDetail.textContent = result.option.desc;
+        } else {
+            dieBox.classList.add('is-reversed');
+            resultText.textContent = result.beneficiary === 'player'
+                ? `Dado ${result.roll} — REVERTIDA para você!`
+                : `Dado ${result.roll} — REVERTIDA para ${oppLabel}!`;
+            resultText.classList.add('is-reversed');
+            resultDetail.textContent = `A vantagem "${result.option.title}" foi para o oponente!`;
+        }
+
+        continueBtn.classList.remove('hidden');
+        await waitForTwistContinue(2200);
+        if (isStale()) return;
+
+        closeTwistModal();
+    }
+
     async function runTwistSequence(rollerKey, optionId) {
         const { Rules, Renderer, VFX } = getApis();
         if (!state) return;
@@ -356,71 +491,9 @@
                 return;
             }
 
-            const modal = document.getElementById('twist-modal');
-            const optionsStage = document.getElementById('twist-options-stage');
-            const diceStage = document.getElementById('twist-dice-stage');
-            const chosenLabel = document.getElementById('twist-chosen-label');
-            const dieBox = document.getElementById('twist-die-box');
-            const dieValue = document.getElementById('twist-die-value');
-            const resultText = document.getElementById('twist-result-text');
-            const resultDetail = document.getElementById('twist-result-detail');
-            const continueBtn = document.getElementById('btn-twist-continue');
-
-            document.getElementById('twist-modal-title').textContent = rollerKey === 'player'
-                ? '🎲 Sua Reviravolta!'
-                : `🎲 Reviravolta de ${state.players.npc.name}!`;
-            document.getElementById('twist-modal-subtitle').textContent =
-                '6–10 ativa para quem rolou • 5 anula • 1–4 reverte para o oponente.';
-
-            optionsStage.classList.add('hidden');
-            diceStage.classList.remove('hidden');
-            continueBtn.classList.add('hidden');
-
-            chosenLabel.textContent = `${result.option.icon} ${result.option.title}`;
-            dieBox.className = 'twist-die-box is-rolling';
-            resultText.textContent = 'Rolando dado d10...';
-            resultText.className = 'twist-result-text';
-            resultDetail.textContent = '';
-
-            modal.classList.remove('hidden');
-
-            const rollStart = Date.now();
-            while (Date.now() - rollStart < 850) {
-                if (isStale()) return;
-                dieValue.textContent = String(Math.floor(Math.random() * 10) + 1);
-                await VFX.wait(75);
-            }
+            await showTwistDiceResultModal(result, rollerKey, isStale);
             if (isStale()) return;
 
-            dieValue.textContent = String(result.roll);
-            dieBox.classList.remove('is-rolling');
-
-            if (result.outcome === 'cancelled') {
-                dieBox.classList.add('is-cancelled');
-                resultText.textContent = 'Dado 5 — Reviravolta ANULADA!';
-                resultText.classList.add('is-cancelled');
-                resultDetail.textContent = 'Ninguém recebeu a vantagem neste turno.';
-            } else if (result.outcome === 'roller') {
-                dieBox.classList.add('is-success');
-                resultText.textContent = rollerKey === 'player'
-                    ? `Dado ${result.roll} — Vantagem ATIVADA!`
-                    : `Dado ${result.roll} — NPC ativou a vantagem!`;
-                resultText.classList.add('is-success');
-                resultDetail.textContent = result.option.desc;
-            } else {
-                dieBox.classList.add('is-reversed');
-                resultText.textContent = result.beneficiary === 'player'
-                    ? `Dado ${result.roll} — REVERTIDA para você!`
-                    : `Dado ${result.roll} — REVERTIDA para o NPC!`;
-                resultText.classList.add('is-reversed');
-                resultDetail.textContent = `A vantagem "${result.option.title}" foi para o oponente!`;
-            }
-
-            continueBtn.classList.remove('hidden');
-            await waitForTwistContinue(2200);
-            if (isStale()) return;
-
-            closeTwistModal();
             Renderer.render(state);
             syncBattleMusicState();
             VFX.playTwistEffect(result, state);
@@ -471,6 +544,10 @@
                         className: 'btn-combat',
                         disabled: !check.ok,
                         onClick: async () => {
+                            if (isP2pMode()) {
+                                getApis().PvpClient.send('SUMMON', { handIndex, position: 'ATK' });
+                                return;
+                            }
                             const capturedGen = duelGeneration;
                             const isStale = () => capturedGen !== duelGeneration;
                             const res = Rules.summonMonster(state, 'player', handIndex, 'ATK');
@@ -499,6 +576,10 @@
                         className: 'btn-primary',
                         disabled: !check.ok,
                         onClick: () => {
+                            if (isP2pMode()) {
+                                getApis().PvpClient.send('SUMMON', { handIndex, position: 'DEF' });
+                                return;
+                            }
                             const res = Rules.summonMonster(state, 'player', handIndex, 'DEF');
                             if (res.ok && state.inspectedCard === res.card) {
                                 state.inspectedCard = null;
@@ -536,6 +617,10 @@
                     className: 'btn-outline',
                     disabled: !setCheck.ok,
                     onClick: () => {
+                        if (isP2pMode()) {
+                            getApis().PvpClient.send('SET_SPELL_TRAP', { handIndex });
+                            return;
+                        }
                         const res = Rules.setSpellOrTrap(state, 'player', handIndex);
                         Renderer.render(state);
                         if (res.ok) VFX.playSetEffect('player', res.slot);
@@ -547,15 +632,20 @@
 
         if (card.type === 'trap') {
             const setCheck = Rules.canSetSpellOrTrap(state, 'player', handIndex);
+            const trapOppLabel = isP2pMode() ? 'o oponente' : 'o NPC';
             openActionModal(
                 card.name,
-                setCheck.ok ? card.desc + ' (Ativável quando o NPC atacar nos próximos turnos.)' : setCheck.error,
+                setCheck.ok ? card.desc + ` (Ativável quando ${trapOppLabel} atacar nos próximos turnos.)` : setCheck.error,
                 [
                     {
                         label: 'Baixar Armadilha',
                         className: 'btn-primary',
                         disabled: !setCheck.ok,
                         onClick: () => {
+                            if (isP2pMode()) {
+                                getApis().PvpClient.send('SET_SPELL_TRAP', { handIndex });
+                                return;
+                            }
                             const res = Rules.setSpellOrTrap(state, 'player', handIndex);
                             Renderer.render(state);
                             if (res.ok) VFX.playSetEffect('player', res.slot);
@@ -583,6 +673,10 @@
                         className: 'btn-primary',
                         disabled: !check.ok,
                         onClick: async () => {
+                            if (isP2pMode()) {
+                                getApis().PvpClient.send('CHANGE_POSITION', { slotIndex });
+                                return;
+                            }
                             const capturedGen = duelGeneration;
                             const isStale = () => capturedGen !== duelGeneration;
                             const res = Rules.changeMonsterPosition(state, 'player', slotIndex);
@@ -662,11 +756,18 @@
     }
 
     async function executePlayerSpell(source, index, targetSlot) {
-        const { Rules, Renderer, VFX } = getApis();
+        const { Rules, Renderer, VFX, PvpClient } = getApis();
         const card = source === 'hand'
             ? state.players.player.hand[index]
             : state.players.player.spellTrapZone[index];
         if (!card) return;
+
+        if (isP2pMode()) {
+            state.pendingSpellAction = null;
+            Renderer.render(state);
+            PvpClient.send('ACTIVATE_SPELL', { source, index, targetSlot });
+            return;
+        }
 
         const capturedGen = duelGeneration;
         const isStale = () => capturedGen !== duelGeneration;
@@ -700,10 +801,16 @@
     }
 
     async function executePlayerAttack(targetSlot) {
-        const { Rules, NpcAI, Renderer, VFX } = getApis();
+        const { Rules, NpcAI, Renderer, VFX, PvpClient } = getApis();
         if (state.selectedAttackerSlot === null) return;
 
         const attackerSlot = state.selectedAttackerSlot;
+        if (isP2pMode()) {
+            state.selectedAttackerSlot = null;
+            Renderer.render(state);
+            PvpClient.send('DECLARE_ATTACK', { attackerSlot, targetSlot });
+            return;
+        }
         const attackerCard = state.players.player.monsterZone[attackerSlot];
         const targetCard = targetSlot !== null ? state.players.npc.monsterZone[targetSlot] : null;
         const readyNpcTraps = Rules.getReadyTraps(state, 'npc');
@@ -902,7 +1009,11 @@
 
     async function handleEndTurn() {
         if (!state || state.winner || state.isBusy || state.activePlayer !== 'player') return;
-        const { Rules, NpcAI, Renderer, VFX } = getApis();
+        const { Rules, NpcAI, Renderer, VFX, PvpClient } = getApis();
+        if (isP2pMode()) {
+            PvpClient.send('END_TURN');
+            return;
+        }
         const capturedGen = duelGeneration;
         const isStale = () => capturedGen !== duelGeneration;
 
@@ -1019,20 +1130,275 @@
     }
 
     async function returnToLobby() {
+        const wasP2p = isP2pMode();
+        const { PvpClient, VFX, BGM, Lobby } = getApis();
+
         duelGeneration += 1;
+        setPvpActiveFlag(false);
+        if (wasP2p && PvpClient) {
+            PvpClient.setAutoReconnect(false);
+            PvpClient.send('LEAVE_ROOM');
+            PvpClient.disconnect();
+        }
+
         closeActionModal();
         closeTrapModal(null);
         closeTwistModal();
         closeGraveyardModal(null);
         document.getElementById('gameover-modal').classList.add('hidden');
-        getApis().VFX.clearAll();
-        if (getApis().BGM) {
-            getApis().BGM.stop(true);
+        VFX.clearAll();
+        if (BGM) {
+            BGM.stop(true);
         }
         state = null;
 
         showView('view-lobby');
-        await getApis().Lobby.loadLobbyData();
+        await Lobby.loadLobbyData();
+    }
+
+    function setPvpModalFeedback(msg = '') {
+        const el = document.getElementById('pvp-modal-feedback');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.toggle('hidden', !msg);
+    }
+
+    function setPvpStage(stage) {
+        document.getElementById('pvp-idle-stage').classList.toggle('hidden', stage !== 'idle');
+        document.getElementById('pvp-waiting-room-stage').classList.toggle('hidden', stage !== 'room');
+        document.getElementById('pvp-waiting-queue-stage').classList.toggle('hidden', stage !== 'queue');
+    }
+
+    function closePvpModal() {
+        const modal = document.getElementById('pvp-modal');
+        if (modal) modal.classList.add('hidden');
+        setPvpModalFeedback('');
+        setPvpStage('idle');
+    }
+
+    async function openPvpModal() {
+        const { PvpClient } = getApis();
+        bindPvpClientEvents();
+        setPvpModalFeedback('');
+        setPvpStage('idle');
+        document.getElementById('pvp-modal').classList.remove('hidden');
+        try {
+            await PvpClient.connect();
+        } catch (err) {
+            setPvpModalFeedback(err.message);
+        }
+    }
+
+    async function handlePvpVfxEvent(event) {
+        if (!event || !state) return;
+        const { Renderer, VFX } = getApis();
+        const capturedGen = duelGeneration;
+        const isStale = () => capturedGen !== duelGeneration;
+
+        state.isBusy = true;
+        Renderer.render(state);
+        try {
+            if (event.kind === 'OPENING_DEAL') {
+                await VFX.playOpeningDeal(isStale);
+            } else if (event.kind === 'DRAW') {
+                await VFX.playDrawAnimation(event.ownerKey, event.count || 1, isStale);
+            } else if (event.kind === 'SUMMON') {
+                VFX.playSummonEffect(event.ownerKey, event.slot);
+                if (event.specialEvents && event.specialEvents.length > 0) {
+                    await playSpecialEventsSequence(event.specialEvents, isStale);
+                }
+            } else if (event.kind === 'SET') {
+                VFX.playSetEffect(event.ownerKey, event.slot);
+            } else if (event.kind === 'SPELL') {
+                await VFX.playSpellBefore(event.casterKey, event.card, event.targetSlot, isStale);
+                if (isStale()) return;
+                VFX.playSpellAfter(event.casterKey, event.card, event.targetSlot);
+                if (event.specialEvents && event.specialEvents.length > 0) {
+                    await playSpecialEventsSequence(event.specialEvents, isStale);
+                }
+            } else if (event.kind === 'ATTACK') {
+                await VFX.playAttackBefore(
+                    event.attackerOwner,
+                    event.attackerSlot,
+                    event.targetSlot,
+                    event.trapCard,
+                    event.trapSlot,
+                    isStale,
+                    state
+                );
+                if (isStale()) return;
+                await VFX.playAttackAfter(
+                    event.attackerOwner,
+                    event.attackerSlot,
+                    event.targetSlot,
+                    event.preSnapshot,
+                    event.result,
+                    state
+                );
+                if (event.result && event.result.specialEvents && event.result.specialEvents.length > 0) {
+                    await playSpecialEventsSequence(event.result.specialEvents, isStale);
+                }
+            } else if (event.kind === 'TWIST' && event.result) {
+                const r = event.result;
+                await showTwistDiceResultModal(r, r.roller || r.beneficiary || 'player', isStale);
+                if (isStale()) return;
+                Renderer.render(state);
+                syncBattleMusicState();
+                VFX.playTwistEffect(r, state);
+                if (r.option && r.option.id === 'draw_3' && r.effectData && r.effectData.drawnCount > 0) {
+                    await VFX.playDrawAnimation(r.beneficiary, r.effectData.drawnCount, isStale);
+                }
+                if (r.specialEvents && r.specialEvents.length > 0) {
+                    await playSpecialEventsSequence(r.specialEvents, isStale);
+                }
+            } else if (event.kind === 'SPECIAL_EVENTS' && event.specialEvents) {
+                await playSpecialEventsSequence(event.specialEvents, isStale);
+            }
+        } finally {
+            if (!isStale() && state) {
+                state.isBusy = false;
+                Renderer.render(state);
+                syncBattleMusicState();
+            }
+        }
+    }
+
+    function applyPvpStateSync(incomingState) {
+        if (!incomingState) return;
+        const { Renderer } = getApis();
+        const prevAttacker = state ? state.selectedAttackerSlot : null;
+        const prevPendingSpell = state ? state.pendingSpellAction : null;
+        const prevBusy = state ? state.isBusy : false;
+        const samePlayerTurn = Boolean(
+            state &&
+            state.duelId === incomingState.duelId &&
+            incomingState.activePlayer === 'player' &&
+            !incomingState.winner &&
+            state.phase === incomingState.phase
+        );
+
+        state = incomingState;
+        state.isBusy = prevBusy;
+        if (samePlayerTurn) {
+            if (prevAttacker !== null && state.players.player.monsterZone[prevAttacker]) {
+                state.selectedAttackerSlot = prevAttacker;
+            }
+            state.pendingSpellAction = prevPendingSpell;
+        }
+        Renderer.render(state);
+        syncBattleMusicState();
+    }
+
+    function bindPvpClientEvents() {
+        const { PvpClient, VFX, BGM } = getApis();
+        if (!PvpClient || pvpEventsBound) return;
+        pvpEventsBound = true;
+
+        PvpClient.on('ROOM_CREATED', msg => {
+            document.getElementById('pvp-room-code-display').textContent = msg.code || '------';
+            setPvpModalFeedback('');
+            setPvpStage('room');
+        });
+
+        PvpClient.on('ROOM_CLOSED', () => {
+            setPvpActiveFlag(false);
+            setPvpStage('idle');
+        });
+
+        PvpClient.on('QUEUE_WAITING', () => {
+            setPvpModalFeedback('');
+            setPvpStage('queue');
+        });
+
+        PvpClient.on('QUEUE_LEFT', () => {
+            setPvpStage('idle');
+        });
+
+        const enterPvpArena = msg => {
+            activeNpcId = null;
+            duelGeneration += 1;
+            outcomeStingerPlayed = false;
+            setPvpActiveFlag(true);
+            PvpClient.setAutoReconnect(true);
+            closePvpModal();
+            closeActionModal();
+            closeTrapModal(null);
+            closeTwistModal();
+            closeGraveyardModal(null);
+            document.getElementById('gameover-modal').classList.add('hidden');
+            VFX.clearAll();
+            showView('view-arena');
+            state = msg.state;
+            getApis().Renderer.render(state);
+            if (BGM) {
+                BGM.startBattle({ level: 2, critical: false });
+            }
+            syncBattleMusicState();
+        };
+
+        PvpClient.on('MATCH_START', enterPvpArena);
+        PvpClient.on('ROOM_REJOINED', enterPvpArena);
+
+        PvpClient.on('STATE_SYNC', msg => {
+            if (!msg || !msg.state) return;
+            applyPvpStateSync(msg.state);
+        });
+
+        PvpClient.on('VFX_EVENT', msg => {
+            if (!msg || !msg.event) return;
+            pvpVfxChain = pvpVfxChain.then(() => handlePvpVfxEvent(msg.event)).catch(() => {});
+        });
+
+        PvpClient.on('TRAP_PROMPT', msg => {
+            const gen = duelGeneration;
+            pvpVfxChain = pvpVfxChain.then(async () => {
+                if (gen !== duelGeneration || !state || state.mode !== 'p2p') return;
+                const chosen = await askPlayerTrap(
+                    msg.attackerCard,
+                    msg.targetCard,
+                    msg.readyTraps || [],
+                    msg.timeoutMs || 20000
+                );
+                if (gen === duelGeneration) {
+                    PvpClient.send('TRAP_DECISION', { slot: chosen });
+                }
+            });
+        });
+
+        PvpClient.on('TWIST_PROMPT', () => {
+            const gen = duelGeneration;
+            pvpVfxChain = pvpVfxChain.then(() => {
+                if (gen !== duelGeneration || !state || state.mode !== 'p2p') return;
+                if (getApis().Rules.canUseTwist(state, 'player')) {
+                    openPlayerTwistModal();
+                }
+            });
+        });
+
+        PvpClient.on('GRAVEYARD_PROMPT', msg => {
+            const gen = duelGeneration;
+            pvpVfxChain = pvpVfxChain.then(async () => {
+                if (gen !== duelGeneration || !state || state.mode !== 'p2p') return;
+                const list = (msg && msg.graveyard) || state.players.player.graveyard || [];
+                const picked = await askPlayerGraveyardCard(list);
+                if (gen === duelGeneration && Number.isInteger(picked)) {
+                    PvpClient.send('TWIST_GRAVEYARD_PICK', { graveyardIndex: picked });
+                }
+            });
+        });
+
+        PvpClient.on('ERROR', msg => {
+            const errText = (msg && msg.error) || 'Erro na partida PvP.';
+            const pvpModal = document.getElementById('pvp-modal');
+            if (pvpModal && !pvpModal.classList.contains('hidden')) {
+                setPvpModalFeedback(errText);
+                return;
+            }
+            const hint = document.getElementById('action-hint');
+            if (hint) {
+                hint.textContent = '⚠️ ' + errText;
+            }
+        });
     }
 
     function openChangePasswordModal() {
@@ -1061,6 +1427,16 @@
         closeChangePasswordModal();
         showView('view-lobby');
         await Lobby.loadLobbyData();
+
+        if (hasPvpActiveFlag()) {
+            const { PvpClient } = getApis();
+            if (PvpClient) {
+                bindPvpClientEvents();
+                PvpClient.connect().catch(() => {
+                    setPvpActiveFlag(false);
+                });
+            }
+        }
     }
 
     async function init() {
@@ -1104,12 +1480,27 @@
             if (getApis().BGM) getApis().BGM.unlock();
         });
         syncArenaUtilityButtons();
-        document.getElementById('btn-play-again').addEventListener('click', startNewDuel);
+        document.getElementById('btn-play-again').addEventListener('click', () => {
+            if (isP2pMode()) {
+                getApis().PvpClient.send('REMATCH_REQUEST');
+                return;
+            }
+            startNewDuel();
+        });
+        document.getElementById('btn-concede-duel').addEventListener('click', () => {
+            if (isP2pMode()) {
+                getApis().PvpClient.send('CONCEDE');
+            }
+        });
         document.getElementById('btn-back-lobby').addEventListener('click', returnToLobby);
         document.getElementById('btn-gameover-lobby').addEventListener('click', returnToLobby);
 
         document.getElementById('btn-battle-phase').addEventListener('click', () => {
             if (!state || state.isBusy) return;
+            if (isP2pMode()) {
+                getApis().PvpClient.send('ENTER_BATTLE');
+                return;
+            }
             const { Rules, Renderer } = getApis();
             Rules.enterBattlePhase(state, 'player');
             Renderer.render(state);
@@ -1135,12 +1526,60 @@
         document.getElementById('btn-twist-minimize').addEventListener('click', () => closeTwistModal());
         document.getElementById('btn-twist-skip').addEventListener('click', () => {
             if (!state) return;
+            if (isP2pMode()) {
+                closeTwistModal();
+                getApis().PvpClient.send('TWIST_SKIP');
+                return;
+            }
             const { Rules, Renderer } = getApis();
             Rules.skipTwist(state, 'player');
             closeTwistModal();
             Renderer.render(state);
         });
         document.getElementById('btn-twist-continue').addEventListener('click', () => closeTwistModal());
+
+        document.getElementById('btn-pvp-create-room').addEventListener('click', () => {
+            setPvpModalFeedback('');
+            getApis().PvpClient.send('CREATE_ROOM');
+        });
+        document.getElementById('btn-pvp-join-queue').addEventListener('click', () => {
+            setPvpModalFeedback('');
+            getApis().PvpClient.send('QUEUE_JOIN');
+        });
+        document.getElementById('pvp-join-form').addEventListener('submit', e => {
+            e.preventDefault();
+            setPvpModalFeedback('');
+            const code = document.getElementById('pvp-join-code').value.trim().toUpperCase();
+            if (!code) return;
+            getApis().PvpClient.send('JOIN_ROOM', { code });
+        });
+        document.getElementById('btn-pvp-copy-code').addEventListener('click', async () => {
+            const code = document.getElementById('pvp-room-code-display').textContent.trim();
+            if (!code) return;
+            try {
+                await navigator.clipboard.writeText(code);
+                const btn = document.getElementById('btn-pvp-copy-code');
+                btn.textContent = '✓ Copiado!';
+                setTimeout(() => { btn.textContent = 'Copiar Código'; }, 1500);
+            } catch {
+                // Ignora indisponibilidade de clipboard
+            }
+        });
+        document.getElementById('btn-pvp-cancel-wait').addEventListener('click', () => {
+            getApis().PvpClient.send('LEAVE_ROOM');
+            setPvpStage('idle');
+        });
+        document.getElementById('btn-pvp-leave-queue').addEventListener('click', () => {
+            getApis().PvpClient.send('QUEUE_LEAVE');
+            setPvpStage('idle');
+        });
+        document.getElementById('btn-pvp-close').addEventListener('click', () => {
+            if (!isP2pMode()) {
+                getApis().PvpClient.send('LEAVE_ROOM');
+                getApis().PvpClient.send('QUEUE_LEAVE');
+            }
+            closePvpModal();
+        });
 
         CardStudio.init({
             onBackToLobby: async () => {
@@ -1201,7 +1640,15 @@
             onStartDuel: async npcId => {
                 await startDuelFromServer(npcId);
             },
+            onOpenPvpModal: async () => {
+                await openPvpModal();
+            },
             onLogout: () => {
+                setPvpActiveFlag(false);
+                if (getApis().PvpClient) {
+                    getApis().PvpClient.disconnect();
+                }
+                closePvpModal();
                 closeChangePasswordModal();
                 Api.setToken(null);
                 CardStudio.closeDeleteModal();

@@ -91,6 +91,25 @@ Jogo web de duelo de cartas estratégicas 1v1 com visual **Arena Neon**, backend
 
 ---
 
+## Deploy com Docker (VPS + Traefik)
+
+O projeto inclui `Dockerfile` multi-stage (já compila o Painel Admin React em `public/admin`), `docker/entrypoint.sh` seguro (`prisma db push --skip-generate`) e bind mounts persistentes para `./data` e `./public/audio`.
+
+- **Na VPS com Traefik**:
+  1. Copie `.env.example` para `.env` e preencha `JWT_SECRET`, `DEFAULT_ADMIN_PASSWORD`, `APP_DOMAIN`, `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT` e `TRAEFIK_CERT_RESOLVER`.
+  2. Suba o serviço conectado à rede do Traefik (cobre HTTP/HTTPS e WebSocket `wss://.../ws`):
+     ```bash
+     docker compose up -d --build
+     ```
+- **Teste local sem Traefik (expondo porta `3000`)**:
+  ```bash
+  docker compose -f docker-compose.local.yml up -d --build
+  ```
+
+Veja todos os detalhes e comandos de atualização/backup em [Empacotamento Docker para VPS com Traefik](Funcionalidades/Infraestrutura%20e%20Deploy/docker_vps_traefik.md).
+
+---
+
 ## Scripts Disponíveis (`package.json`)
 
 | Script | Comando | Descrição |
@@ -187,6 +206,10 @@ Card-Game-Demo/
 - **Guia de Desenvolvimento e Arquitetura**: [`AGENTS.md`](AGENTS.md)
 - **Índice de Funcionalidades**: [`Funcionalidades/README.md`](Funcionalidades/README.md)
   - [Estúdio de Cartas (CRUD)](Funcionalidades/Cartas%20e%20Deck/crud_de_cartas.md)
+  - [Efeitos Especiais de Monstros](Funcionalidades/Regras%20da%20batalha/efeitos_especiais_de_monstros.md)
+  - [Painel Admin (React) e Controle de Roles](Funcionalidades/Autenticacao%20e%20Progresso/painel_admin_e_roles.md)
+  - [Multiplayer PvP em VPS (WebSocket Autoritativo)](Funcionalidades/Multiplayer/multiplayer_pvp_vps_websocket.md)
+  - [Empacotamento Docker para VPS com Traefik](Funcionalidades/Infraestrutura%20e%20Deploy/docker_vps_traefik.md)
   - [Animações de Ataque e Som (Canvas 2D + SFX)](Funcionalidades/Interface%20e%20VFX/animacoes_de_ataque_e_som.md)
   - [Música de Combate (BGM Híbrida)](Funcionalidades/Interface%20e%20VFX/musica_de_combate_bgm.md)
   - [Baralho Visual na Arena](Funcionalidades/Interface%20e%20VFX/baralho_visual_na_arena.md)

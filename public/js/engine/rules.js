@@ -9,6 +9,9 @@
     }
 
     function actorLabel(playerKey, state) {
+        if (state && state.mode === 'p2p') {
+            return state.players[playerKey].name;
+        }
         return playerKey === 'player' ? 'Você' : state.players.npc.name;
     }
 
@@ -371,7 +374,7 @@
         card.setTurn = state.turnNumber;
         player.spellTrapZone[check.slot] = card;
 
-        const msg = playerKey === 'player'
+        const msg = playerKey === 'player' && state.mode !== 'p2p'
             ? `Você baixou ${card.name} virada para baixo.`
             : `${actorLabel(playerKey, state)} baixou uma carta virada para baixo.`;
         addLog(state, msg, playerKey === 'player' ? 'player' : 'npc');
@@ -805,7 +808,7 @@
         player.hand.push(card);
         addLog(
             state,
-            playerKey === 'player'
+            playerKey === 'player' && state.mode !== 'p2p'
                 ? `Você comprou ${card.name}.`
                 : `${actorLabel(playerKey, state)} comprou 1 carta.`,
             playerKey === 'player' ? 'player' : 'npc'
@@ -821,21 +824,31 @@
         const player = state.players.player;
         const npc = state.players.npc;
 
+        const isP2p = state.mode === 'p2p';
+
         if (player.lp <= 0 && npc.lp <= 0) {
             state.winner = 'draw';
             state.winReason = 'Empate! Ambos os duelistas ficaram sem PV.';
         } else if (npc.lp <= 0) {
             state.winner = 'player';
-            state.winReason = 'Você zerou os Pontos de Vida do oponente!';
+            state.winReason = isP2p
+                ? `${player.name} zerou os Pontos de Vida de ${npc.name}!`
+                : 'Você zerou os Pontos de Vida do oponente!';
         } else if (player.lp <= 0) {
             state.winner = 'npc';
-            state.winReason = 'Seus Pontos de Vida chegaram a zero.';
+            state.winReason = isP2p
+                ? `${npc.name} zerou os Pontos de Vida de ${player.name}!`
+                : 'Seus Pontos de Vida chegaram a zero.';
         } else if (npc.deckOut) {
             state.winner = 'player';
-            state.winReason = 'Vitória por Deck-Out! O oponente ficou sem cartas para comprar.';
+            state.winReason = isP2p
+                ? `${player.name} venceu por Deck-Out! ${npc.name} ficou sem cartas para comprar.`
+                : 'Vitória por Deck-Out! O oponente ficou sem cartas para comprar.';
         } else if (player.deckOut) {
             state.winner = 'npc';
-            state.winReason = 'Derrota por Deck-Out! Seu baralho ficou sem cartas para comprar.';
+            state.winReason = isP2p
+                ? `${npc.name} venceu por Deck-Out! ${player.name} ficou sem cartas para comprar.`
+                : 'Derrota por Deck-Out! Seu baralho ficou sem cartas para comprar.';
         } else {
             // Encerra se nenhum dos dois tiver cartas úteis nem cartas no baralho
             const noDeckCards = player.deck.length === 0 && npc.deck.length === 0;
@@ -848,10 +861,14 @@
             if (noDeckCards && noHandCards && noMonsters && noSpells) {
                 if (player.lp > npc.lp) {
                     state.winner = 'player';
-                    state.winReason = 'Fim das cartas! Você venceu por ter mais PV.';
+                    state.winReason = isP2p
+                        ? `Fim das cartas! ${player.name} venceu por ter mais PV.`
+                        : 'Fim das cartas! Você venceu por ter mais PV.';
                 } else if (npc.lp > player.lp) {
                     state.winner = 'npc';
-                    state.winReason = 'Fim das cartas! O NPC venceu por ter mais PV.';
+                    state.winReason = isP2p
+                        ? `Fim das cartas! ${npc.name} venceu por ter mais PV.`
+                        : 'Fim das cartas! O NPC venceu por ter mais PV.';
                 } else {
                     state.winner = 'draw';
                     state.winReason = 'Fim das cartas com PV empatados!';
@@ -1050,7 +1067,7 @@
 
         addLog(
             state,
-            beneficiaryKey === 'player'
+            beneficiaryKey === 'player' && state.mode !== 'p2p'
                 ? `🎲 Você resgatou ${card.name} do seu cemitério para a mão!`
                 : `🎲 ${actorLabel(beneficiaryKey, state)} resgatou 1 carta do próprio cemitério para a mão.`,
             'twist'
@@ -1200,7 +1217,7 @@
                     `🪦 ${beneficiaryName} não possui cartas no cemitério para resgatar.`,
                     'twist'
                 );
-            } else if (beneficiary === 'player' && !Number.isInteger(opts.graveyardIndex)) {
+            } else if ((beneficiary === 'player' || state.mode === 'p2p') && !Number.isInteger(opts.graveyardIndex)) {
                 needsGraveyardChoice = true;
             } else {
                 const idx = Number.isInteger(opts.graveyardIndex)

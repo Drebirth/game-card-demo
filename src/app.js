@@ -22,6 +22,15 @@ export function createApp(prisma) {
     app.use('/api', createDuelsRouter(prisma));
     app.use('/api/admin', createAdminRouter(prisma));
 
+    app.get('/api/health', async (_req, res) => {
+        try {
+            await prisma.$queryRawUnsafe('SELECT 1');
+            return res.json({ status: 'ok', uptime: Math.round(process.uptime()) });
+        } catch {
+            return res.status(503).json({ status: 'error' });
+        }
+    });
+
     app.use('/api', (req, res) => {
         res.status(404).json({ error: 'Rota da API não encontrada.' });
     });

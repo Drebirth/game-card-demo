@@ -1,0 +1,82 @@
+# Empacotamento Docker para VPS com Traefik
+
+## Objetivo
+Encapsular o **Card Duel (Arena Neon)** em uma imagem Docker multi-stage pronta para produção na VPS com **Traefik** (HTTPS automático + proxy transparente de WebSocket `/ws`), garantindo persistência segura do banco SQLite e das faixas opcionais de áudio fora do container.
+
+---
+
+## Regras de Negócio e Arquitetura
+
+### 1. Build Multi-Stage (`Dockerfile`)
+- **Stage 1 (`admin-builder`)**: instala as dependências de `admin/` e compila o **Painel Admin React** (`vite build`) para `/app/public/admin`.
+- **Stage 2 (`runtime`)**: baseado em `node:22-bookworm-slim` com `openssl` e `ca-certificates` para o Prisma ORM v6, instala as dependências do servidor, gera o `PrismaClient`, copia `src/`, `prisma/`, `public/` (já com `public/admin/`), e configura o `HEALTHCHECK` nativo via `node` + `fetch` em `GET /api/health`.
+
+### 2. Entrypoint Seguro (`docker/entrypoint.sh`)
+- Cria os diretórios `/app/data` e `/app/public/audio` caso não existam.
+- Executa `npx prisma db push --skip-generate` (sem flags destrutivas) para inicializar ou atualizar o schema do SQLite no volume montado sem apagar usuários, cartas, decks ou histórico existentes.
+- Inicia o processo Node com `exec node src/server.js`, preservando sinais `SIGTERM`/`SIGINT` para o shutdown gracioso (fechando conexões HTTP/WebSocket e Prisma).
+- O startup de `src/server.js` executa automaticamente `seedDatabase(prisma)` de forma idempotente (30 cartas, 3 NPCs, roles `player`/`admin` e usuário `Admin` padrão se ainda não existir).
+
+### 3. Persistência via Bind Mount
+- `./data:/app/data`: mantém `card_duel.db` (e arquivos `-wal` / `-shm`) fora do container.
+- `./public/audio:/app/public/audio`: permite enviar músicas `.mp3`/`.ogg` personalizadas direto na pasta da VPS sem precisar rebuildar a imagem.
+
+### 4. Integração Traefik (`docker-compose.yml`)
+- Conecta o serviço `card-duel` à rede externa configurada em `TRAEFIK_NETWORK` (padrão `traefik`).
+- Roteia o domínio `APP_DOMAIN` via entrypoint `TRAEFIK_ENTRYPOINT` (padrão `websecure`) com TLS via `TRAEFIK_CERT_RESOLVER` (padrão `letsencrypt`) para a porta interna `3000`, atendendo HTTP, API REST, `/admin` e WebSocket `wss://<APP_DOMAIN>/ws`.
+- Para testes locais sem Traefik, utiliza-se `docker-compose.local.yml` expondo `3000:3000`.
+
+---
+
+## Fluxo e Uso
+
+### Deploy na VPS com Traefik
+1. Copie `.env.example` para `.env` e ajuste `JWT_SECRET`, `DEFAULT_ADMIN_PASSWORD`, `APP_DOMAIN`, `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT` e `TRAEFIK_CERT_RESOLVER`.
+2. Garanta que a rede externa do Traefik exista (`docker network ls`).
+3. Suba em produção:
+   ```bash
+   docker compose up -d --build
+   ```
+4. Verifique saúde e logs:
+   ```bash
+   docker compose ps
+   docker compose logs -f card-duel
+   ```
+
+### Atualização de Versão na VPS (sem perder dados)
+```bash
+git pull
+docker compose up -d --build
+```
+
+### Backup do Banco SQLite
+Com o container parado (ou usando `.backup` do `sqlite3` por conta do modo WAL):
+```bash
+cp data/card_duel.db data/card_duel.db.bak
+```
+
+### Teste Local sem Traefik
+```bash
+docker compose -f docker-compose.local.yml up -d --build
+```
+Acesse `http://localhost:3000` (e `http://localhost:3000/admin`).
+
+---
+
+## Arquivos Impactados
+- `src/app.js` (`GET /api/health`)
+- `Dockerfile`
+- `.dockerignore`
+- `docker/entrypoint.sh`
+- `docker-compose.yml`
+- `docker-compose.local.yml`
+- `.env.example`
+- `README.md`
+
+---
+
+## Critérios de Verificação
+1. `node --check src/app.js` sem erros.
+2. `GET /api/health` retornando HTTP `200` com `{ status: "ok", uptime }` quando conectado ao SQLite.
+3. Validação da sintaxe dos arquivos Compose (`docker compose -f docker-compose.yml config` e `docker compose -f docker-compose.local.yml config`).
+4. Integridade do banco principal `data/card_duel.db` preservada.

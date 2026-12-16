@@ -2840,3 +2840,91 @@ body {
         transform: scale(1);
     }
 }
+
+/* PvP WebSocket Online */
+.pvp-lobby-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border-color: rgba(6, 182, 212, 0.35);
+}
+
+.badge-pvp {
+    background: rgba(6, 182, 212, 0.18);
+    border: 1px solid rgba(6, 182, 212, 0.5);
+    color: #67e8f9;
+}
+
+.trap-timer {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #fde68a;
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    padding: 5px 10px;
+    border-radius: 8px;
+    width: fit-content;
+}
+
+.modal-pvp {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.pvp-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.pvp-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pvp-join-form {
+    display: flex;
+    gap: 8px;
+}
+
+.pvp-join-form input {
+    flex: 1;
+    padding: 9px 11px;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    background: rgba(9, 13, 22, 0.92);
+    color: var(--text-main);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 700;
+}
+
+.pvp-code-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: rgba(9, 13, 22, 0.92);
+    border: 1px dashed rgba(6, 182, 212, 0.55);
+}
+
+.pvp-code-label {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+.pvp-code-value {
+    font-size: 1.35rem;
+    letter-spacing: 0.14em;
+    color: #67e8f9;
+}
+
+.pvp-waiting-text {
+    font-size: 0.86rem;
+    color: #cbd5e1;
+    text-align: center;
+}

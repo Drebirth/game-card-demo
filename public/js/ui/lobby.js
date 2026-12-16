@@ -450,6 +450,12 @@
                 callbacks.onStartDuel(selectedNpcId);
             }
         });
+        const pvpBtn = document.getElementById('btn-open-pvp-modal');
+        if (pvpBtn) {
+            pvpBtn.addEventListener('click', () => {
+                if (callbacks.onOpenPvpModal) callbacks.onOpenPvpModal();
+            });
+        }
         document.getElementById('btn-open-card-studio').addEventListener('click', () => {
             if (callbacks.onOpenCardStudio) callbacks.onOpenCardStudio();
         });

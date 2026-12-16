@@ -1,6 +1,6 @@
 # Multiplayer PvP em VPS (WebSocket Autoritativo)
 
-> **Status**: Planejado (Documento de Arquitetura e Plano de Implementação)
+> **Status**: Implementado (Servidor WebSocket Autoritativo via `ws` + Cliente PvP no Lobby/Arena)
 
 ---
 
@@ -130,11 +130,11 @@ sequenceDiagram
 
 ---
 
-## 7. Decisões em Aberto (Alinhar Antes da Implementação)
+## 7. Decisões Aplicadas
 
-1. **Modos de pareamento**: apenas **Salas Privadas por Código** ou incluir também **Fila Aleatória (Matchmaking)**?
-2. **Recompensas PvP**: duelos **amistosos** (sem ganho de cartas, evitando farm) ou **placar PvP dedicado** (`pvpWins` / `pvpLosses`)?
-3. **Tempo limite por jogada**: usar timeout apenas no **prompt de Armadilha (20s)** ou também **tempo máximo por turno** (ex.: 60s)?
+1. **Modos de pareamento**: implementados **ambos** — **Salas Privadas por Código (6 caracteres)** e **Fila Aleatória (Matchmaking)**.
+2. **Recompensas PvP**: duelos PvP são **amistosos** com suporte a **Revanche rápida** entre os participantes (evitando farm indevido de cartas).
+3. **Timeouts**: aplicado limite de **20 segundos** para decisão no modal de Armadilha e janela de **30 segundos** para reconexão após queda antes de declarar W.O.
 
 ---
 

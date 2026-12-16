@@ -1,0 +1,31 @@
+services:
+  card-duel:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: card-duel
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: ${PORT:-3000}
+      DATABASE_URL: file:../data/card_duel.db
+    volumes:
+      - ./data:/app/data
+      - ./public/audio:/app/public/audio
+    networks:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${TRAEFIK_NETWORK:-traefik}"
+      - "traefik.http.routers.card-duel.rule=Host(`${APP_DOMAIN:-cardduel.localhost}`)"
+      - "traefik.http.routers.card-duel.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
+      - "traefik.http.routers.card-duel.tls=true"
+      - "traefik.http.routers.card-duel.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-letsencrypt}"
+      - "traefik.http.services.card-duel.loadbalancer.server.port=3000"
+
+networks:
+  traefik:
+    external: true
+    name: ${TRAEFIK_NETWORK:-traefik}

@@ -1,0 +1,18 @@
+services:
+  card-duel:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: card-duel-local
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: ${PORT:-3000}
+      DATABASE_URL: file:../data/card_duel.db
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - ./data:/app/data
+      - ./public/audio:/app/public/audio

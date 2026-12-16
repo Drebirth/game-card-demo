@@ -1,0 +1,9 @@
+node_modules
+admin/node_modules
+public/admin
+data/*.db
+data/*.db-*
+.env
+.git
+*.log
+.DS_Store
