@@ -1,0 +1,31 @@
+import 'dotenv/config';
+import { createPrismaClient } from './db/database.js';
+import { seedDatabase } from './db/seed.js';
+import { createApp } from './app.js';
+
+const PORT = Number(process.env.PORT) || 3000;
+
+async function start() {
+    const prisma = createPrismaClient();
+    await seedDatabase(prisma);
+
+    const app = createApp(prisma);
+    const server = app.listen(PORT, () => {
+        console.log(`Card Duel Arena servidor rodando em http://localhost:${PORT}`);
+    });
+
+    const shutdown = async () => {
+        server.close(async () => {
+            await prisma.$disconnect();
+            process.exit(0);
+        });
+    };
+
+    process.on('SIGINT', shutdown);
+    process.on('SIGTERM', shutdown);
+}
+
+start().catch((err) => {
+    console.error('Erro ao iniciar servidor:', err);
+    process.exit(1);
+});

@@ -1,0 +1,973 @@
+(function () {
+    'use strict';
+
+    const root = typeof window !== 'undefined' ? window : globalThis;
+    root.CardDuel = root.CardDuel || {};
+
+    function getStateApi() {
+        return root.CardDuel.State;
+    }
+
+    function actorLabel(playerKey, state) {
+        return playerKey === 'player' ? 'Você' : state.players.npc.name;
+    }
+
+    function findEmptySlot(zone) {
+        for (let i = 0; i < zone.length; i++) {
+            if (zone[i] === null) return i;
+        }
+        return -1;
+    }
+
+    function getFieldMonsters(state, playerKey) {
+        const zone = state.players[playerKey].monsterZone;
+        const result = [];
+        for (let i = 0; i < zone.length; i++) {
+            if (zone[i]) {
+                result.push({ slot: i, card: zone[i] });
+            }
+        }
+        return result;
+    }
+
+    function destroyMonster(state, ownerKey, slotIndex) {
+        const owner = state.players[ownerKey];
+        const card = owner.monsterZone[slotIndex];
+        if (!card) return null;
+        card.faceDown = false;
+        owner.monsterZone[slotIndex] = null;
+        owner.graveyard.push(card);
+        return card;
+    }
+
+    function canSummonMonster(state, playerKey, handIndex) {
+        const { PHASES } = getStateApi();
+        if (state.winner) return { ok: false, error: 'O duelo já terminou.' };
+        if (state.activePlayer !== playerKey) return { ok: false, error: 'Não é o seu turno.' };
+        if (state.phase !== PHASES.MAIN) return { ok: false, error: 'Só é possível invocar na Fase Principal.' };
+
+        const player = state.players[playerKey];
+        if (player.hasSummonedThisTurn) {
+            return { ok: false, error: 'Limite de 1 invocação por turno atingido.' };
+        }
+
+        const card = player.hand[handIndex];
+        if (!card) return { ok: false, error: 'Carta não encontrada na mão.' };
+        if (card.type !== 'monster') return { ok: false, error: 'Apenas monstros podem ser invocados.' };
+
+        const slot = findEmptySlot(player.monsterZone);
+        if (slot === -1) return { ok: false, error: 'Campo de monstros cheio (máx. 5).' };
+
+        return { ok: true, slot, card };
+    }
+
+    function summonMonster(state, playerKey, handIndex, position = 'ATK') {
+        const check = canSummonMonster(state, playerKey, handIndex);
+        if (!check.ok) return check;
+
+        const { addLog } = getStateApi();
+        const player = state.players[playerKey];
+        const normalizedPos = position === 'DEF' ? 'DEF' : 'ATK';
+        const [card] = player.hand.splice(handIndex, 1);
+
+        card.position = normalizedPos;
+        card.faceDown = normalizedPos === 'DEF';
+        card.hasAttacked = false;
+        card.summonedTurn = state.turnNumber;
+        card.positionChangedTurn = state.turnNumber;
+
+        player.monsterZone[check.slot] = card;
+        player.hasSummonedThisTurn = true;
+
+        const logMsg = normalizedPos === 'DEF'
+            ? `${actorLabel(playerKey, state)} baixou um monstro em modo Defesa virado para baixo.`
+            : `${actorLabel(playerKey, state)} invocou ${card.name} (${card.atk}/${card.def}) em modo Ataque.`;
+        addLog(
+            state,
+            logMsg,
+            playerKey === 'player' ? 'player' : 'npc'
+        );
+
+        return { ok: true, slot: check.slot, card };
+    }
+
+    function canChangePosition(state, playerKey, slotIndex) {
+        const { PHASES } = getStateApi();
+        if (state.winner) return { ok: false, error: 'O duelo já terminou.' };
+        if (state.activePlayer !== playerKey) return { ok: false, error: 'Não é o seu turno.' };
+        if (state.phase !== PHASES.MAIN) return { ok: false, error: 'Troca de posição permitida apenas na Fase Principal.' };
+
+        const monster = state.players[playerKey].monsterZone[slotIndex];
+        if (!monster) return { ok: false, error: 'Nenhum monstro neste espaço.' };
+        if (monster.summonedTurn >= state.turnNumber) {
+            return { ok: false, error: 'Não pode mudar de posição no turno em que foi invocado.' };
+        }
+        if (monster.positionChangedTurn >= state.turnNumber) {
+            return { ok: false, error: 'Este monstro já mudou de posição neste turno.' };
+        }
+
+        return { ok: true, monster };
+    }
+
+    function changeMonsterPosition(state, playerKey, slotIndex) {
+        const check = canChangePosition(state, playerKey, slotIndex);
+        if (!check.ok) return check;
+
+        const { addLog } = getStateApi();
+        const monster = check.monster;
+        monster.position = monster.position === 'ATK' ? 'DEF' : 'ATK';
+        monster.faceDown = monster.position === 'DEF';
+        monster.positionChangedTurn = state.turnNumber;
+
+        const logMsg = monster.position === 'ATK'
+            ? `${actorLabel(playerKey, state)} revelou ${monster.name} (${monster.atk}/${monster.def}) em modo Ataque.`
+            : `${actorLabel(playerKey, state)} mudou um monstro para modo Defesa virado para baixo.`;
+        addLog(
+            state,
+            logMsg,
+            playerKey === 'player' ? 'player' : 'npc'
+        );
+
+        return { ok: true, monster };
+    }
+
+    function canSetSpellOrTrap(state, playerKey, handIndex) {
+        const { PHASES } = getStateApi();
+        if (state.winner) return { ok: false, error: 'O duelo já terminou.' };
+        if (state.activePlayer !== playerKey) return { ok: false, error: 'Não é o seu turno.' };
+        if (state.phase !== PHASES.MAIN) return { ok: false, error: 'Só é possível baixar na Fase Principal.' };
+
+        const player = state.players[playerKey];
+        const card = player.hand[handIndex];
+        if (!card) return { ok: false, error: 'Carta não encontrada na mão.' };
+        if (card.type !== 'spell' && card.type !== 'trap') {
+            return { ok: false, error: 'Apenas Magias e Armadilhas podem ser baixadas nessa zona.' };
+        }
+
+        const slot = findEmptySlot(player.spellTrapZone);
+        if (slot === -1) return { ok: false, error: 'Zona de Magias/Armadilhas cheia (máx. 5).' };
+
+        return { ok: true, slot, card };
+    }
+
+    function setSpellOrTrap(state, playerKey, handIndex) {
+        const check = canSetSpellOrTrap(state, playerKey, handIndex);
+        if (!check.ok) return check;
+
+        const { addLog } = getStateApi();
+        const player = state.players[playerKey];
+        const [card] = player.hand.splice(handIndex, 1);
+
+        card.faceDown = true;
+        card.setTurn = state.turnNumber;
+        player.spellTrapZone[check.slot] = card;
+
+        const msg = playerKey === 'player'
+            ? `Você baixou ${card.name} virada para baixo.`
+            : `${actorLabel(playerKey, state)} baixou uma carta virada para baixo.`;
+        addLog(state, msg, playerKey === 'player' ? 'player' : 'npc');
+
+        return { ok: true, slot: check.slot, card };
+    }
+
+    function canActivateSpell(state, playerKey, source, index) {
+        const { PHASES, getOpponentKey } = getStateApi();
+        if (state.winner) return { ok: false, error: 'O duelo já terminou.' };
+        if (state.activePlayer !== playerKey) return { ok: false, error: 'Não é o seu turno.' };
+        if (state.phase !== PHASES.MAIN) return { ok: false, error: 'Magias só podem ser ativadas na Fase Principal.' };
+
+        const player = state.players[playerKey];
+        const card = source === 'hand' ? player.hand[index] : player.spellTrapZone[index];
+        if (!card) return { ok: false, error: 'Carta não encontrada.' };
+        if (card.type !== 'spell') return { ok: false, error: 'Esta carta não é uma Magia.' };
+
+        if (source === 'hand' && findEmptySlot(player.spellTrapZone) === -1) {
+            return { ok: false, error: 'Zona de Magias/Armadilhas cheia (máx. 5).' };
+        }
+
+        const oppKey = getOpponentKey(playerKey);
+        if (card.needsTarget === 'ally_monster' && getFieldMonsters(state, playerKey).length === 0) {
+            return { ok: false, error: 'Você precisa de pelo menos 1 monstro no campo.' };
+        }
+        if (card.needsTarget === 'enemy_monster' && getFieldMonsters(state, oppKey).length === 0) {
+            return { ok: false, error: 'O oponente não tem monstros no campo.' };
+        }
+
+        return { ok: true, card };
+    }
+
+    function activateSpell(state, playerKey, source, index, targetSlot = null) {
+        const check = canActivateSpell(state, playerKey, source, index);
+        if (!check.ok) return check;
+
+        const { addLog, getOpponentKey } = getStateApi();
+        const player = state.players[playerKey];
+        const oppKey = getOpponentKey(playerKey);
+        const opponent = state.players[oppKey];
+        const card = check.card;
+
+        // Valida alvo antes de consumir a carta
+        let targetMonster = null;
+        if (card.needsTarget === 'ally_monster') {
+            if (targetSlot === null || !player.monsterZone[targetSlot]) {
+                return { ok: false, error: 'Selecione um monstro aliado válido.' };
+            }
+            targetMonster = player.monsterZone[targetSlot];
+        } else if (card.needsTarget === 'enemy_monster') {
+            if (targetSlot === null || !opponent.monsterZone[targetSlot]) {
+                return { ok: false, error: 'Selecione um monstro inimigo válido.' };
+            }
+            targetMonster = opponent.monsterZone[targetSlot];
+        }
+
+        // Remove da origem e envia ao cemitério após resolver
+        if (source === 'hand') {
+            player.hand.splice(index, 1);
+        } else {
+            player.spellTrapZone[index] = null;
+        }
+        card.faceDown = false;
+        player.graveyard.push(card);
+
+        const label = actorLabel(playerKey, state);
+
+        if (card.effectType === 'buff_atk') {
+            targetMonster.atk += card.value;
+            addLog(
+                state,
+                `${label} ativou ${card.name}: ${targetMonster.name} ganhou +${card.value} ATK (ATK ${targetMonster.atk}).`,
+                'spell'
+            );
+        } else if (card.effectType === 'heal_lp') {
+            player.lp += card.value;
+            addLog(
+                state,
+                `${label} ativou ${card.name} e recuperou +${card.value} PV (${player.lp} PV).`,
+                'spell'
+            );
+        } else if (card.effectType === 'damage_lp') {
+            opponent.lp = Math.max(0, opponent.lp - card.value);
+            addLog(
+                state,
+                `${label} ativou ${card.name}: causou ${card.value} de dano nos PV inimigos!`,
+                'spell'
+            );
+        } else if (card.effectType === 'destroy_monster') {
+            const destroyed = destroyMonster(state, oppKey, targetSlot);
+            addLog(
+                state,
+                `${label} ativou ${card.name} e destruiu ${destroyed.name}!`,
+                'spell'
+            );
+        }
+
+        state.pendingSpellAction = null;
+        checkGameOver(state);
+
+        return { ok: true, card };
+    }
+
+    function canEnterBattlePhase(state, playerKey) {
+        const { PHASES } = getStateApi();
+        if (state.winner) return { ok: false, error: 'O duelo já terminou.' };
+        if (state.activePlayer !== playerKey) return { ok: false, error: 'Não é o seu turno.' };
+        if (state.phase !== PHASES.MAIN) return { ok: false, error: 'Já está na Fase de Batalha.' };
+        if (state.turnNumber <= 1) {
+            return { ok: false, error: 'Não há Fase de Batalha no Turno 1.' };
+        }
+        return { ok: true };
+    }
+
+    function enterBattlePhase(state, playerKey) {
+        const check = canEnterBattlePhase(state, playerKey);
+        if (!check.ok) return check;
+
+        const { PHASES, addLog } = getStateApi();
+        state.phase = PHASES.BATTLE;
+        state.pendingSpellAction = null;
+        state.selectedAttackerSlot = null;
+        if (state.twist) {
+            state.twist.available = false;
+        }
+
+        addLog(
+            state,
+            `${actorLabel(playerKey, state)} entrou na Fase de Batalha.`,
+            'phase'
+        );
+
+        return { ok: true };
+    }
+
+    function getReadyTraps(state, defenderKey) {
+        const zone = state.players[defenderKey].spellTrapZone;
+        const ready = [];
+        for (let i = 0; i < zone.length; i++) {
+            const card = zone[i];
+            if (card && card.type === 'trap' && card.faceDown && card.setTurn < state.turnNumber) {
+                ready.push({ slot: i, card });
+            }
+        }
+        return ready;
+    }
+
+    function canAttackWith(state, attackerKey, attackerSlot) {
+        const { PHASES } = getStateApi();
+        if (state.winner) return { ok: false, error: 'O duelo já terminou.' };
+        if (state.activePlayer !== attackerKey) return { ok: false, error: 'Não é o seu turno.' };
+        if (state.phase !== PHASES.BATTLE) return { ok: false, error: 'Ataques só na Fase de Batalha.' };
+        if (state.turnNumber <= 1) return { ok: false, error: 'Não é permitido atacar no Turno 1.' };
+
+        const monster = state.players[attackerKey].monsterZone[attackerSlot];
+        if (!monster) return { ok: false, error: 'Nenhum monstro selecionado.' };
+        if (monster.position !== 'ATK') return { ok: false, error: 'Monstros em Defesa não podem atacar.' };
+        if (monster.hasAttacked) return { ok: false, error: 'Este monstro já atacou neste turno.' };
+
+        return { ok: true, monster };
+    }
+
+    function resolveAttack(state, attackerKey, attackerSlot, targetSlot = null, activatedTrapSlot = null) {
+        const check = canAttackWith(state, attackerKey, attackerSlot);
+        if (!check.ok) return check;
+
+        const { getOpponentKey, addLog } = getStateApi();
+        const defenderKey = getOpponentKey(attackerKey);
+        const attackerOwner = state.players[attackerKey];
+        const defenderOwner = state.players[defenderKey];
+        const attacker = check.monster;
+
+        const defenderMonsters = getFieldMonsters(state, defenderKey);
+        if (targetSlot === null && defenderMonsters.length > 0) {
+            return { ok: false, error: 'Você deve atacar os monstros no campo antes de atacar diretamente.' };
+        }
+        if (targetSlot !== null && !defenderOwner.monsterZone[targetSlot]) {
+            return { ok: false, error: 'Monstro alvo não encontrado.' };
+        }
+
+        // Consome o ataque deste monstro
+        attacker.hasAttacked = true;
+        state.selectedAttackerSlot = null;
+
+        const attackerLabel = actorLabel(attackerKey, state);
+        const defenderLabel = actorLabel(defenderKey, state);
+        const target = targetSlot !== null ? defenderOwner.monsterZone[targetSlot] : null;
+
+        let attackLog;
+        if (!target) {
+            attackLog = `${attackerLabel}: ${attacker.name} (ATK ${attacker.atk}) lançou um ataque direto!`;
+        } else if (target.faceDown) {
+            attackLog = `${attackerLabel}: ${attacker.name} (ATK ${attacker.atk}) atacou um monstro em Defesa virado para baixo!`;
+        } else {
+            attackLog = `${attackerLabel}: ${attacker.name} (ATK ${attacker.atk}) atacou ${target.name} (${target.position === 'ATK' ? 'ATK ' + target.atk : 'DEF ' + target.def})!`;
+        }
+        addLog(state, attackLog, 'combat');
+
+        // Resolução de Armadilha (se ativada pelo defensor)
+        let activatedTrap = null;
+        if (activatedTrapSlot !== null && activatedTrapSlot !== undefined) {
+            const trap = defenderOwner.spellTrapZone[activatedTrapSlot];
+            if (trap && trap.type === 'trap' && trap.faceDown && trap.setTurn < state.turnNumber) {
+                defenderOwner.spellTrapZone[activatedTrapSlot] = null;
+                trap.faceDown = false;
+                defenderOwner.graveyard.push(trap);
+                activatedTrap = trap;
+
+                if (trap.effectType === 'negate_and_destroy') {
+                    destroyMonster(state, attackerKey, attackerSlot);
+                    addLog(
+                        state,
+                        `Armadilha ativada (${trap.name})! O ataque foi anulado e ${attacker.name} foi destruído!`,
+                        'trap'
+                    );
+                    checkGameOver(state);
+                    return { ok: true, negated: true, trap };
+                }
+
+                if (trap.effectType === 'negate_attack') {
+                    addLog(
+                        state,
+                        `Armadilha ativada (${trap.name})! O ataque de ${attacker.name} foi anulado.`,
+                        'trap'
+                    );
+                    checkGameOver(state);
+                    return { ok: true, negated: true, trap };
+                }
+
+                if (trap.effectType === 'reflect_damage') {
+                    attackerOwner.lp = Math.max(0, attackerOwner.lp - trap.value);
+                    addLog(
+                        state,
+                        `Armadilha ativada (${trap.name})! Ataque anulado e ${attackerLabel} sofreu ${trap.value} de dano.`,
+                        'trap'
+                    );
+                    checkGameOver(state);
+                    return { ok: true, negated: true, trap };
+                }
+
+                if (trap.effectType === 'debuff_attacker') {
+                    attacker.atk = Math.max(0, attacker.atk - trap.value);
+                    addLog(
+                        state,
+                        `Armadilha ativada (${trap.name})! ATK de ${attacker.name} caiu para ${attacker.atk}.`,
+                        'trap'
+                    );
+                }
+            }
+        }
+
+        // Ataque direto
+        if (!target) {
+            defenderOwner.lp = Math.max(0, defenderOwner.lp - attacker.atk);
+            addLog(
+                state,
+                `${defenderLabel} recebeu ${attacker.atk} de dano direto (${defenderOwner.lp} PV restantes).`,
+                'combat'
+            );
+            checkGameOver(state);
+            return { ok: true, negated: false, trap: activatedTrap, direct: true };
+        }
+
+        // Revela monstro em Defesa virado para baixo ao entrar em combate
+        if (target.faceDown) {
+            target.faceDown = false;
+            addLog(state, `${defenderLabel} revelou ${target.name} (DEF ${target.def})!`, 'combat');
+        }
+
+        // Combate ATK vs ATK ou ATK vs DEF
+        if (target.position === 'ATK') {
+            if (attacker.atk > target.atk) {
+                const diff = attacker.atk - target.atk;
+                destroyMonster(state, defenderKey, targetSlot);
+                defenderOwner.lp = Math.max(0, defenderOwner.lp - diff);
+                addLog(
+                    state,
+                    `${target.name} foi destruído! ${defenderLabel} sofreu ${diff} de dano.`,
+                    'combat'
+                );
+            } else if (attacker.atk < target.atk) {
+                const diff = target.atk - attacker.atk;
+                destroyMonster(state, attackerKey, attackerSlot);
+                attackerOwner.lp = Math.max(0, attackerOwner.lp - diff);
+                addLog(
+                    state,
+                    `${attacker.name} foi destruído na contra-ofensiva! ${attackerLabel} sofreu ${diff} de dano.`,
+                    'combat'
+                );
+            } else {
+                destroyMonster(state, attackerKey, attackerSlot);
+                destroyMonster(state, defenderKey, targetSlot);
+                addLog(
+                    state,
+                    `Empate de ATK! ${attacker.name} e ${target.name} foram ambos destruídos.`,
+                    'combat'
+                );
+            }
+        } else {
+            if (attacker.atk > target.def) {
+                destroyMonster(state, defenderKey, targetSlot);
+                addLog(
+                    state,
+                    `${target.name} em Defesa foi destruído (sem dano nos PV).`,
+                    'combat'
+                );
+            } else if (attacker.atk < target.def) {
+                const recoil = target.def - attacker.atk;
+                attackerOwner.lp = Math.max(0, attackerOwner.lp - recoil);
+                addLog(
+                    state,
+                    `Defesa impenetrável de ${target.name}! ${attackerLabel} sofreu ${recoil} de dano de recuo.`,
+                    'combat'
+                );
+            } else {
+                addLog(
+                    state,
+                    `Empate contra Defesa (${target.def}): nenhum monstro destruído.`,
+                    'combat'
+                );
+            }
+        }
+
+        checkGameOver(state);
+        return { ok: true, negated: false, trap: activatedTrap, direct: false };
+    }
+
+    function hasUsableFieldSpell(player) {
+        return player.spellTrapZone.some(card => card && card.type === 'spell');
+    }
+
+    function drawCard(state, playerKey) {
+        if (state.winner) return { ok: false, error: 'O duelo já terminou.' };
+
+        const { addLog } = getStateApi();
+        const player = state.players[playerKey];
+        if (!player.deck || player.deck.length === 0) {
+            player.deckOut = true;
+            addLog(
+                state,
+                `${actorLabel(playerKey, state)} tentou comprar carta com o baralho vazio (Deck-Out)!`,
+                'gameover'
+            );
+            checkGameOver(state);
+            return { ok: false, deckOut: true };
+        }
+
+        const card = player.deck.shift();
+        player.hand.push(card);
+        addLog(
+            state,
+            playerKey === 'player'
+                ? `Você comprou ${card.name}.`
+                : `${actorLabel(playerKey, state)} comprou 1 carta.`,
+            playerKey === 'player' ? 'player' : 'npc'
+        );
+
+        return { ok: true, card };
+    }
+
+    function checkGameOver(state) {
+        if (state.winner) return state.winner;
+
+        const { addLog } = getStateApi();
+        const player = state.players.player;
+        const npc = state.players.npc;
+
+        if (player.lp <= 0 && npc.lp <= 0) {
+            state.winner = 'draw';
+            state.winReason = 'Empate! Ambos os duelistas ficaram sem PV.';
+        } else if (npc.lp <= 0) {
+            state.winner = 'player';
+            state.winReason = 'Você zerou os Pontos de Vida do oponente!';
+        } else if (player.lp <= 0) {
+            state.winner = 'npc';
+            state.winReason = 'Seus Pontos de Vida chegaram a zero.';
+        } else if (npc.deckOut) {
+            state.winner = 'player';
+            state.winReason = 'Vitória por Deck-Out! O oponente ficou sem cartas para comprar.';
+        } else if (player.deckOut) {
+            state.winner = 'npc';
+            state.winReason = 'Derrota por Deck-Out! Seu baralho ficou sem cartas para comprar.';
+        } else {
+            // Encerra se nenhum dos dois tiver cartas úteis nem cartas no baralho
+            const noDeckCards = player.deck.length === 0 && npc.deck.length === 0;
+            const noHandCards = player.hand.length === 0 && npc.hand.length === 0;
+            const noMonsters =
+                getFieldMonsters(state, 'player').length === 0 &&
+                getFieldMonsters(state, 'npc').length === 0;
+            const noSpells = !hasUsableFieldSpell(player) && !hasUsableFieldSpell(npc);
+
+            if (noDeckCards && noHandCards && noMonsters && noSpells) {
+                if (player.lp > npc.lp) {
+                    state.winner = 'player';
+                    state.winReason = 'Fim das cartas! Você venceu por ter mais PV.';
+                } else if (npc.lp > player.lp) {
+                    state.winner = 'npc';
+                    state.winReason = 'Fim das cartas! O NPC venceu por ter mais PV.';
+                } else {
+                    state.winner = 'draw';
+                    state.winReason = 'Fim das cartas com PV empatados!';
+                }
+            }
+        }
+
+        if (state.winner) {
+            state.selectedAttackerSlot = null;
+            state.pendingSpellAction = null;
+            addLog(state, `FIM DE DUELO: ${state.winReason}`, 'gameover');
+        }
+
+        return state.winner;
+    }
+
+    function endTurn(state) {
+        if (state.winner) return { ok: false, error: 'O duelo já terminou.' };
+
+        const { PHASES, getOpponentKey, addLog } = getStateApi();
+        state.selectedAttackerSlot = null;
+        state.pendingSpellAction = null;
+
+        if (checkGameOver(state)) {
+            return { ok: true, gameOver: true };
+        }
+
+        state.turnNumber += 1;
+        state.activePlayer = getOpponentKey(state.activePlayer);
+        state.phase = PHASES.MAIN;
+
+        const nextPlayer = state.players[state.activePlayer];
+        nextPlayer.hasSummonedThisTurn = false;
+        for (let i = 0; i < nextPlayer.monsterZone.length; i++) {
+            if (nextPlayer.monsterZone[i]) {
+                nextPlayer.monsterZone[i].hasAttacked = false;
+            }
+        }
+
+        addLog(
+            state,
+            `Turno ${state.turnNumber} — Vez de ${actorLabel(state.activePlayer, state)}.`,
+            'phase'
+        );
+
+        let drawRes = null;
+        if (state.useDeckRules && !state.winner) {
+            drawRes = drawCard(state, state.activePlayer);
+        }
+
+        if (state.twist && !state.winner) {
+            const { TWIST_INTERVAL } = getStateApi();
+            state.twist.available = state.turnNumber % (TWIST_INTERVAL || 5) === 0;
+        }
+
+        return {
+            ok: true,
+            gameOver: Boolean(state.winner),
+            drawnBy: drawRes && drawRes.ok ? state.activePlayer : null,
+            drawnCard: drawRes && drawRes.ok ? drawRes.card : null
+        };
+    }
+
+    function isHandRevealed(state, ownerKey) {
+        if (!state || !state.players || !state.players[ownerKey]) return false;
+        return (state.players[ownerKey].handRevealedUntilTurn || 0) >= state.turnNumber;
+    }
+
+    function getTurnsUntilNextTwist(state) {
+        if (!state) return 5;
+        if (state.twist && state.twist.available) return 0;
+        const { TWIST_INTERVAL } = getStateApi();
+        const interval = TWIST_INTERVAL || 5;
+        const rem = state.turnNumber % interval;
+        return interval - rem;
+    }
+
+    function canUseTwist(state, playerKey) {
+        const { PHASES } = getStateApi();
+        if (!state || !state.twist || state.winner) return false;
+        if (state.activePlayer !== playerKey) return false;
+        if (state.phase !== PHASES.MAIN) return false;
+        if (!state.twist.available) return false;
+        if (state.twist.resolvedTurn === state.turnNumber) return false;
+        if (state.twist.skippedTurn === state.turnNumber) return false;
+        return true;
+    }
+
+    function canSelectTwistOption(state, rollerKey, optionId) {
+        const { getOpponentKey } = getStateApi();
+        const player = state.players[rollerKey];
+        const oppKey = getOpponentKey(rollerKey);
+        const opponent = state.players[oppKey];
+
+        if (optionId === 'draw_3') {
+            if (!player.deck || player.deck.length === 0) {
+                return { ok: false, error: 'Seu baralho está vazio.' };
+            }
+            return { ok: true };
+        }
+        if (optionId === 'heal_1000') {
+            return { ok: true };
+        }
+        if (optionId === 'destroy_strongest') {
+            if (getFieldMonsters(state, oppKey).length === 0) {
+                return { ok: false, error: 'O oponente não tem monstros no campo.' };
+            }
+            return { ok: true };
+        }
+        if (optionId === 'recover_graveyard') {
+            if (!player.graveyard || player.graveyard.length === 0) {
+                return { ok: false, error: 'Seu cemitério está vazio.' };
+            }
+            return { ok: true };
+        }
+        if (optionId === 'reveal_hand') {
+            if (!opponent.hand || opponent.hand.length === 0) {
+                return { ok: false, error: 'O oponente não tem cartas na mão.' };
+            }
+            return { ok: true };
+        }
+
+        return { ok: false, error: 'Opção de Reviravolta inválida.' };
+    }
+
+    function skipTwist(state, playerKey) {
+        if (!canUseTwist(state, playerKey)) {
+            return { ok: false, error: 'Reviravolta indisponível neste momento.' };
+        }
+        const { addLog } = getStateApi();
+        state.twist.available = false;
+        state.twist.skippedTurn = state.turnNumber;
+        addLog(state, `${actorLabel(playerKey, state)} decidiu pular a Reviravolta deste turno.`, 'phase');
+        return { ok: true };
+    }
+
+    function rollTwistDice(fixedRoll = null) {
+        if (Number.isInteger(fixedRoll) && fixedRoll >= 1 && fixedRoll <= 10) {
+            return fixedRoll;
+        }
+        return Math.floor(Math.random() * 10) + 1;
+    }
+
+    function evaluateTwistRoll(roll, rollerKey) {
+        const { getOpponentKey } = getStateApi();
+        if (roll === 5) {
+            return { outcome: 'cancelled', beneficiary: null };
+        }
+        if (roll >= 6) {
+            return { outcome: 'roller', beneficiary: rollerKey };
+        }
+        return { outcome: 'opponent', beneficiary: getOpponentKey(rollerKey) };
+    }
+
+    function pickBestGraveyardCardIndex(graveyard) {
+        if (!graveyard || graveyard.length === 0) return -1;
+        let bestIdx = 0;
+        let bestScore = -Infinity;
+        for (let i = 0; i < graveyard.length; i++) {
+            const card = graveyard[i];
+            let score = 0;
+            if (card.type === 'monster') {
+                score = (card.atk || 0) + (card.def || 0) * 0.4;
+            } else if (card.effectType === 'destroy_monster' || card.effectType === 'negate_and_destroy') {
+                score = 2200;
+            } else if (card.effectType === 'reflect_damage') {
+                score = 1800 + (card.value || 0);
+            } else {
+                score = 1500 + (card.value || 0);
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                bestIdx = i;
+            }
+        }
+        return bestIdx;
+    }
+
+    function completeTwistGraveyardRecovery(state, beneficiaryKey, graveyardIndex) {
+        const { addLog } = getStateApi();
+        const owner = state.players[beneficiaryKey];
+        if (!owner || !owner.graveyard || graveyardIndex < 0 || graveyardIndex >= owner.graveyard.length) {
+            return { ok: false, error: 'Carta não encontrada no cemitério.' };
+        }
+
+        const [card] = owner.graveyard.splice(graveyardIndex, 1);
+        card.faceDown = false;
+        card.hasAttacked = false;
+        delete card.position;
+        delete card.summonedTurn;
+        delete card.positionChangedTurn;
+        delete card.setTurn;
+        owner.hand.push(card);
+
+        addLog(
+            state,
+            beneficiaryKey === 'player'
+                ? `🎲 Você resgatou ${card.name} do seu cemitério para a mão!`
+                : `🎲 ${actorLabel(beneficiaryKey, state)} resgatou 1 carta do próprio cemitério para a mão.`,
+            'twist'
+        );
+
+        return { ok: true, card };
+    }
+
+    function findStrongestMonsterSlot(state, ownerKey) {
+        const monsters = getFieldMonsters(state, ownerKey);
+        if (monsters.length === 0) return null;
+
+        monsters.sort((a, b) => {
+            if (b.card.atk !== a.card.atk) return b.card.atk - a.card.atk;
+            if (b.card.def !== a.card.def) return b.card.def - a.card.def;
+            return a.slot - b.slot;
+        });
+
+        return monsters[0].slot;
+    }
+
+    function resolveTwist(state, rollerKey, optionId, opts = {}) {
+        if (!canUseTwist(state, rollerKey)) {
+            return { ok: false, error: 'Reviravolta não disponível neste turno.' };
+        }
+
+        const optionCheck = canSelectTwistOption(state, rollerKey, optionId);
+        if (!optionCheck.ok) return optionCheck;
+
+        const { TWIST_OPTIONS, getOpponentKey, addLog } = getStateApi();
+        const option = (TWIST_OPTIONS || []).find(o => o.id === optionId);
+        if (!option) {
+            return { ok: false, error: 'Opção de Reviravolta desconhecida.' };
+        }
+
+        state.twist.available = false;
+        state.twist.resolvedTurn = state.turnNumber;
+
+        const roll = rollTwistDice(opts.fixedRoll);
+        const { outcome, beneficiary } = evaluateTwistRoll(roll, rollerKey);
+        const rollerName = actorLabel(rollerKey, state);
+
+        if (outcome === 'cancelled') {
+            addLog(
+                state,
+                `🎲 Reviravolta (${option.title}): ${rollerName} rolou 5 — efeito ANULADO!`,
+                'twist'
+            );
+            return {
+                ok: true,
+                roll,
+                outcome,
+                beneficiary: null,
+                option,
+                needsGraveyardChoice: false
+            };
+        }
+
+        const beneficiaryName = actorLabel(beneficiary, state);
+        if (outcome === 'roller') {
+            addLog(
+                state,
+                `🎲 Reviravolta (${option.title}): ${rollerName} rolou ${roll} — vantagem ATIVADA!`,
+                'twist'
+            );
+        } else {
+            addLog(
+                state,
+                `🎲 Reviravolta (${option.title}): ${rollerName} rolou ${roll} — REVERTIDA para ${beneficiaryName}!`,
+                'twist'
+            );
+        }
+
+        const victimKey = getOpponentKey(beneficiary);
+        const victimName = actorLabel(victimKey, state);
+        const beneficiaryPlayer = state.players[beneficiary];
+        const victimPlayer = state.players[victimKey];
+
+        const effectData = {
+            drawnCount: 0,
+            healedLp: 0,
+            destroyedCard: null,
+            destroyedSlot: null,
+            destroyedOwner: null,
+            recoveredCard: null,
+            revealedUntilTurn: null
+        };
+        let needsGraveyardChoice = false;
+
+        if (optionId === 'draw_3') {
+            const toDraw = Math.min(3, (beneficiaryPlayer.deck || []).length);
+            for (let i = 0; i < toDraw; i++) {
+                const card = beneficiaryPlayer.deck.shift();
+                if (card) {
+                    beneficiaryPlayer.hand.push(card);
+                    effectData.drawnCount += 1;
+                }
+            }
+            addLog(
+                state,
+                effectData.drawnCount > 0
+                    ? `🃏 ${beneficiaryName} comprou ${effectData.drawnCount} carta(s) extra(s) pela Reviravolta!`
+                    : `🃏 ${beneficiaryName} não tinha cartas no baralho para comprar.`,
+                'twist'
+            );
+        } else if (optionId === 'heal_1000') {
+            beneficiaryPlayer.lp += 1000;
+            effectData.healedLp = 1000;
+            addLog(
+                state,
+                `💚 ${beneficiaryName} recuperou +1000 PV (${beneficiaryPlayer.lp} PV)!`,
+                'twist'
+            );
+        } else if (optionId === 'destroy_strongest') {
+            const targetSlot = findStrongestMonsterSlot(state, victimKey);
+            if (targetSlot !== null) {
+                const destroyed = destroyMonster(state, victimKey, targetSlot);
+                effectData.destroyedCard = destroyed;
+                effectData.destroyedSlot = targetSlot;
+                effectData.destroyedOwner = victimKey;
+                addLog(
+                    state,
+                    `💥 ${destroyed.name} (ATK ${destroyed.atk}) de ${victimName} foi destruído pela Reviravolta!`,
+                    'twist'
+                );
+                checkGameOver(state);
+            } else {
+                addLog(
+                    state,
+                    `💥 ${victimName} não possui monstros em campo para destruir.`,
+                    'twist'
+                );
+            }
+        } else if (optionId === 'recover_graveyard') {
+            if (!beneficiaryPlayer.graveyard || beneficiaryPlayer.graveyard.length === 0) {
+                addLog(
+                    state,
+                    `🪦 ${beneficiaryName} não possui cartas no cemitério para resgatar.`,
+                    'twist'
+                );
+            } else if (beneficiary === 'player' && !Number.isInteger(opts.graveyardIndex)) {
+                needsGraveyardChoice = true;
+            } else {
+                const idx = Number.isInteger(opts.graveyardIndex)
+                    ? opts.graveyardIndex
+                    : pickBestGraveyardCardIndex(beneficiaryPlayer.graveyard);
+                const recRes = completeTwistGraveyardRecovery(state, beneficiary, idx);
+                if (recRes.ok) {
+                    effectData.recoveredCard = recRes.card;
+                }
+            }
+        } else if (optionId === 'reveal_hand') {
+            if (!victimPlayer.hand || victimPlayer.hand.length === 0) {
+                addLog(
+                    state,
+                    `👁️ ${victimName} não tem cartas na mão para revelar.`,
+                    'twist'
+                );
+            } else {
+                const untilTurn = state.turnNumber + 1;
+                victimPlayer.handRevealedUntilTurn = Math.max(victimPlayer.handRevealedUntilTurn || 0, untilTurn);
+                effectData.revealedUntilTurn = untilTurn;
+                addLog(
+                    state,
+                    `👁️ A mão de ${victimName} foi revelada até o fim do Turno ${untilTurn}!`,
+                    'twist'
+                );
+            }
+        }
+
+        return {
+            ok: true,
+            roll,
+            outcome,
+            beneficiary,
+            option,
+            needsGraveyardChoice,
+            effectData
+        };
+    }
+
+    root.CardDuel.Rules = {
+        findEmptySlot,
+        getFieldMonsters,
+        canSummonMonster,
+        summonMonster,
+        canChangePosition,
+        changeMonsterPosition,
+        canSetSpellOrTrap,
+        setSpellOrTrap,
+        canActivateSpell,
+        activateSpell,
+        canEnterBattlePhase,
+        enterBattlePhase,
+        getReadyTraps,
+        canAttackWith,
+        resolveAttack,
+        drawCard,
+        checkGameOver,
+        endTurn,
+        isHandRevealed,
+        getTurnsUntilNextTwist,
+        canUseTwist,
+        canSelectTwistOption,
+        skipTwist,
+        rollTwistDice,
+        evaluateTwistRoll,
+        pickBestGraveyardCardIndex,
+        completeTwistGraveyardRecovery,
+        resolveTwist
+    };
+})();

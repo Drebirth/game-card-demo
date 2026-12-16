@@ -1,0 +1,561 @@
+import 'dotenv/config';
+import { fileURLToPath } from 'node:url';
+import { createPrismaClient } from './database.js';
+
+export const SEED_CARDS = [
+    // 14 Monstros
+    {
+        code: 'm_cyber_dragon',
+        name: 'Dragão Cibernético',
+        type: 'monster',
+        rarity: 'rare',
+        atk: 2100,
+        def: 1600,
+        icon: '🐉',
+        description: 'Ataque de plasma de alta potência.'
+    },
+    {
+        code: 'm_alpha_predator',
+        name: 'Predador Alfa',
+        type: 'monster',
+        rarity: 'rare',
+        atk: 2000,
+        def: 1200,
+        icon: '🐺',
+        description: 'Caçador ágil focado em ataque.'
+    },
+    {
+        code: 'm_digital_phoenix',
+        name: 'Fênix Digital',
+        type: 'monster',
+        rarity: 'rare',
+        atk: 1900,
+        def: 1300,
+        icon: '🔥',
+        description: 'Asas de energia solar concentrada.'
+    },
+    {
+        code: 'm_plasma_knight',
+        name: 'Cavaleiro de Plasma',
+        type: 'monster',
+        rarity: 'common',
+        atk: 1800,
+        def: 1400,
+        icon: '⚔️',
+        description: 'Guerreiro equilibrado de linha de frente.'
+    },
+    {
+        code: 'm_shadow_blade',
+        name: 'Lâmina Sombria',
+        type: 'monster',
+        rarity: 'common',
+        atk: 1700,
+        def: 1100,
+        icon: '🗡️',
+        description: 'Ataques rápidos e precisos.'
+    },
+    {
+        code: 'm_photon_mage',
+        name: 'Mago de Fótons',
+        type: 'monster',
+        rarity: 'common',
+        atk: 1600,
+        def: 1500,
+        icon: '✨',
+        description: 'Equilíbrio entre ataque e defesa.'
+    },
+    {
+        code: 'm_optic_sentinel',
+        name: 'Sentinela Óptica',
+        type: 'monster',
+        rarity: 'common',
+        atk: 1400,
+        def: 1800,
+        icon: '👁️',
+        description: 'Unidade tática de contenção.'
+    },
+    {
+        code: 'm_swift_drone',
+        name: 'Drone Veloz',
+        type: 'monster',
+        rarity: 'common',
+        atk: 1300,
+        def: 900,
+        icon: '🛸',
+        description: 'Unidade leve de reconhecimento.'
+    },
+    {
+        code: 'm_titanium_golem',
+        name: 'Golem de Titânio',
+        type: 'monster',
+        rarity: 'common',
+        atk: 1200,
+        def: 2200,
+        icon: '🛡️',
+        description: 'Blindagem pesada de alta defesa.'
+    },
+    {
+        code: 'm_neon_guardian',
+        name: 'Guardião Neon',
+        type: 'monster',
+        rarity: 'common',
+        atk: 1000,
+        def: 2000,
+        icon: '💠',
+        description: 'Barreira viva da arena.'
+    },
+    {
+        code: 'm_quantum_titan',
+        name: 'Titã Quântico',
+        type: 'monster',
+        rarity: 'epic',
+        atk: 2400,
+        def: 1900,
+        icon: '⚡',
+        description: 'Colosso de núcleo instável e força brutal.'
+    },
+    {
+        code: 'm_omega_dragon',
+        name: 'Dragão Ômega',
+        type: 'monster',
+        rarity: 'epic',
+        atk: 2500,
+        def: 2000,
+        icon: '🐲',
+        description: 'Predador supremo da arena digital.'
+    },
+    {
+        code: 'm_voltaic_specter',
+        name: 'Espectro Voltaico',
+        type: 'monster',
+        rarity: 'rare',
+        atk: 2200,
+        def: 1500,
+        icon: '👾',
+        description: 'Entidade elétrica de ataques fulminantes.'
+    },
+    {
+        code: 'm_crystal_colossus',
+        name: 'Colosso de Cristal',
+        type: 'monster',
+        rarity: 'rare',
+        atk: 1500,
+        def: 2400,
+        icon: '💎',
+        description: 'Muralha prismática quase impenetrável.'
+    },
+
+    // 5 Magias
+    {
+        code: 's_overload',
+        name: 'Sobrecarga',
+        type: 'spell',
+        rarity: 'common',
+        effect_type: 'buff_atk',
+        effect_value: 500,
+        needs_target: 'ally_monster',
+        icon: '⚡',
+        description: '+500 ATK em 1 monstro aliado.'
+    },
+    {
+        code: 's_heal_pulse',
+        name: 'Pulso Curativo',
+        type: 'spell',
+        rarity: 'common',
+        effect_type: 'heal_lp',
+        effect_value: 800,
+        needs_target: null,
+        icon: '💚',
+        description: 'Recupera 800 PV.'
+    },
+    {
+        code: 's_plasma_bolt',
+        name: 'Raio de Plasma',
+        type: 'spell',
+        rarity: 'common',
+        effect_type: 'damage_lp',
+        effect_value: 600,
+        needs_target: null,
+        icon: '☄️',
+        description: 'Causa 600 de dano direto nos PV inimigos.'
+    },
+    {
+        code: 's_short_circuit',
+        name: 'Curto-Circuito',
+        type: 'spell',
+        rarity: 'rare',
+        effect_type: 'destroy_monster',
+        effect_value: 0,
+        needs_target: 'enemy_monster',
+        icon: '💥',
+        description: 'Destrói 1 monstro inimigo no campo.'
+    },
+    {
+        code: 's_max_overload',
+        name: 'Sobrecarga Máxima',
+        type: 'spell',
+        rarity: 'epic',
+        effect_type: 'buff_atk',
+        effect_value: 800,
+        needs_target: 'ally_monster',
+        icon: '🌟',
+        description: '+800 ATK em 1 monstro aliado.'
+    },
+
+    // 5 Armadilhas
+    {
+        code: 't_mirror_shield',
+        name: 'Escudo Espelhado',
+        type: 'trap',
+        rarity: 'rare',
+        effect_type: 'negate_and_destroy',
+        effect_value: 0,
+        trigger_type: 'on_opponent_attack',
+        icon: '🪞',
+        description: 'Anula o ataque e destrói o atacante.'
+    },
+    {
+        code: 't_static_barrier',
+        name: 'Barreira Estática',
+        type: 'trap',
+        rarity: 'common',
+        effect_type: 'negate_attack',
+        effect_value: 0,
+        trigger_type: 'on_opponent_attack',
+        icon: '🚧',
+        description: 'Anula o ataque inimigo.'
+    },
+    {
+        code: 't_counter_shock',
+        name: 'Contra-Choque',
+        type: 'trap',
+        rarity: 'common',
+        effect_type: 'reflect_damage',
+        effect_value: 600,
+        trigger_type: 'on_opponent_attack',
+        icon: '⚡',
+        description: 'Anula o ataque e causa 600 de dano nos PV do atacante.'
+    },
+    {
+        code: 't_gravity_field',
+        name: 'Campo Gravitacional',
+        type: 'trap',
+        rarity: 'common',
+        effect_type: 'debuff_attacker',
+        effect_value: 600,
+        trigger_type: 'on_opponent_attack',
+        icon: '🌀',
+        description: 'Reduz o ATK do atacante em 600 no combate.'
+    },
+    {
+        code: 't_reflect_pulse',
+        name: 'Pulso Refletor',
+        type: 'trap',
+        rarity: 'epic',
+        effect_type: 'reflect_damage',
+        effect_value: 900,
+        trigger_type: 'on_opponent_attack',
+        icon: '🔮',
+        description: 'Anula o ataque e causa 900 de dano nos PV do atacante.'
+    },
+
+    // 6 Novas Cartas Temáticas (Nv. 2 e Nv. 3)
+    {
+        code: 'm_prism_valkyrie',
+        name: 'Valquíria Prisma',
+        type: 'monster',
+        rarity: 'rare',
+        atk: 1800,
+        def: 2300,
+        icon: '💠',
+        description: 'Guardiã tática capaz de conter e contra-atacar.'
+    },
+    {
+        code: 'm_aegis_sentinel',
+        name: 'Guardião Égide',
+        type: 'monster',
+        rarity: 'epic',
+        atk: 1600,
+        def: 2600,
+        icon: '🛡️',
+        description: 'Fortaleza cibernética quase indestrutível.'
+    },
+    {
+        code: 'm_nova_emperor',
+        name: 'Imperador Nova',
+        type: 'monster',
+        rarity: 'epic',
+        atk: 2600,
+        def: 1800,
+        icon: '👑',
+        description: 'Soberano estelar de poder ofensivo avassalador.'
+    },
+    {
+        code: 's_nano_repair',
+        name: 'Nano-Reparo',
+        type: 'spell',
+        rarity: 'rare',
+        effect_type: 'heal_lp',
+        effect_value: 1200,
+        needs_target: null,
+        icon: '🧪',
+        description: 'Recupera 1200 PV.'
+    },
+    {
+        code: 's_solar_flare',
+        name: 'Explosão Solar',
+        type: 'spell',
+        rarity: 'rare',
+        effect_type: 'damage_lp',
+        effect_value: 900,
+        needs_target: null,
+        icon: '☀️',
+        description: 'Causa 900 de dano direto nos PV inimigos.'
+    },
+    {
+        code: 't_emp_collapse',
+        name: 'Colapso EMP',
+        type: 'trap',
+        rarity: 'epic',
+        effect_type: 'debuff_attacker',
+        effect_value: 1000,
+        trigger_type: 'on_opponent_attack',
+        icon: '🌩️',
+        description: 'Reduz o ATK do atacante em 1000 no combate.'
+    }
+];
+
+// 15 cartas para o deck do NPC Nv. 1 (10 monstros, 3 magias, 2 armadilhas)
+const NPC_DECK_RECIPE = [
+    { code: 'm_cyber_dragon', qty: 1 },
+    { code: 'm_alpha_predator', qty: 1 },
+    { code: 'm_plasma_knight', qty: 2 },
+    { code: 'm_shadow_blade', qty: 2 },
+    { code: 'm_photon_mage', qty: 1 },
+    { code: 'm_optic_sentinel', qty: 1 },
+    { code: 'm_swift_drone', qty: 1 },
+    { code: 'm_titanium_golem', qty: 1 },
+    { code: 's_overload', qty: 1 },
+    { code: 's_heal_pulse', qty: 1 },
+    { code: 's_plasma_bolt', qty: 1 },
+    { code: 't_static_barrier', qty: 1 },
+    { code: 't_gravity_field', qty: 1 }
+];
+
+// 18 cartas para o deck do NPC Nv. 2 (10 monstros, 4 magias, 4 armadilhas)
+const NPC_PRISM_DECK_RECIPE = [
+    { code: 'm_aegis_sentinel', qty: 1 },
+    { code: 'm_crystal_colossus', qty: 2 },
+    { code: 'm_prism_valkyrie', qty: 2 },
+    { code: 'm_digital_phoenix', qty: 1 },
+    { code: 'm_cyber_dragon', qty: 1 },
+    { code: 'm_titanium_golem', qty: 1 },
+    { code: 'm_optic_sentinel', qty: 1 },
+    { code: 'm_photon_mage', qty: 1 },
+    { code: 's_nano_repair', qty: 2 },
+    { code: 's_short_circuit', qty: 1 },
+    { code: 's_overload', qty: 1 },
+    { code: 't_mirror_shield', qty: 1 },
+    { code: 't_emp_collapse', qty: 1 },
+    { code: 't_counter_shock', qty: 1 },
+    { code: 't_gravity_field', qty: 1 }
+];
+
+// 20 cartas para o deck do NPC Nv. 3 (11 monstros, 5 magias, 4 armadilhas)
+const NPC_OMEGA_DECK_RECIPE = [
+    { code: 'm_nova_emperor', qty: 1 },
+    { code: 'm_omega_dragon', qty: 1 },
+    { code: 'm_quantum_titan', qty: 2 },
+    { code: 'm_voltaic_specter', qty: 2 },
+    { code: 'm_cyber_dragon', qty: 2 },
+    { code: 'm_alpha_predator', qty: 2 },
+    { code: 'm_prism_valkyrie', qty: 1 },
+    { code: 's_max_overload', qty: 2 },
+    { code: 's_short_circuit', qty: 1 },
+    { code: 's_solar_flare', qty: 2 },
+    { code: 't_mirror_shield', qty: 1 },
+    { code: 't_reflect_pulse', qty: 2 },
+    { code: 't_emp_collapse', qty: 1 }
+];
+
+export const SEED_NPCS = [
+    {
+        code: 'npc_virtual_1',
+        name: 'Duelista Virtual',
+        title: 'Equilibrado • Nv. 1',
+        avatar: '🤖',
+        starting_lp: 4000,
+        level: 1,
+        ai_profile: 'balanced',
+        deckRecipe: NPC_DECK_RECIPE
+    },
+    {
+        code: 'npc_prism_2',
+        name: 'Estrategista Prisma',
+        title: 'Controle & Defesa • Nv. 2',
+        avatar: '🧙',
+        starting_lp: 4000,
+        level: 2,
+        ai_profile: 'tactical',
+        deckRecipe: NPC_PRISM_DECK_RECIPE
+    },
+    {
+        code: 'npc_omega_3',
+        name: 'Soberano Ômega',
+        title: 'Chefe Agressivo • Nv. 3',
+        avatar: '👑',
+        starting_lp: 4000,
+        level: 3,
+        ai_profile: 'aggressive',
+        deckRecipe: NPC_OMEGA_DECK_RECIPE
+    }
+];
+
+export const SEED_NPC = SEED_NPCS[0];
+
+// 18 cartas iniciais no inventário (15 vão direto para o deck inicial + 3 extras para edição)
+const STARTER_INVENTORY_RECIPE = [
+    { code: 'm_plasma_knight', qty: 2 },
+    { code: 'm_shadow_blade', qty: 2 },
+    { code: 'm_photon_mage', qty: 2 },
+    { code: 'm_optic_sentinel', qty: 2 },
+    { code: 'm_swift_drone', qty: 2 },
+    { code: 'm_titanium_golem', qty: 1 },
+    { code: 'm_neon_guardian', qty: 1 },
+    { code: 's_overload', qty: 2 },
+    { code: 's_heal_pulse', qty: 1 },
+    { code: 's_plasma_bolt', qty: 1 },
+    { code: 't_static_barrier', qty: 1 },
+    { code: 't_counter_shock', qty: 1 }
+];
+
+// 15 cartas selecionadas automaticamente no deck inicial (10 monstros, 3 magias, 2 armadilhas)
+const STARTER_DECK_RECIPE = [
+    { code: 'm_plasma_knight', qty: 2 },
+    { code: 'm_shadow_blade', qty: 2 },
+    { code: 'm_photon_mage', qty: 1 },
+    { code: 'm_optic_sentinel', qty: 1 },
+    { code: 'm_swift_drone', qty: 2 },
+    { code: 'm_titanium_golem', qty: 1 },
+    { code: 'm_neon_guardian', qty: 1 },
+    { code: 's_overload', qty: 1 },
+    { code: 's_heal_pulse', qty: 1 },
+    { code: 's_plasma_bolt', qty: 1 },
+    { code: 't_static_barrier', qty: 1 },
+    { code: 't_counter_shock', qty: 1 }
+];
+
+async function getCardMapByCode(tx) {
+    const rows = await tx.card.findMany({
+        select: { id: true, code: true }
+    });
+    return new Map(rows.map(row => [row.code, row.id]));
+}
+
+export async function seedDatabase(prisma) {
+    await prisma.$transaction(async (tx) => {
+        for (const c of SEED_CARDS) {
+            const cardData = {
+                name: c.name,
+                type: c.type,
+                rarity: c.rarity || 'common',
+                atk: c.atk || 0,
+                def: c.def || 0,
+                effectType: c.effect_type || null,
+                effectValue: c.effect_value || 0,
+                needsTarget: c.needs_target || null,
+                triggerType: c.trigger_type || null,
+                icon: c.icon || '✦',
+                description: c.description
+            };
+
+            await tx.card.upsert({
+                where: { code: c.code },
+                create: {
+                    code: c.code,
+                    imageUrl: c.image_url || null,
+                    ...cardData
+                },
+                update: {}
+            });
+        }
+
+        const cardMap = await getCardMapByCode(tx);
+
+        for (const npcCfg of SEED_NPCS) {
+            const npcData = {
+                name: npcCfg.name,
+                title: npcCfg.title,
+                avatar: npcCfg.avatar,
+                startingLp: npcCfg.starting_lp,
+                level: npcCfg.level,
+                aiProfile: npcCfg.ai_profile
+            };
+
+            const npc = await tx.npc.upsert({
+                where: { code: npcCfg.code },
+                create: {
+                    code: npcCfg.code,
+                    ...npcData
+                },
+                update: npcData
+            });
+
+            const existingNpcDeckCount = await tx.npcDeckCard.count({
+                where: { npcId: npc.id }
+            });
+
+            if (existingNpcDeckCount === 0) {
+                const npcDeckItems = npcCfg.deckRecipe
+                    .map(item => ({
+                        npcId: npc.id,
+                        cardId: cardMap.get(item.code),
+                        quantity: item.qty
+                    }))
+                    .filter(item => item.cardId !== undefined);
+
+                if (npcDeckItems.length > 0) {
+                    await tx.npcDeckCard.createMany({ data: npcDeckItems });
+                }
+            }
+        }
+    });
+}
+
+export async function grantStarterPack(tx, userId) {
+    const cardMap = await getCardMapByCode(tx);
+
+    for (const item of STARTER_INVENTORY_RECIPE) {
+        const cardId = cardMap.get(item.code);
+        if (!cardId) continue;
+        await tx.playerCard.upsert({
+            where: { userId_cardId: { userId, cardId } },
+            create: { userId, cardId, quantity: item.qty },
+            update: { quantity: { increment: item.qty } }
+        });
+    }
+
+    for (const item of STARTER_DECK_RECIPE) {
+        const cardId = cardMap.get(item.code);
+        if (!cardId) continue;
+        await tx.playerDeckCard.upsert({
+            where: { userId_cardId: { userId, cardId } },
+            create: { userId, cardId, quantity: item.qty },
+            update: { quantity: item.qty }
+        });
+    }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    const prisma = createPrismaClient();
+    try {
+        await seedDatabase(prisma);
+        const [cardCount, npcCount] = await Promise.all([
+            prisma.card.count(),
+            prisma.npc.count()
+        ]);
+        console.log(`Seed concluido: ${cardCount} cartas e ${npcCount} NPC(s).`);
+    } finally {
+        await prisma.$disconnect();
+    }
+}

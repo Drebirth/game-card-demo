@@ -1,0 +1,544 @@
+(function () {
+    'use strict';
+
+    const root = typeof window !== 'undefined' ? window : globalThis;
+    root.CardDuel = root.CardDuel || {};
+
+    const TYPE_LABELS = {
+        monster: 'Monstro',
+        spell: 'Magia',
+        trap: 'Armadilha'
+    };
+
+    let lastRenderedDuelId = null;
+    const lastDeckCounts = { player: null, npc: null };
+    const deckDrawTimers = { player: null, npc: null };
+
+    function renderDeckPile(ownerKey, count) {
+        const pileEl = document.getElementById(`${ownerKey}-deck-pile`);
+        const countEl = document.getElementById(`${ownerKey}-deck-pile-count`);
+        const captionEl = document.getElementById(`${ownerKey}-deck-pile-caption`);
+
+        if (countEl) {
+            countEl.textContent = String(count);
+        }
+        if (captionEl) {
+            captionEl.textContent = count === 0 ? 'vazio' : (count === 1 ? 'carta' : 'cartas');
+        }
+        if (!pileEl) return;
+
+        pileEl.title = `Baralho: ${count} carta(s) restante(s)`;
+        pileEl.dataset.stack = count === 0 ? '0' : count <= 3 ? '1' : count <= 9 ? '2' : '3';
+        pileEl.classList.toggle('is-empty', count === 0);
+        pileEl.classList.toggle('is-low', count > 0 && count <= 3);
+
+        const prev = lastDeckCounts[ownerKey];
+        if (prev !== null && count < prev) {
+            pileEl.classList.remove('is-drawing');
+            if (typeof pileEl.offsetWidth === 'number') {
+                void pileEl.offsetWidth;
+            }
+            pileEl.classList.add('is-drawing');
+            if (deckDrawTimers[ownerKey]) {
+                clearTimeout(deckDrawTimers[ownerKey]);
+            }
+            deckDrawTimers[ownerKey] = setTimeout(() => {
+                pileEl.classList.remove('is-drawing');
+                deckDrawTimers[ownerKey] = null;
+            }, 360);
+        }
+        lastDeckCounts[ownerKey] = count;
+    }
+
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = text;
+        return node;
+    }
+
+    function appendCardFrontContent(targetEl, card, opts) {
+        const header = el('div', 'card-header');
+        header.appendChild(el('span', 'card-type-dot', TYPE_LABELS[card.type] || card.type));
+        if (card.type === 'monster' && opts.location === 'monster') {
+            const posBadge = el('span', 'card-pos-badge' + (card.position === 'DEF' ? ' is-def' : ''), card.position);
+            header.appendChild(posBadge);
+        }
+        targetEl.appendChild(header);
+
+        if (card.imageUrl) {
+            const img = el('img', 'card-art');
+            img.src = card.imageUrl;
+            img.alt = card.name;
+            targetEl.appendChild(img);
+        } else {
+            targetEl.appendChild(el('div', 'card-icon', card.icon));
+        }
+        targetEl.appendChild(el('div', 'card-name', card.name));
+
+        if (card.type === 'monster') {
+            const stats = el('div', 'card-stats');
+            stats.appendChild(el('span', 'stat-atk', 'ATK ' + card.atk));
+            stats.appendChild(el('span', 'stat-def', 'DEF ' + card.def));
+            targetEl.appendChild(stats);
+        } else {
+            targetEl.appendChild(el('div', 'card-short-desc', card.desc));
+        }
+    }
+
+    function applyCardStateClasses(cardEl, opts) {
+        if (opts.isSelected) cardEl.classList.add('is-selected');
+        if (opts.isTargetable) cardEl.classList.add('is-targetable');
+        if (opts.isSpellTarget) cardEl.classList.add('is-spell-target');
+        if (opts.isReadyAttacker) cardEl.classList.add('is-ready-attacker');
+        if (opts.isExhausted) cardEl.classList.add('is-exhausted');
+    }
+
+    function buildCardElement(card, options) {
+        const opts = options || {};
+        const cardEl = el('div', 'card');
+        cardEl.dataset.owner = opts.owner;
+        cardEl.dataset.location = opts.location;
+        cardEl.dataset.index = String(opts.index);
+        applyCardStateClasses(cardEl, opts);
+
+        const isDefenseMonster = opts.location === 'monster' && card.position === 'DEF';
+
+        if (isDefenseMonster && card.faceDown) {
+            if (opts.owner === 'npc') {
+                cardEl.classList.add('card-facedown', 'card-defense-facedown');
+                cardEl.appendChild(el('div', 'card-facedown-emblem', '🛡️'));
+                cardEl.appendChild(el('div', 'card-facedown-label', 'Defesa'));
+
+                const wrap = el('div', 'card-defense-wrap');
+                wrap.appendChild(cardEl);
+                return wrap;
+            }
+
+            cardEl.classList.add('card-monster', 'card-defense-peek');
+
+            const frontFace = el('div', 'card-front-face');
+            appendCardFrontContent(frontFace, card, opts);
+            cardEl.appendChild(frontFace);
+
+            const backFace = el('div', 'card-back-face');
+            backFace.appendChild(el('div', 'card-facedown-emblem', '🛡️'));
+            backFace.appendChild(el('div', 'card-facedown-label', 'Defesa'));
+            cardEl.appendChild(backFace);
+
+            const wrap = el('div', 'card-defense-wrap is-peekable');
+            wrap.appendChild(cardEl);
+            return wrap;
+        }
+
+        if (card.faceDown && opts.location !== 'monster') {
+            if (opts.owner === 'npc') {
+                cardEl.classList.add('card-facedown');
+                cardEl.appendChild(el('div', 'card-facedown-emblem', '✦'));
+                cardEl.appendChild(el('div', 'card-facedown-label', 'Baixada'));
+                return cardEl;
+            }
+
+            if (opts.owner === 'player') {
+                cardEl.classList.add('card-facedown');
+                cardEl.appendChild(el('div', 'card-facedown-emblem', card.type === 'trap' ? '🔮' : '📜'));
+                cardEl.appendChild(el('div', 'card-facedown-label', card.name));
+                return cardEl;
+            }
+        }
+
+        cardEl.classList.add('card-' + card.type);
+        appendCardFrontContent(cardEl, card, opts);
+
+        if (isDefenseMonster) {
+            const wrap = el('div', 'card-defense-wrap');
+            wrap.appendChild(cardEl);
+            return wrap;
+        }
+
+        return cardEl;
+    }
+
+    function renderZone(containerId, state, ownerKey, zoneKey, emptyLabel) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+
+        const Rules = root.CardDuel.Rules;
+        const zone = zoneKey === 'monster'
+            ? state.players[ownerKey].monsterZone
+            : state.players[ownerKey].spellTrapZone;
+
+        const isBattle = state.activePlayer === 'player' && state.phase === 'BATTLE';
+        const hasAttackerSelected = state.selectedAttackerSlot !== null;
+        const pendingSpell = state.pendingSpellAction;
+
+        container.innerHTML = '';
+
+        if (zoneKey === 'monster' && ownerKey === 'npc') {
+            const isDirectReady =
+                isBattle &&
+                hasAttackerSelected &&
+                !state.isBusy &&
+                Rules.getFieldMonsters(state, 'npc').length === 0;
+            container.classList.toggle('is-direct-target', isDirectReady);
+        }
+
+        for (let i = 0; i < zone.length; i++) {
+            const slotEl = el('div', 'zone-slot');
+            slotEl.dataset.owner = ownerKey;
+            slotEl.dataset.location = zoneKey;
+            slotEl.dataset.index = String(i);
+
+            const card = zone[i];
+            if (!card) {
+                slotEl.appendChild(el('span', 'slot-placeholder', emptyLabel));
+            } else {
+                slotEl.classList.add('is-occupied');
+
+                const isSelected =
+                    ownerKey === 'player' &&
+                    zoneKey === 'monster' &&
+                    state.selectedAttackerSlot === i;
+
+                const isTargetable =
+                    ownerKey === 'npc' &&
+                    zoneKey === 'monster' &&
+                    isBattle &&
+                    hasAttackerSelected &&
+                    !state.isBusy;
+
+                const isSpellTarget =
+                    Boolean(pendingSpell) &&
+                    zoneKey === 'monster' &&
+                    ((pendingSpell.card.needsTarget === 'ally_monster' && ownerKey === 'player') ||
+                        (pendingSpell.card.needsTarget === 'enemy_monster' && ownerKey === 'npc'));
+
+                const isReadyAttacker =
+                    ownerKey === 'player' &&
+                    zoneKey === 'monster' &&
+                    isBattle &&
+                    !state.isBusy &&
+                    Rules.canAttackWith(state, 'player', i).ok;
+
+                const isExhausted =
+                    zoneKey === 'monster' &&
+                    state.phase === 'BATTLE' &&
+                    state.activePlayer === ownerKey &&
+                    card.hasAttacked;
+
+                const cardNode = buildCardElement(card, {
+                    owner: ownerKey,
+                    location: zoneKey,
+                    index: i,
+                    isSelected,
+                    isTargetable,
+                    isSpellTarget,
+                    isReadyAttacker,
+                    isExhausted
+                });
+                slotEl.appendChild(cardNode);
+            }
+
+            container.appendChild(slotEl);
+        }
+    }
+
+    function renderHands(state) {
+        const Rules = root.CardDuel.Rules;
+        const npcRevealed = Rules.isHandRevealed(state, 'npc');
+        const playerRevealed = Rules.isHandRevealed(state, 'player');
+
+        const npcBadge = document.getElementById('npc-hand-revealed-badge');
+        if (npcBadge) {
+            npcBadge.classList.toggle('hidden', !npcRevealed);
+            if (npcRevealed) {
+                const left = (state.players.npc.handRevealedUntilTurn - state.turnNumber) + 1;
+                npcBadge.textContent = `👁️ Mão do NPC revelada (${left}T)`;
+            }
+        }
+
+        const npcHandEl = document.getElementById('npc-hand');
+        if (npcHandEl) {
+            npcHandEl.innerHTML = '';
+            npcHandEl.classList.toggle('is-revealed', npcRevealed);
+            const npcHand = state.players.npc.hand;
+            for (let i = 0; i < npcHand.length; i++) {
+                if (npcRevealed) {
+                    const card = npcHand[i];
+                    const mini = el('div', 'card npc-revealed-card card-' + card.type);
+                    mini.dataset.owner = 'npc';
+                    mini.dataset.location = 'hand';
+                    mini.dataset.index = String(i);
+                    mini.appendChild(el('div', 'npc-rev-icon', card.icon));
+                    mini.appendChild(el('div', 'npc-rev-name', card.name));
+                    const metaText = card.type === 'monster'
+                        ? card.atk + '/' + card.def
+                        : (TYPE_LABELS[card.type] || card.type);
+                    mini.appendChild(el('div', 'npc-rev-meta', metaText));
+                    npcHandEl.appendChild(mini);
+                } else {
+                    npcHandEl.appendChild(el('div', 'npc-mini-back', '✦'));
+                }
+            }
+        }
+
+        const playerBadge = document.getElementById('player-hand-revealed-badge');
+        if (playerBadge) {
+            playerBadge.classList.toggle('hidden', !playerRevealed);
+            if (playerRevealed) {
+                const left = (state.players.player.handRevealedUntilTurn - state.turnNumber) + 1;
+                playerBadge.textContent = `👁️ Mão revelada ao NPC (${left}T)`;
+            }
+        }
+
+        const playerHandEl = document.getElementById('player-hand');
+        if (playerHandEl) {
+            playerHandEl.innerHTML = '';
+            playerHandEl.classList.toggle('is-hand-revealed', playerRevealed);
+            const hand = state.players.player.hand;
+            for (let i = 0; i < hand.length; i++) {
+                const cardNode = buildCardElement(hand[i], {
+                    owner: 'player',
+                    location: 'hand',
+                    index: i
+                });
+                playerHandEl.appendChild(cardNode);
+            }
+        }
+    }
+
+    function renderHuds(state) {
+        const npc = state.players.npc;
+        const player = state.players.player;
+
+        if (lastRenderedDuelId !== state.duelId) {
+            lastRenderedDuelId = state.duelId;
+            lastDeckCounts.player = null;
+            lastDeckCounts.npc = null;
+        }
+
+        const npcDeckLen = (npc.deck || []).length;
+        const playerDeckLen = (player.deck || []).length;
+
+        document.getElementById('npc-avatar').textContent = state.npcProfile.avatar;
+        document.getElementById('npc-name').textContent = npc.name;
+        document.getElementById('npc-title').textContent = state.npcProfile.title;
+        const npcLpPct = Math.max(0, Math.min(100, (npc.lp / npc.maxLp) * 100)) + '%';
+        document.getElementById('npc-lp-value').textContent = String(npc.lp);
+        document.getElementById('npc-lp-bar').style.width = npcLpPct;
+        const npcTrail = document.getElementById('npc-lp-trail');
+        if (npcTrail) npcTrail.style.width = npcLpPct;
+        document.getElementById('npc-hand-count').textContent = String(npc.hand.length);
+        document.getElementById('npc-deck-count').textContent = String(npcDeckLen);
+        document.getElementById('npc-grave-count').textContent = String(npc.graveyard.length);
+        renderDeckPile('npc', npcDeckLen);
+
+        const playerLpPct = Math.max(0, Math.min(100, (player.lp / player.maxLp) * 100)) + '%';
+        document.getElementById('player-name').textContent = player.name;
+        document.getElementById('player-lp-value').textContent = String(player.lp);
+        document.getElementById('player-lp-bar').style.width = playerLpPct;
+        const playerTrail = document.getElementById('player-lp-trail');
+        if (playerTrail) playerTrail.style.width = playerLpPct;
+        document.getElementById('player-deck-count').textContent = String(playerDeckLen);
+        document.getElementById('player-hand-count').textContent = String(player.hand.length);
+        document.getElementById('player-grave-count').textContent = String(player.graveyard.length);
+        renderDeckPile('player', playerDeckLen);
+    }
+
+    function getHintMessage(state) {
+        if (state.winner) {
+            return state.winReason;
+        }
+        if (state.isBusy || state.activePlayer !== 'player') {
+            return state.players.npc.name + ' está pensando e executando suas jogadas...';
+        }
+        if (state.pendingSpellAction) {
+            const targetDesc = state.pendingSpellAction.card.needsTarget === 'ally_monster'
+                ? 'um monstro seu no campo'
+                : 'um monstro inimigo no campo';
+            return 'Magia "' + state.pendingSpellAction.card.name + '" pronta: clique em ' + targetDesc + '.';
+        }
+        if (state.phase === 'BATTLE') {
+            if (state.selectedAttackerSlot !== null) {
+                const attacker = state.players.player.monsterZone[state.selectedAttackerSlot];
+                const hasEnemyMonsters = root.CardDuel.Rules.getFieldMonsters(state, 'npc').length > 0;
+                return hasEnemyMonsters
+                    ? attacker.name + ' selecionado: clique em um monstro inimigo para atacar.'
+                    : attacker.name + ' selecionado: campo inimigo vazio! Clique em "Ataque Direto".';
+            }
+            return 'Fase de Batalha: clique em um monstro seu em modo ATK para atacar ou encerre o turno.';
+        }
+        if (state.turnNumber === 1) {
+            return 'Turno 1: invoque 1 monstro, use Magias ou baixe Armadilhas (sem ataques neste turno).';
+        }
+        if (root.CardDuel.Rules.canUseTwist(state, 'player')) {
+            return '🎲 Reviravolta disponível! Clique em "Reviravolta!" ou jogue normalmente na Fase Principal.';
+        }
+        return 'Fase Principal: jogue cartas da mão, mude posições ou avance para a Fase de Batalha.';
+    }
+
+    function renderControls(state) {
+        const Rules = root.CardDuel.Rules;
+
+        document.getElementById('turn-badge').textContent = 'Turno ' + state.turnNumber;
+        const phaseBadge = document.getElementById('phase-badge');
+        phaseBadge.textContent = state.phase === 'BATTLE' ? 'Fase de Batalha' : 'Fase Principal';
+        phaseBadge.classList.toggle('is-battle', state.phase === 'BATTLE');
+
+        const twistBadge = document.getElementById('twist-badge');
+        if (twistBadge) {
+            const isTwistNow = Boolean(state.twist && state.twist.available);
+            twistBadge.classList.toggle('is-active', isTwistNow);
+            twistBadge.textContent = isTwistNow
+                ? '🎲 Reviravolta AGORA!'
+                : '🎲 Reviravolta em ' + Rules.getTurnsUntilNextTwist(state) + 'T';
+        }
+
+        const statusPill = document.getElementById('turn-status-pill');
+        const isPlayerTurn = state.activePlayer === 'player';
+        statusPill.textContent = isPlayerTurn ? 'SEU TURNO' : 'TURNO DO NPC';
+        statusPill.classList.toggle('is-player', isPlayerTurn);
+        statusPill.classList.toggle('is-npc', !isPlayerTurn);
+
+        document.getElementById('action-hint').textContent = getHintMessage(state);
+
+        const btnTwist = document.getElementById('btn-open-twist');
+        const btnBattle = document.getElementById('btn-battle-phase');
+        const btnDirect = document.getElementById('btn-direct-attack');
+        const btnCancel = document.getElementById('btn-cancel-action');
+        const btnEndTurn = document.getElementById('btn-end-turn');
+
+        if (btnTwist) {
+            const showTwist = !state.isBusy && Rules.canUseTwist(state, 'player');
+            btnTwist.classList.toggle('hidden', !showTwist);
+        }
+
+        const canBattle = !state.isBusy && Rules.canEnterBattlePhase(state, 'player').ok;
+        btnBattle.disabled = !canBattle;
+        btnBattle.classList.toggle('hidden', state.phase === 'BATTLE');
+
+        const canDirect =
+            isPlayerTurn &&
+            !state.isBusy &&
+            !state.winner &&
+            state.phase === 'BATTLE' &&
+            state.selectedAttackerSlot !== null &&
+            Rules.getFieldMonsters(state, 'npc').length === 0;
+        btnDirect.classList.toggle('hidden', !canDirect);
+
+        const hasCancelable =
+            isPlayerTurn &&
+            !state.isBusy &&
+            (state.selectedAttackerSlot !== null || state.pendingSpellAction !== null);
+        btnCancel.classList.toggle('hidden', !hasCancelable);
+
+        btnEndTurn.disabled = !isPlayerTurn || state.isBusy || Boolean(state.winner);
+    }
+
+    function renderInspector(state) {
+        const box = document.getElementById('card-inspector');
+        if (!box) return;
+
+        const card = state.inspectedCard;
+        if (!card) {
+            box.innerHTML = '<p class="inspector-empty">Passe o mouse em uma carta revelada (ou em suas cartas em Defesa) para ver seus atributos e efeito.</p>';
+            return;
+        }
+
+        box.innerHTML = '';
+        const wrap = el('div', 'inspector-card-box');
+
+        const header = el('div', 'inspector-header');
+        header.appendChild(el('div', 'inspector-icon', card.icon));
+
+        const titleWrap = el('div');
+        titleWrap.appendChild(el('div', 'inspector-name', card.name));
+        let typeText = TYPE_LABELS[card.type] || card.type;
+        if (card.type === 'monster' && card.position) {
+            typeText += ' • Modo ' + (card.position === 'ATK' ? 'Ataque' : 'Defesa');
+            if (card.position === 'DEF' && card.faceDown) {
+                typeText += ' (Oculta)';
+            }
+        } else if (card.faceDown) {
+            typeText += ' • Baixada';
+        }
+        titleWrap.appendChild(el('div', 'inspector-type', typeText));
+        header.appendChild(titleWrap);
+        wrap.appendChild(header);
+
+        if (card.type === 'monster') {
+            const stats = el('div', 'inspector-stats');
+            stats.appendChild(el('span', 'stat-atk', 'ATK ' + card.atk));
+            stats.appendChild(el('span', 'stat-def', 'DEF ' + card.def));
+            wrap.appendChild(stats);
+        }
+
+        wrap.appendChild(el('p', 'inspector-desc', card.desc));
+        box.appendChild(wrap);
+    }
+
+    function renderLog(state) {
+        const logEl = document.getElementById('duel-log');
+        if (!logEl) return;
+
+        logEl.innerHTML = '';
+        for (let i = 0; i < state.logs.length; i++) {
+            const entry = state.logs[i];
+            const li = el('li', 'log-item log-' + entry.category);
+            li.appendChild(el('span', 'log-turn', '[T' + entry.turn + ']'));
+            li.appendChild(document.createTextNode(entry.text));
+            logEl.appendChild(li);
+        }
+        logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function renderGameOver(state) {
+        const modal = document.getElementById('gameover-modal');
+        if (!modal) return;
+
+        if (!state.winner) {
+            modal.classList.add('hidden');
+            const rewardEl = document.getElementById('gameover-reward');
+            if (rewardEl) {
+                rewardEl.innerHTML = '';
+                rewardEl.classList.add('hidden');
+            }
+            return;
+        }
+
+        const titleEl = document.getElementById('gameover-title');
+        if (state.winner === 'player') {
+            titleEl.textContent = 'Vitória na Arena!';
+        } else if (state.winner === 'npc') {
+            titleEl.textContent = 'Derrota!';
+        } else {
+            titleEl.textContent = 'Empate!';
+        }
+
+        document.getElementById('gameover-reason').textContent = state.winReason;
+        document.getElementById('gameover-stats').innerHTML =
+            '<span>Seus PV: <strong>' + state.players.player.lp + '</strong></span>' +
+            '<span>PV do NPC: <strong>' + state.players.npc.lp + '</strong></span>' +
+            '<span>Turnos: <strong>' + state.turnNumber + '</strong></span>';
+
+        modal.classList.remove('hidden');
+    }
+
+    function render(state) {
+        renderHuds(state);
+        renderHands(state);
+        renderZone('npc-spell-zone', state, 'npc', 'spellTrap', 'M/A');
+        renderZone('npc-monster-zone', state, 'npc', 'monster', 'Monstro');
+        renderZone('player-monster-zone', state, 'player', 'monster', 'Monstro');
+        renderZone('player-spell-zone', state, 'player', 'spellTrap', 'M/A');
+        renderControls(state);
+        renderInspector(state);
+        renderLog(state);
+        renderGameOver(state);
+    }
+
+    root.CardDuel.Renderer = {
+        render,
+        renderInspector
+    };
+})();

@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  displayName  String   @map("display_name")
+  passwordHash String   @map("password_hash")
+  wins         Int      @default(0)
+  losses       Int      @default(0)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  playerCards     PlayerCard[]
+  playerDeckCards PlayerDeckCard[]
+  duelHistory     DuelHistory[]
+
+  @@map("users")
+}
+
+model Card {
+  id          Int     @id @default(autoincrement())
+  code        String  @unique
+  name        String
+  type        String
+  rarity      String  @default("common")
+  atk         Int     @default(0)
+  def         Int     @default(0)
+  effectType  String? @map("effect_type")
+  effectValue Int     @default(0) @map("effect_value")
+  needsTarget String? @map("needs_target")
+  triggerType String? @map("trigger_type")
+  icon        String  @default("✦")
+  imageUrl    String? @map("image_url")
+  description String
+
+  playerCards     PlayerCard[]
+  playerDeckCards PlayerDeckCard[]
+  npcDeckCards    NpcDeckCard[]
+  rewardDuels     DuelHistory[] @relation("DuelRewardCard")
+
+  @@map("cards")
+}
+
+model PlayerCard {
+  userId   Int @map("user_id")
+  cardId   Int @map("card_id")
+  quantity Int @default(1)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@id([userId, cardId])
+  @@map("player_cards")
+}
+
+model PlayerDeckCard {
+  userId   Int @map("user_id")
+  cardId   Int @map("card_id")
+  quantity Int
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@id([userId, cardId])
+  @@map("player_deck_cards")
+}
+
+model Npc {
+  id         Int    @id @default(autoincrement())
+  code       String @unique
+  name       String
+  title      String
+  avatar     String @default("🤖")
+  startingLp Int    @default(4000) @map("starting_lp")
+  level      Int    @default(1)
+  aiProfile  String @default("balanced") @map("ai_profile")
+
+  deckCards   NpcDeckCard[]
+  duelHistory DuelHistory[]
+
+  @@map("npcs")
+}
+
+model NpcDeckCard {
+  npcId    Int @map("npc_id")
+  cardId   Int @map("card_id")
+  quantity Int
+
+  npc  Npc  @relation(fields: [npcId], references: [id], onDelete: Cascade)
+  card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@id([npcId, cardId])
+  @@map("npc_deck_cards")
+}
+
+model DuelHistory {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @map("user_id")
+  npcId        Int      @map("npc_id")
+  outcome      String
+  turns        Int      @default(1)
+  playerLp     Int      @default(0) @map("player_lp")
+  npcLp        Int      @default(0) @map("npc_lp")
+  rewardCardId Int?     @map("reward_card_id")
+  playedAt     DateTime @default(now()) @map("played_at")
+
+  user       User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  npc        Npc   @relation(fields: [npcId], references: [id], onDelete: Cascade)
+  rewardCard Card? @relation("DuelRewardCard", fields: [rewardCardId], references: [id], onDelete: SetNull)
+
+  @@map("duel_history")
+}

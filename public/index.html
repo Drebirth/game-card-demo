@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Card Duel // Arena Neon</title>
+    <link rel="stylesheet" href="css/styles.css" />
+    <script defer src="js/data/cards.js"></script>
+    <script defer src="js/api.js"></script>
+    <script defer src="js/engine/gameState.js"></script>
+    <script defer src="js/engine/rules.js"></script>
+    <script defer src="js/engine/npcAI.js"></script>
+    <script defer src="js/ui/sfx.js"></script>
+    <script defer src="js/ui/bgm.js"></script>
+    <script defer src="js/ui/vfx.js"></script>
+    <script defer src="js/ui/renderer.js"></script>
+    <script defer src="js/ui/lobby.js"></script>
+    <script defer src="js/ui/cardStudio.js"></script>
+    <script defer src="js/main.js"></script>
+</head>
+<body>
+    <!-- Tela 1: Login / Cadastro -->
+    <section id="view-auth" class="auth-screen">
+        <div class="auth-card">
+            <div class="auth-brand">
+                <span class="brand-dot"></span>
+                <div>
+                    <h1>CARD DUEL <span class="brand-tag">ARENA NEON</span></h1>
+                    <p class="brand-sub">Monte seu deck, enfrente o NPC e conquiste novas cartas</p>
+                </div>
+            </div>
+
+            <div class="auth-tabs">
+                <button id="tab-login" class="auth-tab is-active" type="button">Entrar</button>
+                <button id="tab-register" class="auth-tab" type="button">Criar Conta</button>
+            </div>
+
+            <form id="auth-form" class="auth-form">
+                <div class="form-field">
+                    <label for="auth-username">Username</label>
+                    <input id="auth-username" type="text" autocomplete="username" placeholder="ex: duelista_pro" required />
+                </div>
+
+                <div id="field-display-name" class="form-field hidden">
+                    <label for="auth-display-name">Nome do Jogador (Exibição)</label>
+                    <input id="auth-display-name" type="text" placeholder="ex: Daniel" />
+                </div>
+
+                <div class="form-field">
+                    <label for="auth-password">Senha</label>
+                    <input id="auth-password" type="password" autocomplete="current-password" placeholder="Mínimo 4 caracteres" required />
+                </div>
+
+                <div id="auth-error" class="auth-error hidden"></div>
+
+                <button id="btn-auth-submit" class="btn btn-primary btn-full" type="submit">Entrar na Arena</button>
+            </form>
+        </div>
+    </section>
+
+    <!-- Tela 2: Lobby & Deck Builder -->
+    <section id="view-lobby" class="app-shell hidden">
+        <header class="topbar">
+            <div class="brand">
+                <span class="brand-dot"></span>
+                <div>
+                    <h1>CARD DUEL <span class="brand-tag">QUARTEL GENERAL</span></h1>
+                    <p class="brand-sub">Gerencie sua coleção e prepare seu baralho (15–20 cartas)</p>
+                </div>
+            </div>
+            <div class="lobby-user-bar">
+                <div class="lobby-profile-chip">
+                    <strong id="lobby-player-name">Jogador</strong>
+                    <span id="lobby-username" class="duelist-subtitle">@user</span>
+                </div>
+                <span class="badge badge-win">Vitórias: <strong id="lobby-wins">0</strong></span>
+                <span class="badge badge-loss">Derrotas: <strong id="lobby-losses">0</strong></span>
+                <button id="btn-open-card-studio" class="btn btn-primary" type="button">🛠️ Estúdio de Cartas</button>
+                <button id="btn-logout" class="btn btn-outline" type="button">Sair</button>
+            </div>
+        </header>
+
+        <div class="lobby-grid">
+            <div class="lobby-left">
+                <section class="panel">
+                    <div class="panel-header-row">
+                        <h2 class="panel-title">Sua Coleção de Cartas</h2>
+                        <div id="collection-filters" class="filter-group">
+                            <button class="filter-btn is-active" data-filter="all" type="button">Todas</button>
+                            <button class="filter-btn" data-filter="monster" type="button">Monstros</button>
+                            <button class="filter-btn" data-filter="spell" type="button">Magias</button>
+                            <button class="filter-btn" data-filter="trap" type="button">Armadilhas</button>
+                        </div>
+                    </div>
+                    <div id="collection-grid" class="collection-grid"></div>
+                </section>
+            </div>
+
+            <aside class="lobby-right">
+                <section class="panel">
+                    <h2 class="panel-title">Oponente NPC</h2>
+                    <div id="npc-selector-box" class="npc-selector-box"></div>
+                    <button id="btn-start-duel" class="btn btn-combat btn-full" type="button">Duelar Agora</button>
+                </section>
+
+                <section class="panel deck-panel">
+                    <div class="panel-header-row">
+                        <h2 class="panel-title">Meu Deck Ativo</h2>
+                        <span id="deck-count-badge" class="badge">0 / 15-20</span>
+                    </div>
+                    <p id="deck-breakdown" class="deck-breakdown">Monstros: 0 • Magias: 0 • Armadilhas: 0</p>
+                    <ul id="deck-list" class="deck-list"></ul>
+                    <div id="deck-feedback" class="deck-feedback hidden"></div>
+                    <button id="btn-save-deck" class="btn btn-primary btn-full" type="button">Salvar Deck</button>
+                </section>
+            </aside>
+        </div>
+    </section>
+
+    <!-- Tela 2B: Estúdio de Cartas (CRUD) -->
+    <section id="view-cards-studio" class="app-shell hidden">
+        <header class="topbar">
+            <div class="brand">
+                <span class="brand-dot"></span>
+                <div>
+                    <h1>CARD DUEL <span class="brand-tag">ESTÚDIO DE CARTAS</span></h1>
+                    <p class="brand-sub">Crie novas cartas para o catálogo global ou edite as existentes</p>
+                </div>
+            </div>
+            <div class="topbar-meta">
+                <button id="btn-studio-new-card" class="btn btn-primary" type="button">+ Nova Carta</button>
+                <button id="btn-studio-back-lobby" class="btn btn-outline" type="button">Voltar ao Lobby</button>
+            </div>
+        </header>
+
+        <div class="studio-grid">
+            <section class="panel studio-catalog-panel">
+                <div class="panel-header-row">
+                    <h2 class="panel-title">Catálogo Global de Cartas</h2>
+                    <span id="studio-count-badge" class="badge">0 cartas</span>
+                </div>
+
+                <div class="studio-toolbar">
+                    <input id="studio-search" class="studio-input" type="search" placeholder="Buscar por nome ou código..." />
+                    <div id="studio-type-filters" class="filter-group">
+                        <button class="filter-btn is-active" data-type="all" type="button">Todas</button>
+                        <button class="filter-btn" data-type="monster" type="button">Monstros</button>
+                        <button class="filter-btn" data-type="spell" type="button">Magias</button>
+                        <button class="filter-btn" data-type="trap" type="button">Armadilhas</button>
+                    </div>
+                    <select id="studio-rarity-filter" class="studio-input studio-select" aria-label="Filtrar por raridade">
+                        <option value="all">Todas raridades</option>
+                        <option value="common">Comum</option>
+                        <option value="rare">Rara</option>
+                        <option value="epic">Épica</option>
+                    </select>
+                </div>
+
+                <div id="studio-cards-grid" class="studio-cards-grid"></div>
+            </section>
+
+            <aside class="panel studio-editor-panel">
+                <h2 id="studio-form-title" class="panel-title">Nova Carta</h2>
+
+                <div id="studio-card-preview" class="studio-preview-stage"></div>
+
+                <form id="studio-card-form" class="studio-form">
+                    <div class="form-field">
+                        <label for="studio-field-name">Nome da Carta</label>
+                        <input id="studio-field-name" type="text" maxlength="40" placeholder="ex: Guardião Solar" required />
+                    </div>
+
+                    <div class="studio-form-row">
+                        <div class="form-field">
+                            <label for="studio-field-type">Tipo</label>
+                            <select id="studio-field-type">
+                                <option value="monster">Monstro</option>
+                                <option value="spell">Magia</option>
+                                <option value="trap">Armadilha</option>
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="studio-field-rarity">Raridade</label>
+                            <select id="studio-field-rarity">
+                                <option value="common">Comum</option>
+                                <option value="rare">Rara</option>
+                                <option value="epic">Épica</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="studio-form-row">
+                        <div class="form-field">
+                            <label for="studio-field-icon">Ícone (Emoji)</label>
+                            <input id="studio-field-icon" type="text" maxlength="8" value="⚔️" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="studio-field-code">Código (opcional)</label>
+                            <input id="studio-field-code" type="text" maxlength="40" placeholder="Gerado automaticamente" />
+                        </div>
+                    </div>
+
+                    <div id="studio-monster-fields" class="studio-form-row">
+                        <div class="form-field">
+                            <label for="studio-field-atk">ATK (0–5000)</label>
+                            <input id="studio-field-atk" type="number" min="0" max="5000" step="50" value="1500" />
+                        </div>
+                        <div class="form-field">
+                            <label for="studio-field-def">DEF (0–5000)</label>
+                            <input id="studio-field-def" type="number" min="0" max="5000" step="50" value="1200" />
+                        </div>
+                    </div>
+
+                    <div id="studio-effect-fields" class="studio-effect-fields hidden">
+                        <div class="form-field">
+                            <label for="studio-field-effect-type">Efeito</label>
+                            <select id="studio-field-effect-type"></select>
+                        </div>
+                        <div id="studio-effect-value-field" class="form-field">
+                            <label for="studio-field-effect-value">Valor do Efeito (1–3000)</label>
+                            <input id="studio-field-effect-value" type="number" min="1" max="3000" step="50" value="500" />
+                        </div>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="studio-field-image-url">URL da Imagem (opcional)</label>
+                        <input id="studio-field-image-url" type="text" maxlength="300" placeholder="https://... ou /img/carta.png" />
+                    </div>
+
+                    <div class="form-field">
+                        <label for="studio-field-desc">Descrição</label>
+                        <textarea id="studio-field-desc" rows="2" maxlength="180" placeholder="Texto exibido na carta" required></textarea>
+                    </div>
+
+                    <div id="studio-feedback" class="studio-feedback hidden"></div>
+
+                    <div class="studio-form-actions">
+                        <button id="btn-studio-submit" class="btn btn-primary btn-full" type="submit">Criar Carta</button>
+                        <button id="btn-studio-cancel-edit" class="btn btn-ghost hidden" type="button">Cancelar Edição</button>
+                    </div>
+                </form>
+            </aside>
+        </div>
+    </section>
+
+    <!-- Tela 3: Arena de Duelo -->
+    <div id="view-arena" class="app-shell hidden">
+        <header class="topbar">
+            <div class="brand">
+                <span class="brand-dot"></span>
+                <div>
+                    <h1>CARD DUEL <span class="brand-tag">ARENA NEON</span></h1>
+                    <p class="brand-sub">Duelo 1 vs 1 • 5 Monstros • 5 Magias/Armadilhas</p>
+                </div>
+            </div>
+            <div class="topbar-meta">
+                <span id="turn-badge" class="badge badge-turn">Turno 1</span>
+                <span id="phase-badge" class="badge badge-phase">Fase Principal</span>
+                <span id="twist-badge" class="badge badge-twist">🎲 Reviravolta em 4T</span>
+                <button id="btn-toggle-speed" class="btn btn-outline btn-compact" type="button" title="Alternar velocidade das animações">⚡ 1x</button>
+                <button id="btn-toggle-sound" class="btn btn-outline btn-compact" type="button" title="Ativar/silenciar efeitos sonoros">🔊</button>
+                <div class="bgm-control-group">
+                    <button id="btn-toggle-bgm" class="btn btn-outline btn-compact" type="button" title="Ativar/silenciar música de fundo">🎵</button>
+                    <input id="bgm-volume-slider" class="bgm-volume-slider" type="range" min="0" max="100" step="5" value="35" aria-label="Volume da música" title="Volume da música" />
+                </div>
+                <button id="btn-new-duel" class="btn btn-outline" type="button">Novo Duelo</button>
+                <button id="btn-back-lobby" class="btn btn-ghost" type="button">Voltar ao Lobby</button>
+            </div>
+        </header>
+
+        <main class="main-layout">
+            <section class="arena-column" aria-label="Mesa de Duelo">
+                <!-- HUD do NPC -->
+                <div class="duelist-hud hud-npc">
+                    <div class="duelist-identity">
+                        <div id="npc-avatar" class="avatar">🤖</div>
+                        <div>
+                            <div class="duelist-name-row">
+                                <strong id="npc-name">Duelista Virtual</strong>
+                                <span id="npc-title" class="duelist-subtitle">NPC Inicial • Nv. 1</span>
+                            </div>
+                            <div class="lp-bar-track">
+                                <div id="npc-lp-trail" class="lp-bar-trail" style="width: 100%"></div>
+                                <div id="npc-lp-bar" class="lp-bar-fill lp-npc" style="width: 100%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="duelist-stats">
+                        <div class="lp-readout">
+                            <span class="stat-label">PV</span>
+                            <strong id="npc-lp-value" class="lp-number">4000</strong>
+                        </div>
+                        <div class="mini-counters">
+                            <span class="counter-pill" title="Cartas no baralho">🃏 <span id="npc-deck-count">10</span></span>
+                            <span class="counter-pill" title="Cartas na mão">✋ <span id="npc-hand-count">5</span></span>
+                            <span class="counter-pill" title="Cemitério">🪦 <span id="npc-grave-count">0</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mão do NPC (virada para baixo ou revelada por Reviravolta) -->
+                <div id="npc-hand-revealed-badge" class="hand-reveal-badge hidden">👁️ Mão do NPC revelada</div>
+                <div id="npc-hand" class="npc-hand" aria-label="Mão do oponente"></div>
+
+                <!-- Zonas do NPC -->
+                <div class="board-half board-npc">
+                    <div class="board-deck-col board-deck-npc">
+                        <span class="zone-label">Baralho</span>
+                        <div id="npc-deck-pile" class="deck-pile deck-pile-npc" data-stack="3" title="Baralho do NPC">
+                            <div class="deck-card-back">
+                                <span class="deck-emblem">✦</span>
+                                <strong id="npc-deck-pile-count" class="deck-pile-count">10</strong>
+                                <span id="npc-deck-pile-caption" class="deck-pile-caption">cartas</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="board-zones-col">
+                        <div class="zone-row">
+                            <span class="zone-label">Magias / Armadilhas (NPC)</span>
+                            <div id="npc-spell-zone" class="card-zone spell-zone" data-owner="npc" data-zone="spellTrap"></div>
+                        </div>
+                        <div class="zone-row">
+                            <span class="zone-label">Monstros (NPC)</span>
+                            <div id="npc-monster-zone" class="card-zone monster-zone" data-owner="npc" data-zone="monster"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Barra Central de Controle -->
+                <div class="control-bar">
+                    <div class="control-status">
+                        <span id="turn-status-pill" class="status-pill is-player">SEU TURNO</span>
+                        <p id="action-hint" class="action-hint">Clique em uma carta da sua mão para jogar.</p>
+                    </div>
+                    <div class="control-actions">
+                        <button id="btn-open-twist" class="btn btn-twist hidden" type="button">🎲 Reviravolta!</button>
+                        <button id="btn-battle-phase" class="btn btn-combat" type="button">Fase de Batalha</button>
+                        <button id="btn-direct-attack" class="btn btn-danger hidden" type="button">Ataque Direto</button>
+                        <button id="btn-cancel-action" class="btn btn-ghost hidden" type="button">Cancelar</button>
+                        <button id="btn-end-turn" class="btn btn-primary" type="button">Encerrar Turno</button>
+                    </div>
+                </div>
+
+                <!-- Zonas do Jogador -->
+                <div class="board-half board-player">
+                    <div class="board-zones-col">
+                        <div class="zone-row">
+                            <span class="zone-label">Seus Monstros</span>
+                            <div id="player-monster-zone" class="card-zone monster-zone" data-owner="player" data-zone="monster"></div>
+                        </div>
+                        <div class="zone-row">
+                            <span class="zone-label">Suas Magias / Armadilhas</span>
+                            <div id="player-spell-zone" class="card-zone spell-zone" data-owner="player" data-zone="spellTrap"></div>
+                        </div>
+                    </div>
+                    <div class="board-deck-col board-deck-player">
+                        <span class="zone-label">Baralho</span>
+                        <div id="player-deck-pile" class="deck-pile deck-pile-player" data-stack="3" title="Seu baralho">
+                            <div class="deck-card-back">
+                                <span class="deck-emblem">⚡</span>
+                                <strong id="player-deck-pile-count" class="deck-pile-count">10</strong>
+                                <span id="player-deck-pile-caption" class="deck-pile-caption">cartas</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- HUD do Jogador -->
+                <div class="duelist-hud hud-player">
+                    <div class="duelist-identity">
+                        <div class="avatar avatar-player">⚡</div>
+                        <div>
+                            <div class="duelist-name-row">
+                                <strong id="player-name">Você</strong>
+                                <span class="duelist-subtitle">Desafiante</span>
+                            </div>
+                            <div class="lp-bar-track">
+                                <div id="player-lp-trail" class="lp-bar-trail" style="width: 100%"></div>
+                                <div id="player-lp-bar" class="lp-bar-fill lp-player" style="width: 100%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="duelist-stats">
+                        <div class="lp-readout">
+                            <span class="stat-label">PV</span>
+                            <strong id="player-lp-value" class="lp-number">4000</strong>
+                        </div>
+                        <div class="mini-counters">
+                            <span class="counter-pill" title="Cartas no baralho">🃏 <span id="player-deck-count">10</span></span>
+                            <span class="counter-pill" title="Cartas na mão">✋ <span id="player-hand-count">5</span></span>
+                            <span class="counter-pill" title="Cemitério">🪦 <span id="player-grave-count">0</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mão do Jogador -->
+                <div class="player-hand-wrapper">
+                    <div class="player-hand-header">
+                        <div class="zone-label">Sua Mão (+1 carta comprada por turno)</div>
+                        <span id="player-hand-revealed-badge" class="hand-reveal-badge hidden">👁️ Mão revelada ao NPC</span>
+                    </div>
+                    <div id="player-hand" class="player-hand" aria-label="Sua mão"></div>
+                </div>
+            </section>
+
+            <!-- Painel Lateral -->
+            <aside class="sidebar-column" aria-label="Detalhes e Registro">
+                <section class="panel inspector-panel">
+                    <h2 class="panel-title">Inspetor de Carta</h2>
+                    <div id="card-inspector" class="inspector-body">
+                        <p class="inspector-empty">Passe o mouse ou clique em uma carta revelada para ver seus atributos e efeito.</p>
+                    </div>
+                </section>
+
+                <section class="panel log-panel">
+                    <h2 class="panel-title">Histórico do Duelo</h2>
+                    <ul id="duel-log" class="duel-log"></ul>
+                </section>
+            </aside>
+        </main>
+    </div>
+
+    <!-- Camada de Efeitos Visuais -->
+    <div id="vfx-layer" class="vfx-layer" aria-hidden="true"></div>
+
+    <!-- Modal de Ação da Carta -->
+    <div id="action-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="action-modal-title">
+        <div class="modal-card">
+            <h3 id="action-modal-title" class="modal-title">Ação da Carta</h3>
+            <p id="action-modal-subtitle" class="modal-subtitle"></p>
+            <div id="action-modal-buttons" class="modal-actions"></div>
+            <button id="btn-close-action-modal" class="btn btn-ghost modal-close-btn" type="button">Fechar</button>
+        </div>
+    </div>
+
+    <!-- Modal de Resposta de Armadilha -->
+    <div id="trap-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="trap-modal-title">
+        <div class="modal-card modal-trap">
+            <h3 id="trap-modal-title" class="modal-title">Ativar Armadilha?</h3>
+            <p id="trap-modal-desc" class="modal-subtitle"></p>
+            <div id="trap-modal-options" class="modal-actions"></div>
+            <button id="btn-skip-trap" class="btn btn-ghost modal-close-btn" type="button">Não Ativar (Deixar Atacar)</button>
+        </div>
+    </div>
+
+    <!-- Modal de Fim de Duelo -->
+    <div id="gameover-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+        <div class="modal-card modal-gameover">
+            <h2 id="gameover-title" class="gameover-title">Fim de Duelo</h2>
+            <p id="gameover-reason" class="modal-subtitle"></p>
+            <div id="gameover-stats" class="gameover-stats"></div>
+            <div id="gameover-reward" class="gameover-reward hidden"></div>
+            <div class="modal-actions">
+                <button id="btn-play-again" class="btn btn-primary" type="button">Jogar Novamente</button>
+                <button id="btn-gameover-lobby" class="btn btn-outline" type="button">Voltar ao Lobby</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Reviravolta (Dado d10) -->
+    <div id="twist-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="twist-modal-title">
+        <div class="modal-card modal-twist">
+            <h3 id="twist-modal-title" class="modal-title">🎲 Reviravolta!</h3>
+            <p id="twist-modal-subtitle" class="modal-subtitle">Escolha uma vantagem e role o dado d10 (6–10 ativa • 5 anula • 1–4 reverte ao oponente).</p>
+
+            <div id="twist-options-stage">
+                <div id="twist-options-list" class="twist-options-list"></div>
+                <div class="twist-footer-actions">
+                    <button id="btn-twist-minimize" class="btn btn-outline" type="button">Ver Tabuleiro</button>
+                    <button id="btn-twist-skip" class="btn btn-ghost" type="button">Pular Reviravolta</button>
+                </div>
+            </div>
+
+            <div id="twist-dice-stage" class="twist-dice-stage hidden">
+                <div id="twist-chosen-label" class="twist-chosen-label"></div>
+                <div id="twist-die-box" class="twist-die-box">
+                    <span id="twist-die-value" class="twist-die-value">?</span>
+                </div>
+                <div id="twist-result-text" class="twist-result-text">Rolando dado d10...</div>
+                <p id="twist-result-detail" class="twist-result-detail"></p>
+                <button id="btn-twist-continue" class="btn btn-primary hidden" type="button">Continuar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Seleção do Cemitério -->
+    <div id="graveyard-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="graveyard-modal-title">
+        <div class="modal-card modal-graveyard">
+            <h3 id="graveyard-modal-title" class="modal-title">🪦 Resgatar do Cemitério</h3>
+            <p class="modal-subtitle">Escolha 1 carta do seu cemitério para retornar à sua mão:</p>
+            <div id="graveyard-picker-list" class="graveyard-picker-list"></div>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmação de Exclusão de Carta -->
+    <div id="studio-delete-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="studio-delete-title">
+        <div class="modal-card">
+            <h3 id="studio-delete-title" class="modal-title">Excluir Carta?</h3>
+            <p id="studio-delete-desc" class="modal-subtitle"></p>
+            <div class="modal-actions">
+                <button id="btn-confirm-delete-card" class="btn btn-danger" type="button">Excluir Definitivamente</button>
+                <button id="btn-cancel-delete-card" class="btn btn-ghost" type="button">Cancelar</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
