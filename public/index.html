@@ -292,81 +292,125 @@
                 </div>
             </div>
             <div class="topbar-meta">
-                <span id="turn-badge" class="badge badge-turn">Turno 1</span>
-                <span id="phase-badge" class="badge badge-phase">Fase Principal</span>
-                <span id="twist-badge" class="badge badge-twist">🎲 Reviravolta em 4T</span>
-                <span id="pvp-room-badge" class="badge badge-pvp hidden">🌐 Sala</span>
-                <button id="btn-toggle-speed" class="btn btn-outline btn-compact" type="button" title="Alternar velocidade das animações">⚡ 1x</button>
-                <button id="btn-toggle-sound" class="btn btn-outline btn-compact" type="button" title="Ativar/silenciar efeitos sonoros">🔊</button>
-                <div class="bgm-control-group">
-                    <button id="btn-toggle-bgm" class="btn btn-outline btn-compact" type="button" title="Ativar/silenciar música de fundo">🎵</button>
-                    <input id="bgm-volume-slider" class="bgm-volume-slider" type="range" min="0" max="100" step="5" value="35" aria-label="Volume da música" title="Volume da música" />
+                <div class="topbar-badges">
+                    <span id="turn-badge" class="badge badge-turn">Turno 1</span>
+                    <span id="phase-badge" class="badge badge-phase">Fase Principal</span>
+                    <span id="twist-badge" class="badge badge-twist">🎲 Reviravolta em 4T</span>
+                    <span id="pvp-room-badge" class="badge badge-pvp hidden">🌐 Sala</span>
                 </div>
-                <button id="btn-new-duel" class="btn btn-outline" type="button">Novo Duelo</button>
-                <button id="btn-concede-duel" class="btn btn-danger hidden" type="button">🏳️ Render-se</button>
-                <button id="btn-back-lobby" class="btn btn-ghost" type="button">Voltar ao Lobby</button>
+                <div class="topbar-controls">
+                    <button id="btn-toggle-speed" class="btn btn-outline btn-compact" type="button" title="Alternar velocidade das animações">⚡ 1x</button>
+                    <button id="btn-toggle-sound" class="btn btn-outline btn-compact" type="button" title="Ativar/silenciar efeitos sonoros">🔊</button>
+                    <div class="bgm-control-group">
+                        <button id="btn-toggle-bgm" class="btn btn-outline btn-compact" type="button" title="Ativar/silenciar música de fundo">🎵</button>
+                        <input id="bgm-volume-slider" class="bgm-volume-slider" type="range" min="0" max="100" step="5" value="35" aria-label="Volume da música" title="Volume da música" />
+                    </div>
+                    <button id="btn-new-duel" class="btn btn-outline" type="button">Novo Duelo</button>
+                    <button id="btn-concede-duel" class="btn btn-danger hidden" type="button">🏳️ Render-se</button>
+                    <button id="btn-back-lobby" class="btn btn-ghost" type="button">Voltar ao Lobby</button>
+                </div>
             </div>
         </header>
 
         <main class="main-layout">
             <section class="arena-column" aria-label="Mesa de Duelo">
-                <!-- HUD do NPC -->
-                <div class="duelist-hud hud-npc">
-                    <div class="duelist-identity">
-                        <div id="npc-avatar" class="avatar">🤖</div>
-                        <div>
-                            <div class="duelist-name-row">
-                                <strong id="npc-name">Duelista Virtual</strong>
-                                <span id="npc-title" class="duelist-subtitle">NPC Inicial • Nv. 1</span>
+                <!-- Card Unificado do Oponente (HUD + Mão) -->
+                <div class="arena-opponent-card">
+                    <!-- HUD do NPC -->
+                    <div class="duelist-hud hud-npc">
+                        <div class="duelist-identity">
+                            <div id="npc-avatar" class="avatar">🤖</div>
+                            <div class="duelist-id-text">
+                                <div class="duelist-name-row">
+                                    <strong id="npc-name">Duelista Virtual</strong>
+                                    <span id="npc-title" class="duelist-subtitle">NPC Inicial • Nv. 1</span>
+                                </div>
+                                <div class="lp-bar-track">
+                                    <div id="npc-lp-trail" class="lp-bar-trail" style="width: 100%"></div>
+                                    <div id="npc-lp-bar" class="lp-bar-fill lp-npc" style="width: 100%"></div>
+                                </div>
                             </div>
-                            <div class="lp-bar-track">
-                                <div id="npc-lp-trail" class="lp-bar-trail" style="width: 100%"></div>
-                                <div id="npc-lp-bar" class="lp-bar-fill lp-npc" style="width: 100%"></div>
+                        </div>
+                        <div class="duelist-stats">
+                            <div class="lp-readout">
+                                <span class="stat-label">PV</span>
+                                <strong id="npc-lp-value" class="lp-number">4000</strong>
+                                <span id="npc-lp-max" class="lp-max-readout">/ 4000 PV</span>
+                            </div>
+                            <div class="mini-counters">
+                                <span class="counter-pill" title="Cartas na mão"><span class="counter-icon">✋</span><span class="counter-text">Mão</span> <strong id="npc-hand-count">5</strong></span>
+                                <span class="counter-pill" title="Cartas no baralho"><span class="counter-icon">🃏</span><span class="counter-text">Baralho</span> <strong id="npc-deck-count">10</strong></span>
+                                <span class="counter-pill" title="Cemitério"><span class="counter-icon">🪦</span><span class="counter-text">Cemitério</span> <strong id="npc-grave-count">0</strong></span>
                             </div>
                         </div>
                     </div>
-                    <div class="duelist-stats">
-                        <div class="lp-readout">
-                            <span class="stat-label">PV</span>
-                            <strong id="npc-lp-value" class="lp-number">4000</strong>
+
+                    <!-- Mão do NPC (virada para baixo ou revelada por Reviravolta) -->
+                    <div id="npc-hand-revealed-badge" class="hand-reveal-badge hidden">👁️ Mão do NPC revelada</div>
+                    <div id="npc-hand" class="npc-hand" aria-label="Mão do oponente"></div>
+                </div>
+
+                <!-- Tabuleiro Central 2x5 Unificado -->
+                <div class="arena-board-surface">
+                    <!-- Zonas do NPC -->
+                    <div class="board-half board-npc">
+                        <div class="board-deck-col board-deck-npc">
+                            <span class="zone-label">Baralho</span>
+                            <div id="npc-deck-pile" class="deck-pile deck-pile-npc" data-stack="3" title="Baralho do NPC">
+                                <div class="deck-card-back">
+                                    <span class="deck-emblem">✦</span>
+                                    <span class="deck-pile-prefix">Deck:</span>
+                                    <strong id="npc-deck-pile-count" class="deck-pile-count">10</strong>
+                                    <span id="npc-deck-pile-caption" class="deck-pile-caption">cartas</span>
+                                </div>
+                            </div>
                         </div>
-                        <div class="mini-counters">
-                            <span class="counter-pill" title="Cartas no baralho">🃏 <span id="npc-deck-count">10</span></span>
-                            <span class="counter-pill" title="Cartas na mão">✋ <span id="npc-hand-count">5</span></span>
-                            <span class="counter-pill" title="Cemitério">🪦 <span id="npc-grave-count">0</span></span>
+                        <div class="board-zones-col">
+                            <div class="zone-row">
+                                <span class="zone-label">Magias / Armadilhas (NPC)</span>
+                                <div id="npc-spell-zone" class="card-zone spell-zone" data-owner="npc" data-zone="spellTrap"></div>
+                            </div>
+                            <div class="zone-row">
+                                <span class="zone-label">Monstros (NPC)</span>
+                                <div id="npc-monster-zone" class="card-zone monster-zone" data-owner="npc" data-zone="monster"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Divisor Central Mobile (COMBATE) -->
+                    <div class="mobile-combat-divider" aria-hidden="true">
+                        <span class="combat-divider-line"></span>
+                        <span class="combat-divider-label">COMBATE</span>
+                        <span class="combat-divider-line"></span>
+                    </div>
+
+                    <!-- Zonas do Jogador -->
+                    <div class="board-half board-player">
+                        <div class="board-zones-col">
+                            <div class="zone-row">
+                                <span class="zone-label">Seus Monstros</span>
+                                <div id="player-monster-zone" class="card-zone monster-zone" data-owner="player" data-zone="monster"></div>
+                            </div>
+                            <div class="zone-row">
+                                <span class="zone-label">Suas Magias / Armadilhas</span>
+                                <div id="player-spell-zone" class="card-zone spell-zone" data-owner="player" data-zone="spellTrap"></div>
+                            </div>
+                        </div>
+                        <div class="board-deck-col board-deck-player">
+                            <span class="zone-label">Baralho</span>
+                            <div id="player-deck-pile" class="deck-pile deck-pile-player" data-stack="3" title="Seu baralho">
+                                <div class="deck-card-back">
+                                    <span class="deck-emblem">⚡</span>
+                                    <span class="deck-pile-prefix">Deck:</span>
+                                    <strong id="player-deck-pile-count" class="deck-pile-count">10</strong>
+                                    <span id="player-deck-pile-caption" class="deck-pile-caption">cartas</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Mão do NPC (virada para baixo ou revelada por Reviravolta) -->
-                <div id="npc-hand-revealed-badge" class="hand-reveal-badge hidden">👁️ Mão do NPC revelada</div>
-                <div id="npc-hand" class="npc-hand" aria-label="Mão do oponente"></div>
-
-                <!-- Zonas do NPC -->
-                <div class="board-half board-npc">
-                    <div class="board-deck-col board-deck-npc">
-                        <span class="zone-label">Baralho</span>
-                        <div id="npc-deck-pile" class="deck-pile deck-pile-npc" data-stack="3" title="Baralho do NPC">
-                            <div class="deck-card-back">
-                                <span class="deck-emblem">✦</span>
-                                <strong id="npc-deck-pile-count" class="deck-pile-count">10</strong>
-                                <span id="npc-deck-pile-caption" class="deck-pile-caption">cartas</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="board-zones-col">
-                        <div class="zone-row">
-                            <span class="zone-label">Magias / Armadilhas (NPC)</span>
-                            <div id="npc-spell-zone" class="card-zone spell-zone" data-owner="npc" data-zone="spellTrap"></div>
-                        </div>
-                        <div class="zone-row">
-                            <span class="zone-label">Monstros (NPC)</span>
-                            <div id="npc-monster-zone" class="card-zone monster-zone" data-owner="npc" data-zone="monster"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Barra Central de Controle -->
+                <!-- Barra Central de Controle (no meio no Desktop, abaixo do tabuleiro no Mobile) -->
                 <div class="control-bar">
                     <div class="control-status">
                         <span id="turn-status-pill" class="status-pill is-player">SEU TURNO</span>
@@ -381,65 +425,45 @@
                     </div>
                 </div>
 
-                <!-- Zonas do Jogador -->
-                <div class="board-half board-player">
-                    <div class="board-zones-col">
-                        <div class="zone-row">
-                            <span class="zone-label">Seus Monstros</span>
-                            <div id="player-monster-zone" class="card-zone monster-zone" data-owner="player" data-zone="monster"></div>
+                <!-- Card Unificado do Jogador (HUD + Mão) -->
+                <div class="arena-player-card">
+                    <!-- HUD do Jogador -->
+                    <div class="duelist-hud hud-player">
+                        <div class="duelist-identity">
+                            <div class="avatar avatar-player">⚡</div>
+                            <div class="duelist-id-text">
+                                <div class="duelist-name-row">
+                                    <strong id="player-name">Você</strong>
+                                    <span class="duelist-subtitle">Desafiante</span>
+                                </div>
+                                <div class="lp-bar-track">
+                                    <div id="player-lp-trail" class="lp-bar-trail" style="width: 100%"></div>
+                                    <div id="player-lp-bar" class="lp-bar-fill lp-player" style="width: 100%"></div>
+                                </div>
+                            </div>
                         </div>
-                        <div class="zone-row">
-                            <span class="zone-label">Suas Magias / Armadilhas</span>
-                            <div id="player-spell-zone" class="card-zone spell-zone" data-owner="player" data-zone="spellTrap"></div>
-                        </div>
-                    </div>
-                    <div class="board-deck-col board-deck-player">
-                        <span class="zone-label">Baralho</span>
-                        <div id="player-deck-pile" class="deck-pile deck-pile-player" data-stack="3" title="Seu baralho">
-                            <div class="deck-card-back">
-                                <span class="deck-emblem">⚡</span>
-                                <strong id="player-deck-pile-count" class="deck-pile-count">10</strong>
-                                <span id="player-deck-pile-caption" class="deck-pile-caption">cartas</span>
+                        <div class="duelist-stats">
+                            <div class="lp-readout">
+                                <span class="stat-label">PV</span>
+                                <strong id="player-lp-value" class="lp-number">4000</strong>
+                                <span id="player-lp-max" class="lp-max-readout">/ 4000 PV</span>
+                            </div>
+                            <div class="mini-counters">
+                                <span class="counter-pill" title="Cartas no baralho"><span class="counter-icon">🃏</span><span class="counter-text">Baralho</span> <strong id="player-deck-count">10</strong></span>
+                                <span class="counter-pill" title="Cartas na mão"><span class="counter-icon">✋</span><span class="counter-text">Mão</span> <strong id="player-hand-count">5</strong></span>
+                                <span class="counter-pill" title="Cemitério"><span class="counter-icon">🪦</span><span class="counter-text">Cemitério</span> <strong id="player-grave-count">0</strong></span>
                             </div>
                         </div>
                     </div>
-                </div>
 
-                <!-- HUD do Jogador -->
-                <div class="duelist-hud hud-player">
-                    <div class="duelist-identity">
-                        <div class="avatar avatar-player">⚡</div>
-                        <div>
-                            <div class="duelist-name-row">
-                                <strong id="player-name">Você</strong>
-                                <span class="duelist-subtitle">Desafiante</span>
-                            </div>
-                            <div class="lp-bar-track">
-                                <div id="player-lp-trail" class="lp-bar-trail" style="width: 100%"></div>
-                                <div id="player-lp-bar" class="lp-bar-fill lp-player" style="width: 100%"></div>
-                            </div>
+                    <!-- Mão do Jogador -->
+                    <div class="player-hand-wrapper">
+                        <div class="player-hand-header">
+                            <div class="zone-label">Sua Mão (+1 carta comprada por turno)</div>
+                            <span id="player-hand-revealed-badge" class="hand-reveal-badge hidden">👁️ Mão revelada ao NPC</span>
                         </div>
+                        <div id="player-hand" class="player-hand" aria-label="Sua mão"></div>
                     </div>
-                    <div class="duelist-stats">
-                        <div class="lp-readout">
-                            <span class="stat-label">PV</span>
-                            <strong id="player-lp-value" class="lp-number">4000</strong>
-                        </div>
-                        <div class="mini-counters">
-                            <span class="counter-pill" title="Cartas no baralho">🃏 <span id="player-deck-count">10</span></span>
-                            <span class="counter-pill" title="Cartas na mão">✋ <span id="player-hand-count">5</span></span>
-                            <span class="counter-pill" title="Cemitério">🪦 <span id="player-grave-count">0</span></span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Mão do Jogador -->
-                <div class="player-hand-wrapper">
-                    <div class="player-hand-header">
-                        <div class="zone-label">Sua Mão (+1 carta comprada por turno)</div>
-                        <span id="player-hand-revealed-badge" class="hand-reveal-badge hidden">👁️ Mão revelada ao NPC</span>
-                    </div>
-                    <div id="player-hand" class="player-hand" aria-label="Sua mão"></div>
                 </div>
             </section>
 

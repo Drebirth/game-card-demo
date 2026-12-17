@@ -2929,6 +2929,83 @@ body {
     text-align: center;
 }
 
+/* Wrappers semânticos mobile preservados transparentes no desktop */
+.topbar-badges,
+.topbar-controls,
+.arena-opponent-card,
+.arena-board-surface,
+.arena-player-card {
+    display: contents;
+}
+
+.mobile-combat-divider,
+.slot-label-short,
+.lp-max-readout,
+.counter-text,
+.deck-pile-prefix {
+    display: none;
+}
+
+.arena-column .hud-npc { order: 1; }
+.arena-column #npc-hand-revealed-badge { order: 2; }
+.arena-column #npc-hand { order: 3; }
+.arena-column .board-npc { order: 4; }
+.arena-column .control-bar { order: 5; }
+.arena-column .board-player { order: 6; }
+.arena-column .hud-player { order: 7; }
+.arena-column .player-hand-wrapper { order: 8; }
+
+.inspector-art {
+    width: 52px;
+    height: 52px;
+    border-radius: 10px;
+    object-fit: cover;
+    border: 1px solid var(--border-subtle);
+    flex-shrink: 0;
+}
+
+.inspector-header-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.inspector-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.inspector-type-pill {
+    display: none;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.inspector-type-pill.type-monster {
+    background: rgba(245, 158, 11, 0.16);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+.inspector-type-pill.type-spell {
+    background: rgba(6, 182, 212, 0.16);
+    color: #38bdf8;
+    border: 1px solid rgba(6, 182, 212, 0.4);
+}
+
+.inspector-type-pill.type-trap {
+    background: rgba(217, 70, 239, 0.16);
+    color: #f0abfc;
+    border: 1px solid rgba(217, 70, 239, 0.4);
+}
+
 /* Abas mobile ocultas no desktop (> 900px) */
 .arena-mobile-tabs {
     display: none;

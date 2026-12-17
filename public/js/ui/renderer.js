@@ -100,8 +100,14 @@
 
         if (card.type === 'monster') {
             const stats = el('div', 'card-stats');
-            stats.appendChild(el('span', 'stat-atk', 'ATK ' + card.atk));
-            stats.appendChild(el('span', 'stat-def', 'DEF ' + card.def));
+            const atkSpan = el('span', 'stat-atk');
+            atkSpan.appendChild(el('span', 'stat-prefix', 'ATK '));
+            atkSpan.appendChild(document.createTextNode(String(card.atk)));
+            const defSpan = el('span', 'stat-def');
+            defSpan.appendChild(el('span', 'stat-prefix', 'DEF '));
+            defSpan.appendChild(document.createTextNode(String(card.def)));
+            stats.appendChild(atkSpan);
+            stats.appendChild(defSpan);
             targetEl.appendChild(stats);
         } else {
             targetEl.appendChild(el('div', 'card-short-desc', card.desc));
@@ -122,6 +128,9 @@
         cardEl.dataset.owner = opts.owner;
         cardEl.dataset.location = opts.location;
         cardEl.dataset.index = String(opts.index);
+        if (card.type === 'monster') {
+            cardEl.dataset.position = card.position || 'ATK';
+        }
         applyCardStateClasses(cardEl, opts);
 
         const isDefenseMonster = opts.location === 'monster' && card.position === 'DEF';
@@ -219,7 +228,12 @@
 
             const card = zone[i];
             if (!card) {
-                slotEl.appendChild(el('span', 'slot-placeholder', emptyLabel));
+                const placeholder = el('span', 'slot-placeholder');
+                placeholder.appendChild(el('span', 'slot-label-full', emptyLabel));
+                placeholder.appendChild(
+                    el('span', 'slot-label-short', zoneKey === 'monster' ? 'M' + (i + 1) : 'M/A')
+                );
+                slotEl.appendChild(placeholder);
             } else {
                 slotEl.classList.add('is-occupied');
 
@@ -357,6 +371,8 @@
         document.getElementById('npc-title').textContent = state.npcProfile.title;
         const npcLpPct = Math.max(0, Math.min(100, (npc.lp / npc.maxLp) * 100)) + '%';
         document.getElementById('npc-lp-value').textContent = String(npc.lp);
+        const npcLpMax = document.getElementById('npc-lp-max');
+        if (npcLpMax) npcLpMax.textContent = '/ ' + npc.maxLp + ' PV';
         document.getElementById('npc-lp-bar').style.width = npcLpPct;
         const npcTrail = document.getElementById('npc-lp-trail');
         if (npcTrail) npcTrail.style.width = npcLpPct;
@@ -368,6 +384,8 @@
         const playerLpPct = Math.max(0, Math.min(100, (player.lp / player.maxLp) * 100)) + '%';
         document.getElementById('player-name').textContent = player.name;
         document.getElementById('player-lp-value').textContent = String(player.lp);
+        const playerLpMax = document.getElementById('player-lp-max');
+        if (playerLpMax) playerLpMax.textContent = '/ ' + player.maxLp + ' PV';
         document.getElementById('player-lp-bar').style.width = playerLpPct;
         const playerTrail = document.getElementById('player-lp-trail');
         if (playerTrail) playerTrail.style.width = playerLpPct;
@@ -515,10 +533,21 @@
         const wrap = el('div', 'inspector-card-box');
 
         const header = el('div', 'inspector-header');
-        header.appendChild(el('div', 'inspector-icon', card.icon));
+        if (card.imageUrl) {
+            const art = el('img', 'inspector-art');
+            art.src = card.imageUrl;
+            art.alt = card.name;
+            header.appendChild(art);
+        } else {
+            header.appendChild(el('div', 'inspector-icon', card.icon));
+        }
 
-        const titleWrap = el('div');
-        titleWrap.appendChild(el('div', 'inspector-name', card.name));
+        const titleWrap = el('div', 'inspector-header-info');
+        const titleTop = el('div', 'inspector-title-row');
+        titleTop.appendChild(el('div', 'inspector-name', card.name));
+        titleTop.appendChild(el('span', 'inspector-type-pill type-' + card.type, TYPE_LABELS[card.type] || card.type));
+        titleWrap.appendChild(titleTop);
+
         let typeText = TYPE_LABELS[card.type] || card.type;
         if (card.type === 'monster' && card.position) {
             typeText += ' • Modo ' + (card.position === 'ATK' ? 'Ataque' : 'Defesa');
@@ -529,15 +558,18 @@
             typeText += ' • Baixada';
         }
         titleWrap.appendChild(el('div', 'inspector-type', typeText));
-        header.appendChild(titleWrap);
-        wrap.appendChild(header);
 
         if (card.type === 'monster') {
             const stats = el('div', 'inspector-stats');
             stats.appendChild(el('span', 'stat-atk', 'ATK ' + card.atk));
             stats.appendChild(el('span', 'stat-def', 'DEF ' + card.def));
-            wrap.appendChild(stats);
+            titleWrap.appendChild(stats);
+        }
 
+        header.appendChild(titleWrap);
+        wrap.appendChild(header);
+
+        if (card.type === 'monster') {
             const cardsApi = root.CardDuel.Cards;
             if (card.specialEffect && cardsApi && cardsApi.formatSpecialEffect) {
                 const specialText = cardsApi.formatSpecialEffect(card.specialEffect, card);
