@@ -157,4 +157,5 @@ Antes de considerar qualquer tarefa concluída, verifique todos os itens aplicá
   - `git add .`
   - `git commit -m "<tipo>: <descrição clara em PT-BR>"` (ex.: `feat:`, `fix:`, `docs:`, `refactor:`)
 - **Higiene antes do commit**: confira previamente com `git status` que nenhum arquivo temporário de teste (como bancos `data/test_*.db`) ou dado sensível fora do `.gitignore` está sendo incluído.
-- **Push apenas sob demanda**: não execute `git push` automaticamente, salvo quando o usuário solicitar explicitamente.
+- **Push apenas sob demanda (padrão)**: não execute `git push` automaticamente, salvo quando o usuário solicitar explicitamente — com exceção da regra do Gemini CLI abaixo.
+- **Push automático no Gemini CLI**: caso esteja utilizando o **Gemini CLI**, após o commit obrigatório, efetue automaticamente `git push origin main` (`git push main`).
