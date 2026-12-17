@@ -33,6 +33,7 @@ export const SEED_CARDS = [
         atk: 2100,
         def: 1600,
         icon: '🐉',
+        image_url: '/img/cards/m_cyber_dragon.jpg',
         description: 'Ataque de plasma de alta potência.'
     },
     {
@@ -43,6 +44,7 @@ export const SEED_CARDS = [
         atk: 2000,
         def: 1200,
         icon: '🐺',
+        image_url: '/img/cards/m_alpha_predator.jpg',
         description: 'Caçador ágil focado em ataque.'
     },
     {
@@ -53,6 +55,7 @@ export const SEED_CARDS = [
         atk: 1900,
         def: 1300,
         icon: '🔥',
+        image_url: '/img/cards/m_digital_phoenix.jpg',
         description: 'Asas de energia solar concentrada.'
     },
     {
@@ -83,6 +86,7 @@ export const SEED_CARDS = [
         atk: 1600,
         def: 1500,
         icon: '✨',
+        image_url: '/img/cards/m_photon_mage.jpg',
         description: 'Equilíbrio entre ataque e defesa.'
     },
     {
@@ -93,6 +97,7 @@ export const SEED_CARDS = [
         atk: 1400,
         def: 1800,
         icon: '👁️',
+        image_url: '/img/cards/m_optic_sentinel.jpg',
         description: 'Unidade tática de contenção.'
     },
     {
@@ -133,6 +138,7 @@ export const SEED_CARDS = [
         atk: 2400,
         def: 1900,
         icon: '⚡',
+        image_url: '/img/cards/m_quantum_titan.jpg',
         description: 'Colosso de núcleo instável e força brutal.'
     },
     {
@@ -143,6 +149,7 @@ export const SEED_CARDS = [
         atk: 2500,
         def: 2000,
         icon: '🐲',
+        image_url: '/img/cards/m_omega_dragon.jpg',
         description: 'Predador supremo da arena digital.'
     },
     {
@@ -153,6 +160,7 @@ export const SEED_CARDS = [
         atk: 2200,
         def: 1500,
         icon: '👾',
+        image_url: '/img/cards/m_voltaic_specter.jpg',
         description: 'Entidade elétrica de ataques fulminantes.'
     },
     {
@@ -176,6 +184,7 @@ export const SEED_CARDS = [
         effect_value: 500,
         needs_target: 'ally_monster',
         icon: '⚡',
+        image_url: '/img/cards/s_overload.jpg',
         description: '+500 ATK em 1 monstro aliado.'
     },
     {
@@ -187,6 +196,7 @@ export const SEED_CARDS = [
         effect_value: 800,
         needs_target: null,
         icon: '💚',
+        image_url: '/img/cards/s_heal_pulse.jpg',
         description: 'Recupera 800 PV.'
     },
     {
@@ -198,6 +208,7 @@ export const SEED_CARDS = [
         effect_value: 600,
         needs_target: null,
         icon: '☄️',
+        image_url: '/img/cards/s_plasma_bolt.jpg',
         description: 'Causa 600 de dano direto nos PV inimigos.'
     },
     {
@@ -209,6 +220,7 @@ export const SEED_CARDS = [
         effect_value: 0,
         needs_target: 'enemy_monster',
         icon: '💥',
+        image_url: '/img/cards/s_short_circuit.jpg',
         description: 'Destrói 1 monstro inimigo no campo.'
     },
     {
@@ -233,6 +245,7 @@ export const SEED_CARDS = [
         effect_value: 0,
         trigger_type: 'on_opponent_attack',
         icon: '🪞',
+        image_url: '/img/cards/t_mirror_shield.jpg',
         description: 'Anula o ataque e destrói o atacante.'
     },
     {
@@ -244,6 +257,7 @@ export const SEED_CARDS = [
         effect_value: 0,
         trigger_type: 'on_opponent_attack',
         icon: '🚧',
+        image_url: '/img/cards/t_static_barrier.jpg',
         description: 'Anula o ataque inimigo.'
     },
     {
@@ -494,6 +508,7 @@ export async function seedDatabase(prisma) {
         }
 
         for (const c of SEED_CARDS) {
+            const defaultImageUrl = c.image_url || null;
             const cardData = {
                 name: c.name,
                 type: c.type,
@@ -509,15 +524,22 @@ export async function seedDatabase(prisma) {
                 description: c.description
             };
 
-            await tx.card.upsert({
+            const upserted = await tx.card.upsert({
                 where: { code: c.code },
                 create: {
                     code: c.code,
-                    imageUrl: c.image_url || null,
+                    imageUrl: defaultImageUrl,
                     ...cardData
                 },
                 update: {}
             });
+
+            if (defaultImageUrl && (!upserted.imageUrl || !String(upserted.imageUrl).trim())) {
+                await tx.card.update({
+                    where: { id: upserted.id },
+                    data: { imageUrl: defaultImageUrl }
+                });
+            }
         }
 
         const cardMap = await getCardMapByCode(tx);
