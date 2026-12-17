@@ -53,11 +53,12 @@ docker compose up -d --build
 ```
 
 ### Deploy Automático via GitHub Actions + Hostinger (`.github/workflows/main.yml`)
-- Em `push` ou `pull_request` para a branch `main` (e manualmente via `workflow_dispatch`), o workflow valida o build executando `docker compose -f ./docker-compose.yml build`.
-- Em `push` na `main` ou acionamento manual (`workflow_dispatch`), realiza o deploy na VPS Hostinger com `hostinger/deploy-on-vps@v2` (`project-name: card-duel`, `docker-compose-path: docker-compose.yml`).
+- `docker-compose.yml` e `docker-compose.local.yml` definem `pull_policy: build` no serviço `card-duel` para garantir que o `docker compose up -d` sempre reconstrua a imagem a partir do `Dockerfile` em vez de reutilizar uma imagem antiga em cache.
+- Em `push` ou `pull_request` para a branch `main` (e manualmente via `workflow_dispatch`), o workflow valida a sintaxe (`docker compose -f ./docker-compose.yml config --quiet`) e o build (`docker compose -f ./docker-compose.yml build`).
+- Em `push` na `main` ou acionamento manual (`workflow_dispatch`), realiza o deploy na VPS Hostinger com `hostinger/deploy-on-vps@v2` (`project-name: ${{ vars.HOSTINGER_PROJECT_NAME || 'card-duel' }}`, `docker-compose-path: docker-compose.yml`).
 - Configurações necessárias no repositório do GitHub:
   - **Secrets** (*Settings → Secrets and variables → Actions → Repository secrets*): `HOSTINGER_API_KEY`.
-  - **Variables** (*Settings → Secrets and variables → Actions → Variables*): `HOSTINGER_VM_ID`.
+  - **Variables** (*Settings → Secrets and variables → Actions → Variables*): `HOSTINGER_VM_ID` e, opcionalmente, `HOSTINGER_PROJECT_NAME` (padrão `card-duel`; configure se o projeto existente no Docker Manager da Hostinger tiver outro nome).
 
 ### Backup do Banco SQLite
 Com o container parado (ou usando `.backup` do `sqlite3` por conta do modo WAL):

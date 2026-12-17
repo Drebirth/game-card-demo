@@ -19,6 +19,9 @@ jobs:
       - name: Checkout do código
         uses: actions/checkout@v4
 
+      - name: Validar Docker Compose
+        run: docker compose -f ./docker-compose.yml config --quiet
+
       - name: Build com Docker Compose
         run: docker compose -f ./docker-compose.yml build
 
@@ -28,5 +31,5 @@ jobs:
         with:
           api-key: ${{ secrets.HOSTINGER_API_KEY }}
           virtual-machine: ${{ vars.HOSTINGER_VM_ID }}
-          project-name: card-duel
+          project-name: ${{ vars.HOSTINGER_PROJECT_NAME || 'card-duel' }}
           docker-compose-path: docker-compose.yml
