@@ -52,6 +52,13 @@ git pull
 docker compose up -d --build
 ```
 
+### Deploy Automático via GitHub Actions + Hostinger (`.github/workflows/main.yml`)
+- Em `push` ou `pull_request` para a branch `main` (e manualmente via `workflow_dispatch`), o workflow valida o build executando `docker compose -f ./docker-compose.yml build`.
+- Em `push` na `main` ou acionamento manual (`workflow_dispatch`), realiza o deploy na VPS Hostinger com `hostinger/deploy-on-vps@v2` (`project-name: card-duel`, `docker-compose-path: docker-compose.yml`).
+- Configurações necessárias no repositório do GitHub:
+  - **Secrets** (*Settings → Secrets and variables → Actions → Repository secrets*): `HOSTINGER_API_KEY` e `PERSONAL_ACCESS_TOKEN`.
+  - **Variables** (*Settings → Secrets and variables → Actions → Variables*): `HOSTINGER_VM_ID`.
+
 ### Backup do Banco SQLite
 Com o container parado (ou usando `.backup` do `sqlite3` por conta do modo WAL):
 ```bash
@@ -74,6 +81,7 @@ Acesse `http://localhost:3000` (e `http://localhost:3000/admin`).
 - `docker-compose.yml`
 - `docker-compose.local.yml`
 - `.env.example`
+- `.github/workflows/main.yml`
 - `README.md`
 
 ---
