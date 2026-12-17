@@ -81,6 +81,10 @@
         if (adminBtn) {
             adminBtn.classList.toggle('hidden', currentUser.role !== 'admin');
         }
+        const studioBtn = document.getElementById('btn-open-card-studio');
+        if (studioBtn) {
+            studioBtn.classList.toggle('hidden', currentUser.role !== 'admin');
+        }
     }
 
     function renderCollection() {
@@ -469,6 +473,7 @@
     root.CardDuel.Lobby = {
         init,
         loadLobbyData,
+        getCurrentUser: () => currentUser,
         setCurrentUser: user => {
             currentUser = user;
             renderProfile();

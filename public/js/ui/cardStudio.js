@@ -542,7 +542,11 @@
                 const res = await getApi().createCard(payload);
                 await loadCards();
                 startCreate();
-                setFeedback(`Carta "${res.card.name}" criada no catálogo global!`, 'ok');
+                const grantedQty = res.grantedQuantity || 1;
+                setFeedback(
+                    `Carta "${res.card.name}" criada e disponibilizada (${grantedQty} cópia) na coleção de todos os jogadores para uso no deck!`,
+                    'ok'
+                );
             }
         } catch (err) {
             setFeedback(err.message, 'error');

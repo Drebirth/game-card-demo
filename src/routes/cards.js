@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createRequireAuth } from '../middleware/auth.js';
+import { createRequireAuth, requireAdmin } from '../middleware/auth.js';
 import { mapCard, sortCards } from '../db/database.js';
 
 export const CARD_LIMITS = {
@@ -328,7 +328,7 @@ export function createCardsRouter(prisma) {
         return res.json({ card: attachUsage(row) });
     });
 
-    router.post('/cards', requireAuth, async (req, res) => {
+    router.post('/cards', requireAuth, requireAdmin, async (req, res) => {
         const check = validateCardPayload(req.body);
         if (!check.ok) {
             return res.status(400).json({ error: check.error });
@@ -337,14 +337,44 @@ export function createCardsRouter(prisma) {
         const code = check.code || await generateUniqueCardCode(prisma, check.data.type, check.data.name);
 
         try {
-            const created = await prisma.card.create({
-                data: {
-                    code,
-                    ...check.data
-                },
-                include: USAGE_INCLUDE
+            const result = await prisma.$transaction(async (tx) => {
+                const created = await tx.card.create({
+                    data: {
+                        code,
+                        ...check.data
+                    }
+                });
+
+                const users = await tx.user.findMany({
+                    select: { id: true }
+                });
+
+                if (users.length > 0) {
+                    await tx.playerCard.createMany({
+                        data: users.map(u => ({
+                            userId: u.id,
+                            cardId: created.id,
+                            quantity: 1
+                        }))
+                    });
+                }
+
+                const createdWithUsage = await tx.card.findUnique({
+                    where: { id: created.id },
+                    include: USAGE_INCLUDE
+                });
+
+                return {
+                    card: createdWithUsage,
+                    grantedUsersCount: users.length
+                };
             });
-            return res.status(201).json({ card: attachUsage(created) });
+
+            return res.status(201).json({
+                card: attachUsage(result.card),
+                grantedQuantity: 1,
+                grantedUsersCount: result.grantedUsersCount
+            });
         } catch (err) {
             if (err?.code === 'P2002') {
                 return res.status(409).json({ error: 'Já existe uma carta com este código.' });
@@ -353,7 +383,7 @@ export function createCardsRouter(prisma) {
         }
     });
 
-    router.put('/cards/:id', requireAuth, async (req, res) => {
+    router.put('/cards/:id', requireAuth, requireAdmin, async (req, res) => {
         const cardId = parseCardId(req.params.id);
         if (!cardId) {
             return res.status(400).json({ error: 'ID de carta inválido.' });
@@ -390,7 +420,7 @@ export function createCardsRouter(prisma) {
         }
     });
 
-    router.delete('/cards/:id', requireAuth, async (req, res) => {
+    router.delete('/cards/:id', requireAuth, requireAdmin, async (req, res) => {
         const cardId = parseCardId(req.params.id);
         if (!cardId) {
             return res.status(400).json({ error: 'ID de carta inválido.' });

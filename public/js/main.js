@@ -1701,6 +1701,8 @@
                 await proceedAfterAuth(user);
             },
             onOpenCardStudio: async () => {
+                const user = Lobby.getCurrentUser ? Lobby.getCurrentUser() : null;
+                if (!user || user.role !== 'admin') return;
                 showView('view-cards-studio');
                 await CardStudio.open();
             },

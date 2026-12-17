@@ -7,12 +7,12 @@ export const SEED_ROLES = [
     {
         code: 'player',
         name: 'Jogador',
-        description: 'Acesso padrão à arena, coleção, decks e Estúdio de Cartas.'
+        description: 'Acesso padrão à arena, coleção, decks e duelos.'
     },
     {
         code: 'admin',
         name: 'Administrador',
-        description: 'Acesso total ao jogo e ao Painel Admin (usuários, roles, senhas e acessos).'
+        description: 'Acesso total ao jogo, Estúdio de Cartas e Painel Admin (usuários, roles, senhas e acessos).'
     }
 ];
 
@@ -346,6 +346,8 @@ export const SEED_CARDS = [
     }
 ];
 
+export const SEED_CARD_CODES = SEED_CARDS.map(c => c.code);
+
 // 15 cartas para o deck do NPC Nv. 1 (10 monstros, 3 magias, 2 armadilhas)
 const NPC_DECK_RECIPE = [
     { code: 'm_cyber_dragon', qty: 1 },
@@ -600,6 +602,19 @@ export async function grantStarterPack(tx, userId) {
             where: { userId_cardId: { userId, cardId } },
             create: { userId, cardId, quantity: item.qty },
             update: { quantity: item.qty }
+        });
+    }
+
+    const customCards = await tx.card.findMany({
+        where: { code: { notIn: SEED_CARD_CODES } },
+        select: { id: true }
+    });
+
+    for (const custom of customCards) {
+        await tx.playerCard.upsert({
+            where: { userId_cardId: { userId, cardId: custom.id } },
+            create: { userId, cardId: custom.id, quantity: 1 },
+            update: {}
         });
     }
 }

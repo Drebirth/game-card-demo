@@ -8,8 +8,8 @@ Disponibilizar um **Painel Administrativo em React** (`/admin`) para visualizar 
 ## Regras de Negócio
 
 ### 1. Roles e Permissões (`roles` e `users.role`)
-- **`player` (`Jogador`)**: papel padrão de novos registros; acessa o jogo, coleção, decks, duelos e Estúdio de Cartas.
-- **`admin` (`Administrador`)**: todas as permissões de `player` + acesso completo às rotas `/api/admin/*` e ao Painel Admin (`/admin`).
+- **`player` (`Jogador`)**: papel padrão de novos registros; acessa o jogo, coleção, decks e duelos.
+- **`admin` (`Administrador`)**: todas as permissões de `player` + acesso ao **Estúdio de Cartas** (criação/edição/exclusão de cartas), às rotas `/api/admin/*` e ao Painel Admin (`/admin`).
 - A tabela `roles` é populada de forma idempotente pelo seed (`src/db/seed.js`).
 
 ### 2. Admin Padrão
