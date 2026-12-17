@@ -22,15 +22,13 @@ Fornecer ilustrações oficiais no estilo **TCG Cyberpunk / Arena Neon** geradas
   - Cartas oficiais **já existentes no banco** recebem o `imageUrl` padrão **apenas se estiverem com `imageUrl` nulo ou vazio** (`!upserted.imageUrl || !String(upserted.imageUrl).trim()`).
   - Cartas cuja imagem foi alterada manualmente via **Estúdio de Cartas** (`PUT /api/cards/:id`) são **preservadas** intactas em execuções futuras de `npm run seed` ou reinicializações do servidor.
 
-### 3. Cobertura Atual do Catálogo Oficial (14 / 30)
-- **Cartas já ilustradas (14)**:
-  - **Monstros (8)**: `m_cyber_dragon`, `m_alpha_predator`, `m_digital_phoenix`, `m_photon_mage`, `m_optic_sentinel`, `m_quantum_titan`, `m_omega_dragon`, `m_voltaic_specter`.
-  - **Magias (4)**: `s_overload`, `s_heal_pulse`, `s_plasma_bolt`, `s_short_circuit`.
-  - **Armadilhas (2)**: `t_mirror_shield`, `t_static_barrier`.
-- **Cartas aguardando segundo lote (16)** *(mantêm fallback para `icon` até geração complementar)*:
-  - **Monstros (9)**: `m_plasma_knight`, `m_shadow_blade`, `m_swift_drone`, `m_titanium_golem`, `m_neon_guardian`, `m_crystal_colossus`, `m_prism_valkyrie`, `m_aegis_sentinel`, `m_nova_emperor`.
-  - **Magias (3)**: `s_max_overload`, `s_nano_repair`, `s_solar_flare`.
-  - **Armadilhas (4)**: `t_counter_shock`, `t_gravity_field`, `t_reflect_pulse`, `t_emp_collapse`.
+### 3. Cobertura Atual do Catálogo Oficial (27 / 30)
+- **Cartas já ilustradas (27)**:
+  - **Monstros (17/17 — 100%)**: `m_cyber_dragon`, `m_alpha_predator`, `m_digital_phoenix`, `m_plasma_knight`, `m_shadow_blade`, `m_photon_mage`, `m_optic_sentinel`, `m_swift_drone`, `m_titanium_golem`, `m_neon_guardian`, `m_quantum_titan`, `m_omega_dragon`, `m_voltaic_specter`, `m_crystal_colossus`, `m_prism_valkyrie`, `m_aegis_sentinel`, `m_nova_emperor`.
+  - **Magias (7/7 — 100%)**: `s_overload`, `s_heal_pulse`, `s_plasma_bolt`, `s_short_circuit`, `s_max_overload`, `s_nano_repair`, `s_solar_flare`.
+  - **Armadilhas (3/6)**: `t_mirror_shield`, `t_static_barrier`, `t_counter_shock`.
+- **Cartas aguardando lote final (3)** *(mantêm fallback para `icon` até geração complementar após reset de cota)*:
+  - **Armadilhas (3)**: `t_gravity_field`, `t_reflect_pulse`, `t_emp_collapse`.
 
 ---
 
@@ -41,13 +39,13 @@ Fornecer ilustrações oficiais no estilo **TCG Cyberpunk / Arena Neon** geradas
 ---
 
 ## Arquivos Impactados
-- `public/img/cards/*.jpg` — 14 arquivos JPG `512×512` das artes oficiais já geradas.
-- `src/db/seed.js` — propriedade `image_url` nas 14 cartas e lógica de backfill condicional em `seedDatabase`.
+- `public/img/cards/*.jpg` — 27 arquivos JPG `512×512` das artes oficiais já geradas (14 no 1º lote + 13 no 2º lote).
+- `src/db/seed.js` — propriedade `image_url` nas 27 cartas e lógica de backfill condicional em `seedDatabase`.
 
 ---
 
 ## Critérios de Verificação
 1. `node --check src/db/seed.js` sem erros.
-2. Todos os `image_url` declarados em `SEED_CARDS` apontam para arquivos existentes em `public/img/cards/`.
-3. `npm run seed` preenche `imageUrl` nas 14 cartas oficiais do banco local sem alterar usuários, decks ou histórico.
+2. Todos os `image_url` declarados em `SEED_CARDS` (27 cartas) apontam para arquivos existentes `512×512` em `public/img/cards/`.
+3. `npm run seed` preenche `imageUrl` nas 27 cartas oficiais do banco local sem alterar usuários, decks ou histórico.
 4. Teste em banco SQLite temporário confirma: (a) carta com `imageUrl: null` recebe `/img/cards/<code>.jpg` ao rodar `seedDatabase`; (b) carta com `imageUrl` customizado mantém a URL customizada após novo `seedDatabase`.

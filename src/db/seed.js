@@ -66,6 +66,7 @@ export const SEED_CARDS = [
         atk: 1800,
         def: 1400,
         icon: '⚔️',
+        image_url: '/img/cards/m_plasma_knight.jpg',
         description: 'Guerreiro equilibrado de linha de frente.'
     },
     {
@@ -76,6 +77,7 @@ export const SEED_CARDS = [
         atk: 1700,
         def: 1100,
         icon: '🗡️',
+        image_url: '/img/cards/m_shadow_blade.jpg',
         description: 'Ataques rápidos e precisos.'
     },
     {
@@ -108,6 +110,7 @@ export const SEED_CARDS = [
         atk: 1300,
         def: 900,
         icon: '🛸',
+        image_url: '/img/cards/m_swift_drone.jpg',
         description: 'Unidade leve de reconhecimento.'
     },
     {
@@ -118,6 +121,7 @@ export const SEED_CARDS = [
         atk: 1200,
         def: 2200,
         icon: '🛡️',
+        image_url: '/img/cards/m_titanium_golem.jpg',
         description: 'Blindagem pesada de alta defesa.'
     },
     {
@@ -128,6 +132,7 @@ export const SEED_CARDS = [
         atk: 1000,
         def: 2000,
         icon: '💠',
+        image_url: '/img/cards/m_neon_guardian.jpg',
         description: 'Barreira viva da arena.'
     },
     {
@@ -171,6 +176,7 @@ export const SEED_CARDS = [
         atk: 1500,
         def: 2400,
         icon: '💎',
+        image_url: '/img/cards/m_crystal_colossus.jpg',
         description: 'Muralha prismática quase impenetrável.'
     },
 
@@ -232,6 +238,7 @@ export const SEED_CARDS = [
         effect_value: 800,
         needs_target: 'ally_monster',
         icon: '🌟',
+        image_url: '/img/cards/s_max_overload.jpg',
         description: '+800 ATK em 1 monstro aliado.'
     },
 
@@ -269,6 +276,7 @@ export const SEED_CARDS = [
         effect_value: 600,
         trigger_type: 'on_opponent_attack',
         icon: '⚡',
+        image_url: '/img/cards/t_counter_shock.jpg',
         description: 'Anula o ataque e causa 600 de dano nos PV do atacante.'
     },
     {
@@ -303,6 +311,7 @@ export const SEED_CARDS = [
         atk: 1800,
         def: 2300,
         icon: '💠',
+        image_url: '/img/cards/m_prism_valkyrie.jpg',
         description: 'Guardiã tática capaz de conter e contra-atacar.'
     },
     {
@@ -313,6 +322,7 @@ export const SEED_CARDS = [
         atk: 1600,
         def: 2600,
         icon: '🛡️',
+        image_url: '/img/cards/m_aegis_sentinel.jpg',
         description: 'Fortaleza cibernética quase indestrutível.'
     },
     {
@@ -323,6 +333,7 @@ export const SEED_CARDS = [
         atk: 2600,
         def: 1800,
         icon: '👑',
+        image_url: '/img/cards/m_nova_emperor.jpg',
         description: 'Soberano estelar de poder ofensivo avassalador.'
     },
     {
@@ -334,6 +345,7 @@ export const SEED_CARDS = [
         effect_value: 1200,
         needs_target: null,
         icon: '🧪',
+        image_url: '/img/cards/s_nano_repair.jpg',
         description: 'Recupera 1200 PV.'
     },
     {
@@ -345,6 +357,7 @@ export const SEED_CARDS = [
         effect_value: 900,
         needs_target: null,
         icon: '☀️',
+        image_url: '/img/cards/s_solar_flare.jpg',
         description: 'Causa 900 de dano direto nos PV inimigos.'
     },
     {
