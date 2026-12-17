@@ -40,9 +40,16 @@ export function createApp(prisma) {
         res.sendFile(path.join(ADMIN_DIR, 'index.html'));
     });
 
-    app.use(express.static(PUBLIC_DIR));
+    app.use(express.static(PUBLIC_DIR, {
+        setHeaders: (res, filePath) => {
+            if (filePath.endsWith('.html')) {
+                res.setHeader('Cache-Control', 'no-cache');
+            }
+        }
+    }));
 
     app.use((req, res) => {
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
     });
 

@@ -879,7 +879,7 @@
     min-width: 0;
     overflow-x: auto;
     gap: 8px;
-    min-height: 92px;
+    min-height: 124px;
     padding: 2px 1px 6px;
     scroll-snap-type: x proximity;
     -webkit-overflow-scrolling: touch;
@@ -902,16 +902,16 @@
 }
 
 #view-arena .player-hand .card {
-    flex: 0 0 116px;
-    width: 116px;
-    height: 86px;
-    padding: 8px 9px;
+    flex: 0 0 112px;
+    width: 112px;
+    height: 118px;
+    padding: 6px 7px;
     border-radius: 10px;
     background: #0b1120;
     align-items: flex-start;
     justify-content: space-between;
     text-align: left;
-    gap: 2px;
+    gap: 3px;
     scroll-snap-align: start;
 }
 
@@ -919,15 +919,33 @@
     transform: none;
 }
 
-#view-arena .player-hand .card-icon,
 #view-arena .player-hand .card-art {
-    display: none;
+    display: block;
+    order: 2;
+    width: 100%;
+    height: 46px;
+    border-radius: 6px;
+    object-fit: cover;
+    margin: 0;
+}
+
+#view-arena .player-hand .card-icon {
+    display: flex;
+    order: 2;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 46px;
+    font-size: 1.45rem;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.72);
+    margin: 0;
 }
 
 #view-arena .player-hand .card-name {
     order: 1;
     width: 100%;
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     font-weight: 700;
     text-align: left;
     margin: 0;
@@ -937,7 +955,7 @@
 }
 
 #view-arena .player-hand .card-header {
-    order: 2;
+    order: 3;
     width: 100%;
     justify-content: space-between;
 }
@@ -959,7 +977,7 @@
 }
 
 #view-arena .player-hand .card-stats {
-    order: 3;
+    order: 4;
     width: 100%;
     justify-content: flex-start;
     gap: 0;
@@ -984,7 +1002,7 @@
 }
 
 #view-arena .player-hand .card-short-desc {
-    order: 3;
+    order: 4;
     width: 100%;
     font-size: 0.68rem;
     line-height: 1.2;

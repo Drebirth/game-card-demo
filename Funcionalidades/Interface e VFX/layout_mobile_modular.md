@@ -16,7 +16,7 @@ Cada tela e grupo funcional possui seu próprio arquivo CSS mobile carregado em 
 | `public/css/mobile/auth.css` | Tela de Login e Cadastro (`#view-auth`), cartão centralizado, abas 50/50 e inputs com `font-size: 16px` (prevenção de zoom automático no iOS). |
 | `public/css/mobile/lobby.css` | Quartel General (`#view-lobby`): cabeçalho em grade, priorização vertical (`PvP Online` → `Oponente NPC` → `Coleção` → `Meu Deck Ativo`), coleção em 2 colunas e botões `−`/`+` táteis. |
 | `public/css/mobile/card-studio.css` | Estúdio de Cartas (`#view-cards-studio`): barra de busca/filtros adaptada, catálogo em lista vertical de 1 coluna, prévia ao vivo centralizada e formulário de criação/edição sem zoom de entrada. |
-| `public/css/mobile/arena.css` | Arena de Duelo (`#view-arena`): topbar em 2 faixas, card unificado do oponente (borda magenta, mini-cartas da mão no canto superior direito e rodapé `Mão • Baralho • Cemitério`), tabuleiro unificado 2×5 com faixa central `Deck: X ── COMBATE ── Deck: Y` preservando `#npc-deck-pile`/`#player-deck-pile` para o VFX, barra de ações abaixo do tabuleiro, card unificado do jogador (borda ciano + mão em carrossel compacto) e abas inferiores (`Inspetor de Carta` \| `Histórico do Duelo`). |
+| `public/css/mobile/arena.css` | Arena de Duelo (`#view-arena`): topbar em 2 faixas, card unificado do oponente (borda magenta, mini-cartas da mão no canto superior direito e rodapé `Mão • Baralho • Cemitério`), tabuleiro unificado 2×5 com faixa central `Deck: X ── COMBATE ── Deck: Y` preservando `#npc-deck-pile`/`#player-deck-pile` para o VFX, barra de ações abaixo do tabuleiro, card unificado do jogador (borda ciano + mão em carrossel compacto exibindo miniatura de arte/ícone) e abas inferiores (`Inspetor de Carta` \| `Histórico do Duelo`). |
 | `public/css/mobile/modals.css` | Modais (`#action-modal`, `#trap-modal`, `#gameover-modal`, `#twist-modal`, `#graveyard-modal`, `#studio-delete-modal`, `#change-password-modal`, `#pvp-modal`) com altura segura (`88dvh`), rolagem interna e alinhamento inferior confortável ao polegar. |
 
 ### Restrições Preservadas
@@ -44,7 +44,8 @@ Cada tela e grupo funcional possui seu próprio arquivo CSS mobile carregado em 
 - `public/css/mobile/card-studio.css` (novo)
 - `public/css/mobile/arena.css` (layout unificado da Arena Mobile fiel ao Stitch)
 - `public/css/mobile/modals.css` (novo)
-- `public/index.html` (links CSS `media="(max-width: 900px)"`, wrappers transparentes no desktop `.arena-opponent-card`, `.arena-board-surface`, `.arena-player-card`, `.mobile-combat-divider` e `#arena-mobile-tabs`)
+- `public/index.html` (links CSS `media="(max-width: 900px)"`, cache-busting `?v=...` em CSS/JS, wrappers transparentes no desktop `.arena-opponent-card`, `.arena-board-surface`, `.arena-player-card`, `.mobile-combat-divider` e `#arena-mobile-tabs`)
+- `src/app.js` (`Cache-Control: no-cache` para arquivos `.html`)
 - `public/css/styles.css` (`display: contents` e `order` preservando a ordem exata do desktop, ocultação de elementos exclusivos mobile acima de `900px` e estilos do Inspetor com imagem)
 - `public/js/ui/renderer.js` (labels curtos `M1`–`M5`/`M/A`, `data-position` para destaque ATK/DEF no mobile, `#npc-lp-max`/`#player-lp-max` e suporte a `imageUrl` no Inspetor)
 - `public/js/main.js` (`setArenaMobileTab`, `inspectCardFromTap` e bindings de eventos)
