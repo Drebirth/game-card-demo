@@ -24,8 +24,14 @@
 }
 
 #view-arena .brand {
-    gap: 8px;
+    gap: 7px;
     min-width: 0;
+    overflow: hidden;
+}
+
+#view-arena .brand > div {
+    min-width: 0;
+    overflow: hidden;
 }
 
 #view-arena .brand-dot {
@@ -35,12 +41,14 @@
 }
 
 #view-arena .brand h1 {
-    font-size: 0.92rem;
+    font-size: 0.88rem;
     letter-spacing: 0.04em;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 #view-arena .brand-tag {
@@ -140,10 +148,12 @@
     display: none;
 }
 
-/* Layout principal em coluna única */
+/* Layout principal em coluna única estritamente contida na viewport */
 #view-arena .main-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 9px;
+    width: 100%;
+    max-width: 100%;
 }
 
 /* A coluna da arena atua como pilha limpa de cards Stitch (sem caixa externa dupla) */
@@ -153,6 +163,20 @@
     box-shadow: none;
     padding: 0;
     gap: 9px;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+}
+
+#view-arena .arena-opponent-card,
+#view-arena .arena-board-surface,
+#view-arena .control-bar,
+#view-arena .arena-player-card,
+#view-arena .player-hand-wrapper,
+#view-arena .sidebar-column {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
 }
 
 /* =========================================================
@@ -474,12 +498,21 @@
 }
 
 /* Slots 5 colunas */
+#view-arena .zone-row,
+#view-arena .card-zone {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+}
+
 #view-arena .card-zone {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 5px;
 }
 
 #view-arena .zone-slot {
+    min-width: 0;
+    overflow: hidden;
     border-radius: 7px;
     padding: 2px;
     background: #0b1120;
@@ -664,6 +697,8 @@
     gap: 8px;
     flex-wrap: nowrap;
     min-width: 0;
+    width: 100%;
+    overflow: hidden;
 }
 
 #view-arena .status-pill {
@@ -680,6 +715,8 @@
 }
 
 #view-arena .action-hint {
+    flex: 1;
+    min-width: 0;
     font-size: 0.74rem;
     line-height: 1.25;
     color: var(--text-muted);
@@ -837,6 +874,9 @@
 #view-arena .player-hand {
     display: flex;
     flex-wrap: nowrap;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     overflow-x: auto;
     gap: 8px;
     min-height: 92px;
@@ -1067,8 +1107,14 @@
 
 /* Ajustes finos para smartphones estreitos (<= 540px) */
 @media (max-width: 540px) {
+    #view-arena .brand-tag,
     #view-arena .bgm-volume-slider {
         display: none;
+    }
+
+    #view-arena .topbar-controls .btn {
+        padding: 4px 7px;
+        font-size: 0.68rem;
     }
 
     #view-arena .monster-zone .zone-slot {
