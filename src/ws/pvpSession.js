@@ -81,7 +81,6 @@ export function buildPlayerView(state, viewerKey, Rules, meta = {}) {
                 maxLp: viewerPlayer.maxLp,
                 hand: (viewerPlayer.hand || []).map(cloneCard),
                 deck: Array.from({ length: (viewerPlayer.deck || []).length }, () => ({ hidden: true })),
-                deckOut: Boolean(viewerPlayer.deckOut),
                 monsterZone: (viewerPlayer.monsterZone || []).map(cloneCard),
                 spellTrapZone: (viewerPlayer.spellTrapZone || []).map(cloneCard),
                 graveyard: (viewerPlayer.graveyard || []).map(cloneCard),
@@ -96,7 +95,6 @@ export function buildPlayerView(state, viewerKey, Rules, meta = {}) {
                     ? (oppPlayer.hand || []).map(cloneCard)
                     : Array.from({ length: (oppPlayer.hand || []).length }, () => ({ hidden: true })),
                 deck: Array.from({ length: (oppPlayer.deck || []).length }, () => ({ hidden: true })),
-                deckOut: Boolean(oppPlayer.deckOut),
                 monsterZone: (oppPlayer.monsterZone || []).map(c => sanitizeCardForOpponent(c, 'monster')),
                 spellTrapZone: (oppPlayer.spellTrapZone || []).map(c => sanitizeCardForOpponent(c, 'spellTrap')),
                 graveyard: (oppPlayer.graveyard || []).map(cloneCard),

@@ -63,7 +63,6 @@
             maxLp: lp,
             hand,
             deck,
-            deckOut: false,
             monsterZone: Array(ZONE_COUNT).fill(null),
             spellTrapZone: Array(ZONE_COUNT).fill(null),
             graveyard: [],

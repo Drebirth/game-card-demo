@@ -794,14 +794,13 @@
         const { addLog } = getStateApi();
         const player = state.players[playerKey];
         if (!player.deck || player.deck.length === 0) {
-            player.deckOut = true;
             addLog(
                 state,
-                `${actorLabel(playerKey, state)} tentou comprar carta com o baralho vazio (Deck-Out)!`,
-                'gameover'
+                `${actorLabel(playerKey, state)} está sem cartas no baralho para comprar.`,
+                'info'
             );
             checkGameOver(state);
-            return { ok: false, deckOut: true };
+            return { ok: false, emptyDeck: true };
         }
 
         const card = player.deck.shift();
@@ -839,16 +838,6 @@
             state.winReason = isP2p
                 ? `${npc.name} zerou os Pontos de Vida de ${player.name}!`
                 : 'Seus Pontos de Vida chegaram a zero.';
-        } else if (npc.deckOut) {
-            state.winner = 'player';
-            state.winReason = isP2p
-                ? `${player.name} venceu por Deck-Out! ${npc.name} ficou sem cartas para comprar.`
-                : 'Vitória por Deck-Out! O oponente ficou sem cartas para comprar.';
-        } else if (player.deckOut) {
-            state.winner = 'npc';
-            state.winReason = isP2p
-                ? `${npc.name} venceu por Deck-Out! ${player.name} ficou sem cartas para comprar.`
-                : 'Derrota por Deck-Out! Seu baralho ficou sem cartas para comprar.';
         } else {
             // Encerra se nenhum dos dois tiver cartas úteis nem cartas no baralho
             const noDeckCards = player.deck.length === 0 && npc.deck.length === 0;
