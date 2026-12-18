@@ -12,6 +12,91 @@
         return (state && state.npcProfile && state.npcProfile.aiProfile) || 'balanced';
     }
 
+    function getEffAtk(state, card) {
+        const Rules = root.CardDuel.Rules;
+        return Rules && Rules.getEffectiveMonsterStats
+            ? Rules.getEffectiveMonsterStats(state, card).atk
+            : (card.atk || 0);
+    }
+
+    function getEffDef(state, card) {
+        const Rules = root.CardDuel.Rules;
+        return Rules && Rules.getEffectiveMonsterStats
+            ? Rules.getEffectiveMonsterStats(state, card).def
+            : (card.def || 0);
+    }
+
+    function evaluateFieldScore(state, fieldCard) {
+        if (!fieldCard || fieldCard.type !== 'field') return 0;
+        const Rules = root.CardDuel.Rules;
+        if (!Rules || !Rules.getFieldModifierForMonster) return 0;
+
+        const simState = { activeField: { card: fieldCard } };
+        let score = 0;
+
+        const npcMonsters = Rules.getFieldMonsters(state, 'npc');
+        for (let i = 0; i < npcMonsters.length; i++) {
+            const m = npcMonsters[i].card;
+            const mod = Rules.getFieldModifierForMonster(simState, m);
+            score += m.position === 'DEF' ? mod.defDelta : mod.atkDelta;
+        }
+
+        const npcHand = (state.players.npc && state.players.npc.hand) || [];
+        for (let i = 0; i < npcHand.length; i++) {
+            const c = npcHand[i];
+            if (c.type === 'monster') {
+                const mod = Rules.getFieldModifierForMonster(simState, c);
+                score += Math.round(mod.atkDelta * 0.6);
+            }
+        }
+
+        const playerMonsters = Rules.getFieldMonsters(state, 'player');
+        for (let i = 0; i < playerMonsters.length; i++) {
+            const m = playerMonsters[i].card;
+            if (m.faceDown) continue;
+            const mod = Rules.getFieldModifierForMonster(simState, m);
+            score -= m.position === 'DEF' ? mod.defDelta : mod.atkDelta;
+        }
+
+        if (Rules.isHandRevealed(state, 'player')) {
+            const playerHand = (state.players.player && state.players.player.hand) || [];
+            for (let i = 0; i < playerHand.length; i++) {
+                const c = playerHand[i];
+                if (c.type === 'monster') {
+                    const mod = Rules.getFieldModifierForMonster(simState, c);
+                    score -= Math.round(mod.atkDelta * 0.4);
+                }
+            }
+        }
+
+        return score;
+    }
+
+    function pickBestFieldSpell(state) {
+        const Rules = root.CardDuel.Rules;
+        const npc = state.players.npc;
+        const activeCard = state.activeField && state.activeField.card ? state.activeField.card : null;
+        const currentScore = activeCard ? evaluateFieldScore(state, activeCard) : 0;
+
+        let best = null;
+        let bestGain = 149;
+
+        for (let i = 0; i < npc.hand.length; i++) {
+            const card = npc.hand[i];
+            if (card.type !== 'field') continue;
+            if (!Rules.canActivateFieldSpell || !Rules.canActivateFieldSpell(state, 'npc', i).ok) continue;
+            if (activeCard && (activeCard.element || 'neutral') === (card.element || 'neutral')) continue;
+
+            const gain = evaluateFieldScore(state, card) - currentScore;
+            if (gain > bestGain) {
+                bestGain = gain;
+                best = { handIndex: i, card, gain };
+            }
+        }
+
+        return best;
+    }
+
     function getHighestPlayerAtk(state) {
         const Rules = root.CardDuel.Rules;
         const playerMonsters = Rules.getFieldMonsters(state, 'player');
@@ -19,16 +104,20 @@
         for (let i = 0; i < playerMonsters.length; i++) {
             const m = playerMonsters[i].card;
             if (m.faceDown) continue;
-            if (m.atk > maxAtk) {
-                maxAtk = m.atk;
+            const effAtk = getEffAtk(state, m);
+            if (effAtk > maxAtk) {
+                maxAtk = effAtk;
             }
         }
         if (Rules.isHandRevealed(state, 'player')) {
             const hand = state.players.player.hand || [];
             for (let i = 0; i < hand.length; i++) {
                 const c = hand[i];
-                if (c.type === 'monster' && c.atk > maxAtk) {
-                    maxAtk = c.atk;
+                if (c.type === 'monster') {
+                    const effAtk = getEffAtk(state, c);
+                    if (effAtk > maxAtk) {
+                        maxAtk = effAtk;
+                    }
                 }
             }
         }
@@ -100,6 +189,13 @@
         }
         if ((action === 'destroy_strongest_enemy' || action === 'debuff_strongest_enemy_atk') && playerHasMonsters) {
             return true;
+        }
+        if (card.effectType === 'destroy_field') {
+            return Boolean(
+                state.activeField &&
+                state.activeField.card &&
+                evaluateFieldScore(state, state.activeField.card) < 0
+            );
         }
         return false;
     }
@@ -196,7 +292,7 @@
                 const posScoreA = a.card.position === 'ATK' ? 1 : 0;
                 const posScoreB = b.card.position === 'ATK' ? 1 : 0;
                 if (posScoreB !== posScoreA) return posScoreB - posScoreA;
-                return b.card.atk - a.card.atk;
+                return getEffAtk(state, b.card) - getEffAtk(state, a.card);
             });
             return npcMonsters[0].slot;
         }
@@ -204,8 +300,12 @@
             const playerMonsters = Rules.getFieldMonsters(state, 'player');
             if (playerMonsters.length === 0) return null;
             playerMonsters.sort((a, b) => {
-                const scoreA = a.card.faceDown ? 1500 : (a.card.position === 'ATK' ? a.card.atk : a.card.def);
-                const scoreB = b.card.faceDown ? 1500 : (b.card.position === 'ATK' ? b.card.atk : b.card.def);
+                const scoreA = a.card.faceDown
+                    ? 1500
+                    : (a.card.position === 'ATK' ? getEffAtk(state, a.card) : getEffDef(state, a.card));
+                const scoreB = b.card.faceDown
+                    ? 1500
+                    : (b.card.position === 'ATK' ? getEffAtk(state, b.card) : getEffDef(state, b.card));
                 return scoreB - scoreA;
             });
             return playerMonsters[0].slot;
@@ -245,6 +345,13 @@
             }
             return true;
         }
+        if (card.effectType === 'destroy_field') {
+            return Boolean(
+                state.activeField &&
+                state.activeField.card &&
+                evaluateFieldScore(state, state.activeField.card) < 0
+            );
+        }
         return false;
     }
 
@@ -263,11 +370,11 @@
         if (!attacker) return null;
 
         if (target) {
-            const targetStat = target.position === 'ATK' ? target.atk : target.def;
+            const targetStat = target.position === 'ATK' ? getEffAtk(state, target) : getEffDef(state, target);
             const elemMatchup = Rules.getElementMatchup
                 ? Rules.getElementMatchup(attacker.element, target.element)
                 : { atkDelta: 0 };
-            const effectiveAttackerAtk = Math.max(0, attacker.atk + (elemMatchup.atkDelta || 0));
+            const effectiveAttackerAtk = Math.max(0, getEffAtk(state, attacker) + (elemMatchup.atkDelta || 0));
             if (effectiveAttackerAtk < targetStat) {
                 return null;
             }
@@ -356,13 +463,14 @@
                 const target = playerMonsters[j];
                 let targetPenalty = 0;
                 let elemBonus = 0;
-                let effectiveAtk = attacker.card.atk;
+                const attackerEffAtk = getEffAtk(state, attacker.card);
+                let effectiveAtk = attackerEffAtk;
 
                 if (!target.card.faceDown) {
                     const matchup = Rules.getElementMatchup
                         ? Rules.getElementMatchup(attacker.card.element, target.card.element)
                         : { status: 'neutral', atkDelta: 0, recoilDamage: 0 };
-                    effectiveAtk = Math.max(0, attacker.card.atk + (matchup.atkDelta || 0));
+                    effectiveAtk = Math.max(0, attackerEffAtk + (matchup.atkDelta || 0));
                     if (matchup.recoilDamage > 0) {
                         if (state.players.npc.lp <= matchup.recoilDamage) {
                             continue;
@@ -386,31 +494,33 @@
                 }
 
                 if (target.card.position === 'ATK') {
-                    if (effectiveAtk > target.card.atk) {
-                        const score = 1000 + (effectiveAtk - target.card.atk) + target.card.atk + battleWinBonus + elemBonus - targetPenalty;
+                    const targetEffAtk = getEffAtk(state, target.card);
+                    if (effectiveAtk > targetEffAtk) {
+                        const score = 1000 + (effectiveAtk - targetEffAtk) + targetEffAtk + battleWinBonus + elemBonus - targetPenalty;
                         if (score > bestScore) {
                             bestScore = score;
                             bestMove = { attackerSlot: attacker.slot, targetSlot: target.slot };
                         }
-                    } else if (effectiveAtk === target.card.atk && npcMonsters.length > 1) {
-                        const score = 200 + target.card.atk + elemBonus - targetPenalty;
+                    } else if (effectiveAtk === targetEffAtk && npcMonsters.length > 1) {
+                        const score = 200 + targetEffAtk + elemBonus - targetPenalty;
                         if (score > bestScore) {
                             bestScore = score;
                             bestMove = { attackerSlot: attacker.slot, targetSlot: target.slot };
                         }
                     }
                 } else if (target.card.faceDown) {
-                    if (attacker.card.atk >= 1500) {
-                        const score = 450 + Math.floor(attacker.card.atk * 0.1);
+                    if (attackerEffAtk >= 1500) {
+                        const score = 450 + Math.floor(attackerEffAtk * 0.1);
                         if (score > bestScore) {
                             bestScore = score;
                             bestMove = { attackerSlot: attacker.slot, targetSlot: target.slot };
                         }
                     }
                 } else {
-                    if (effectiveAtk > target.card.def) {
-                        const pierceBonus = hasPiercing ? (effectiveAtk - target.card.def) : 0;
-                        const score = 500 + target.card.def + pierceBonus + battleWinBonus + elemBonus - targetPenalty;
+                    const targetEffDef = getEffDef(state, target.card);
+                    if (effectiveAtk > targetEffDef) {
+                        const pierceBonus = hasPiercing ? (effectiveAtk - targetEffDef) : 0;
+                        const score = 500 + targetEffDef + pierceBonus + battleWinBonus + elemBonus - targetPenalty;
                         if (score > bestScore) {
                             bestScore = score;
                             bestMove = { attackerSlot: attacker.slot, targetSlot: target.slot };
@@ -436,6 +546,8 @@
         const onAfterSet = callbacks.onAfterSet || function () {};
         const onBeforeSpell = callbacks.onBeforeSpell || null;
         const onAfterSpell = callbacks.onAfterSpell || function () {};
+        const onBeforeField = callbacks.onBeforeField || null;
+        const onAfterField = callbacks.onAfterField || function () {};
         const onBeforeAttack = callbacks.onBeforeAttack || null;
         const onAfterAttack = callbacks.onAfterAttack || null;
         const onNpcTwist = callbacks.onNpcTwist || null;
@@ -483,6 +595,20 @@
             if (isStale() || state.winner) return;
         }
 
+        // 1.5. Ativar Magia de Campo vantajosa (antes de calcular buffs/combate)
+        const fieldChoice = pickBestFieldSpell(state);
+        if (fieldChoice && Rules.activateFieldSpell) {
+            if (onBeforeField) {
+                await onBeforeField(fieldChoice.card);
+                if (isStale() || state.winner) return;
+            }
+            const fieldRes = Rules.activateFieldSpell(state, 'npc', fieldChoice.handIndex);
+            onUpdate();
+            if (fieldRes.ok) onAfterField(fieldRes.card, fieldRes);
+            await delay(650);
+            if (isStale() || state.winner) return;
+        }
+
         // 2. Ativar magias vantajosas
         let spellAction = pickNextSpellAction(state);
         while (spellAction) {
@@ -494,7 +620,7 @@
             }
             const spellRes = Rules.activateSpell(state, 'npc', spellAction.source, spellAction.index, targetSlot);
             onUpdate();
-            if (spellRes.ok) onAfterSpell(spellCard, targetSlot);
+            if (spellRes.ok) onAfterSpell(spellCard, targetSlot, spellRes);
             if (spellRes.ok && spellRes.specialEvents && spellRes.specialEvents.length > 0 && onSpecialEvents) {
                 await onSpecialEvents(spellRes.specialEvents);
                 if (isStale() || state.winner) return;
@@ -510,9 +636,12 @@
         for (let i = 0; i < npcMonsters.length; i++) {
             const m = npcMonsters[i];
             if (m.card.position === 'DEF' && Rules.canChangePosition(state, 'npc', m.slot).ok) {
+                const mAtk = getEffAtk(state, m.card);
                 const canBeatAny = playerMonsters.length === 0 || playerMonsters.some(p => {
-                    if (p.card.faceDown) return m.card.atk >= 1600;
-                    return p.card.position === 'ATK' ? m.card.atk > p.card.atk : m.card.atk > p.card.def;
+                    if (p.card.faceDown) return mAtk >= 1600;
+                    return p.card.position === 'ATK'
+                        ? mAtk > getEffAtk(state, p.card)
+                        : mAtk > getEffDef(state, p.card);
                 });
                 if (canBeatAny) {
                     const posRes = Rules.changeMonsterPosition(state, 'npc', m.slot);
@@ -616,6 +745,8 @@
     root.CardDuel.NpcAI = {
         runNpcTurn,
         pickBestMonsterToSummon,
+        pickBestFieldSpell,
+        evaluateFieldScore,
         pickBestAttack,
         chooseNpcTwistAction,
         chooseNpcTrapToActivate

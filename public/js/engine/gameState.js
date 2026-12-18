@@ -141,6 +141,7 @@
             selectedAttackerSlot: null,
             pendingSpellAction: null,
             inspectedCard: null,
+            activeField: null,
             twist: {
                 available: false,
                 resolvedTurn: 0,

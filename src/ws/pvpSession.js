@@ -68,6 +68,12 @@ export function buildPlayerView(state, viewerKey, Rules, meta = {}) {
         selectedAttackerSlot: null,
         pendingSpellAction: null,
         inspectedCard: null,
+        activeField: state.activeField && state.activeField.card
+            ? {
+                card: cloneCard(state.activeField.card),
+                ownerKey: mapKeyForViewer(state.activeField.ownerKey, viewerKey)
+            }
+            : null,
         twist: {
             available: Boolean(state.twist && state.twist.available),
             resolvedTurn: state.twist ? state.twist.resolvedTurn : 0,
@@ -455,7 +461,35 @@ export function createPvpSession({
                 casterKey: mapKeyForViewer(seatKey, viewerKey),
                 card: spellSnapshot,
                 targetSlot,
+                destroyedField: res.destroyedField
+                    ? {
+                        card: cloneCard(res.destroyedField.card),
+                        ownerKey: mapKeyForViewer(res.destroyedField.ownerKey, viewerKey)
+                    }
+                    : null,
                 specialEvents: mapSpecialEventsForViewer(res.specialEvents, viewerKey)
+            }));
+            return;
+        }
+
+        if (type === 'ACTIVATE_FIELD') {
+            const handIndex = Number(msg.handIndex);
+            const res = Rules.activateFieldSpell(state, seatKey, handIndex);
+            if (!res.ok) {
+                sendToSeat(seatKey, 'ERROR', { error: res.error });
+                return;
+            }
+            syncAll();
+            broadcastVfx(viewerKey => ({
+                kind: 'FIELD',
+                casterKey: mapKeyForViewer(seatKey, viewerKey),
+                card: cloneCard(res.card),
+                replacedField: res.replacedField
+                    ? {
+                        card: cloneCard(res.replacedField.card),
+                        ownerKey: mapKeyForViewer(res.replacedField.ownerKey, viewerKey)
+                    }
+                    : null
             }));
             return;
         }

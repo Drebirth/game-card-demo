@@ -14,7 +14,11 @@ export const CARD_EFFECT_SPECS = {
         buff_atk: { needsTarget: 'ally_monster', requiresValue: true },
         heal_lp: { needsTarget: null, requiresValue: true },
         damage_lp: { needsTarget: null, requiresValue: true },
-        destroy_monster: { needsTarget: 'enemy_monster', requiresValue: false }
+        destroy_monster: { needsTarget: 'enemy_monster', requiresValue: false },
+        destroy_field: { needsTarget: null, requiresValue: false }
+    },
+    field: {
+        field_elemental: { needsTarget: null, requiresValue: true }
     },
     trap: {
         negate_and_destroy: { triggerType: 'on_opponent_attack', requiresValue: false },
@@ -43,7 +47,7 @@ export const MONSTER_SPECIAL_EFFECT_SPECS = {
     }
 };
 
-const VALID_TYPES = new Set(['monster', 'spell', 'trap']);
+const VALID_TYPES = new Set(['monster', 'spell', 'field', 'trap']);
 const VALID_RARITIES = new Set(['common', 'rare', 'epic']);
 export const VALID_ELEMENTS = new Set(['fire', 'water', 'ice', 'air', 'electric', 'light', 'shadow', 'neutral']);
 const CODE_REGEX = /^[a-z0-9_]{3,40}$/;
@@ -64,7 +68,8 @@ function slugifyCardName(name) {
 }
 
 async function generateUniqueCardCode(prisma, type, name) {
-    const prefix = type === 'monster' ? 'm_' : type === 'spell' ? 's_' : 't_';
+    const prefixMap = { monster: 'm_', spell: 's_', field: 'f_', trap: 't_' };
+    const prefix = prefixMap[type] || 'c_';
     const baseSlug = slugifyCardName(name) || 'custom_card';
     const baseCode = (prefix + baseSlug).slice(0, 40);
 
@@ -153,7 +158,7 @@ export function validateCardPayload(body) {
 
     const type = String(body?.type || '').trim();
     if (!VALID_TYPES.has(type)) {
-        return { ok: false, error: 'Tipo inválido. Escolha Monstro, Magia ou Armadilha.' };
+        return { ok: false, error: 'Tipo inválido. Escolha Monstro, Magia, Magia de Campo ou Armadilha.' };
     }
 
     const rarity = String(body?.rarity || 'common').trim();
@@ -233,6 +238,48 @@ export function validateCardPayload(body) {
         const specialCheck = validateMonsterSpecialEffect(body?.specialEffect);
         if (!specialCheck.ok) return specialCheck;
         data.specialEffect = specialCheck.value;
+    } else if (type === 'field') {
+        const rawElement =
+            body?.element === undefined || body?.element === null || String(body.element).trim() === ''
+                ? 'neutral'
+                : String(body.element).trim().toLowerCase();
+        if (!VALID_ELEMENTS.has(rawElement)) {
+            return { ok: false, error: 'Elemento inválido para Magia de Campo.' };
+        }
+        data.element = rawElement;
+
+        const hasSpecialPayload =
+            body?.specialEffect !== undefined &&
+            body?.specialEffect !== null &&
+            body?.specialEffect !== '' &&
+            !(typeof body.specialEffect === 'object' && !body.specialEffect.trigger);
+        if (hasSpecialPayload) {
+            return {
+                ok: false,
+                error: 'Efeitos especiais estão disponíveis apenas para cartas do tipo Monstro.'
+            };
+        }
+
+        const effectType = String(body?.effectType || 'field_elemental').trim() || 'field_elemental';
+        if (!CARD_EFFECT_SPECS.field[effectType]) {
+            return { ok: false, error: 'Selecione um efeito suportado para Magia de Campo.' };
+        }
+        data.effectType = effectType;
+        data.needsTarget = null;
+        data.triggerType = null;
+
+        const rawVal = body?.effectValue ?? body?.value;
+        const effectValue =
+            rawVal === undefined || rawVal === null || rawVal === ''
+                ? (rawElement === 'neutral' ? 200 : 300)
+                : Number(rawVal);
+        if (!Number.isInteger(effectValue) || effectValue < 50 || effectValue > 1500) {
+            return {
+                ok: false,
+                error: 'O bônus da Magia de Campo deve ser um inteiro entre 50 e 1500.'
+            };
+        }
+        data.effectValue = effectValue;
     } else {
         const hasElementPayload =
             body?.element !== undefined &&
@@ -241,7 +288,7 @@ export function validateCardPayload(body) {
         if (hasElementPayload) {
             return {
                 ok: false,
-                error: 'Elementos estão disponíveis apenas para cartas do tipo Monstro.'
+                error: 'Elementos estão disponíveis apenas para Monstros e Magias de Campo.'
             };
         }
 

@@ -643,6 +643,27 @@
             return;
         }
 
+        if (card.type === 'field') {
+            const fieldCheck = Rules.canActivateFieldSpell(state, 'player', handIndex);
+            const activeField = state.activeField && state.activeField.card ? state.activeField.card : null;
+            const replaceNote = activeField
+                ? ` (Substituirá "${activeField.name}", enviando-a ao cemitério.)`
+                : '';
+            openActionModal(
+                card.name,
+                fieldCheck.ok ? card.desc + replaceNote : fieldCheck.error,
+                [
+                    {
+                        label: activeField ? 'Substituir Magia de Campo' : 'Ativar Magia de Campo',
+                        className: 'btn-primary',
+                        disabled: !fieldCheck.ok,
+                        onClick: () => executePlayerFieldSpell(handIndex)
+                    }
+                ]
+            );
+            return;
+        }
+
         if (card.type === 'trap') {
             const setCheck = Rules.canSetSpellOrTrap(state, 'player', handIndex);
             const trapOppLabel = isP2pMode() ? 'o oponente' : 'o NPC';
@@ -738,6 +759,27 @@
         const card = state.players.player.spellTrapZone[slotIndex];
         if (!card) return;
 
+        if (card.type === 'field') {
+            const fieldCheck = Rules.canActivateFieldSpell(state, 'player', handIndex);
+            const activeField = state.activeField && state.activeField.card ? state.activeField.card : null;
+            const replaceNote = activeField
+                ? ` (Substituirá "${activeField.name}", enviando-a ao cemitério.)`
+                : '';
+            openActionModal(
+                card.name,
+                fieldCheck.ok ? card.desc + replaceNote : fieldCheck.error,
+                [
+                    {
+                        label: activeField ? 'Substituir Magia de Campo' : 'Ativar Magia de Campo',
+                        className: 'btn-primary',
+                        disabled: !fieldCheck.ok,
+                        onClick: () => executePlayerFieldSpell(handIndex)
+                    }
+                ]
+            );
+            return;
+        }
+
         if (card.type === 'trap') {
             const readyText = card.setTurn < state.turnNumber
                 ? 'Armadilha pronta! Será oferecida automaticamente se o NPC atacar.'
@@ -766,6 +808,24 @@
                 }
             ]
         );
+    }
+
+    function executePlayerFieldSpell(handIndex) {
+        const { Rules, Renderer, VFX, PvpClient } = getApis();
+        if (!state) return;
+
+        if (isP2pMode()) {
+            state.pendingSpellAction = null;
+            Renderer.render(state);
+            PvpClient.send('ACTIVATE_FIELD', { handIndex });
+            return;
+        }
+
+        const res = Rules.activateFieldSpell(state, 'player', handIndex);
+        Renderer.render(state);
+        if (res.ok && VFX && VFX.playFieldActivate) {
+            VFX.playFieldActivate('player', res.card, res.replacedField);
+        }
     }
 
     async function executePlayerSpell(source, index, targetSlot) {
@@ -797,7 +857,7 @@
             Renderer.render(state);
             syncBattleMusicState();
             if (res.ok) {
-                VFX.playSpellAfter('player', card, targetSlot, state);
+                VFX.playSpellAfter('player', card, targetSlot, state, { destroyedField: res.destroyedField });
                 if (res.specialEvents && res.specialEvents.length > 0) {
                     await playSpecialEventsSequence(res.specialEvents, isStale);
                     if (isStale()) return;
@@ -880,8 +940,9 @@
 
         const { Rules, Renderer } = getApis();
         const cardEl = event.target.closest('.card');
+        const fieldSlotEl = event.target.closest('#arena-field-slot');
         const slotEl = event.target.closest('.zone-slot');
-        const targetNode = cardEl || slotEl;
+        const targetNode = cardEl || fieldSlotEl || slotEl;
 
         if (targetNode) {
             const owner = targetNode.dataset.owner;
@@ -948,6 +1009,10 @@
 
     function getCardFromNode(node) {
         if (!state || !node) return null;
+        if (node.dataset && node.dataset.location === 'field') {
+            const card = state.activeField && state.activeField.card ? state.activeField.card : null;
+            return card ? { owner: state.activeField.ownerKey, location: 'field', index: 0, card } : null;
+        }
         const owner = node.dataset.owner;
         const location = node.dataset.location;
         const index = Number(node.dataset.index);
@@ -969,7 +1034,10 @@
 
     function handleHover(event) {
         if (!state) return;
-        const targetNode = event.target.closest('.card') || event.target.closest('.zone-slot.is-occupied');
+        const targetNode =
+            event.target.closest('.card') ||
+            event.target.closest('#arena-field-slot.is-active') ||
+            event.target.closest('.zone-slot.is-occupied');
         const resolved = getCardFromNode(targetNode);
         if (!resolved) return;
 
@@ -1005,7 +1073,10 @@
 
     function inspectCardFromTap(event) {
         if (!state) return;
-        const targetNode = event.target.closest('.card') || event.target.closest('.zone-slot.is-occupied');
+        const targetNode =
+            event.target.closest('.card') ||
+            event.target.closest('#arena-field-slot.is-active') ||
+            event.target.closest('.zone-slot.is-occupied');
         const resolved = getCardFromNode(targetNode);
         if (!resolved) {
             if (isHiddenDefenseMonster(state.inspectedCard)) {
@@ -1119,8 +1190,13 @@
                 },
                 onBeforeSpell: (spellCard, targetSlot) =>
                     VFX.playSpellBefore('npc', spellCard, targetSlot, isStale, state),
-                onAfterSpell: (spellCard, targetSlot) => {
-                    if (!isStale()) VFX.playSpellAfter('npc', spellCard, targetSlot, state);
+                onAfterSpell: (spellCard, targetSlot, spellRes) => {
+                    if (!isStale()) VFX.playSpellAfter('npc', spellCard, targetSlot, state, { destroyedField: spellRes && spellRes.destroyedField });
+                },
+                onAfterField: (fieldCard, fieldRes) => {
+                    if (!isStale() && VFX.playFieldActivate) {
+                        VFX.playFieldActivate('npc', fieldCard, fieldRes && fieldRes.replacedField);
+                    }
                 },
                 onBeforeAttack: (attackerSlot, targetSlot, trapCard, trapSlot) =>
                     VFX.playAttackBefore('npc', attackerSlot, targetSlot, trapCard, trapSlot, isStale, state),
@@ -1280,9 +1356,13 @@
             } else if (event.kind === 'SPELL') {
                 await VFX.playSpellBefore(event.casterKey, event.card, event.targetSlot, isStale, state);
                 if (isStale()) return;
-                VFX.playSpellAfter(event.casterKey, event.card, event.targetSlot, state);
+                VFX.playSpellAfter(event.casterKey, event.card, event.targetSlot, state, { destroyedField: event.destroyedField });
                 if (event.specialEvents && event.specialEvents.length > 0) {
                     await playSpecialEventsSequence(event.specialEvents, isStale);
+                }
+            } else if (event.kind === 'FIELD' && event.card) {
+                if (VFX.playFieldActivate) {
+                    VFX.playFieldActivate(event.casterKey, event.card, event.replacedField);
                 }
             } else if (event.kind === 'ATTACK') {
                 await VFX.playAttackBefore(

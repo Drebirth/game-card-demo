@@ -7,6 +7,7 @@
     const TYPE_LABELS = {
         monster: 'Monstro',
         spell: 'Magia',
+        field: 'Magia de Campo',
         trap: 'Armadilha'
     };
 
@@ -21,7 +22,11 @@
             { value: 'buff_atk', label: 'Aumentar ATK de aliado (+ATK)', requiresValue: true, defaultVal: 500 },
             { value: 'heal_lp', label: 'Recuperar PV (+PV)', requiresValue: true, defaultVal: 800 },
             { value: 'damage_lp', label: 'Dano direto nos PV inimigos', requiresValue: true, defaultVal: 600 },
-            { value: 'destroy_monster', label: 'Destruir 1 monstro inimigo', requiresValue: false, defaultVal: 0 }
+            { value: 'destroy_monster', label: 'Destruir 1 monstro inimigo', requiresValue: false, defaultVal: 0 },
+            { value: 'destroy_field', label: 'Destruir Magia de Campo ativa', requiresValue: false, defaultVal: 0 }
+        ],
+        field: [
+            { value: 'field_elemental', label: 'Terreno Elemental (+ATK/DEF no elemento e -ATK/DEF no fraco)', requiresValue: true, defaultVal: 300 }
         ],
         trap: [
             { value: 'negate_and_destroy', label: 'Anular ataque e destruir atacante', requiresValue: false, defaultVal: 0 },
@@ -163,6 +168,9 @@
                 payload.specialEffect = null;
             }
         } else {
+            if (type === 'field') {
+                payload.element = document.getElementById('studio-field-element').value || 'neutral';
+            }
             const effectType = document.getElementById('studio-field-effect-type').value;
             const spec = (EFFECT_OPTIONS[type] || []).find(o => o.value === effectType);
             payload.effectType = effectType;
@@ -210,9 +218,10 @@
     function syncTypeFields(preferredEffect = null) {
         const type = document.getElementById('studio-field-type').value;
         const isMonster = type === 'monster';
+        const showElement = isMonster || type === 'field';
 
         document.getElementById('studio-monster-fields').classList.toggle('hidden', !isMonster);
-        document.getElementById('studio-monster-element-field').classList.toggle('hidden', !isMonster);
+        document.getElementById('studio-monster-element-field').classList.toggle('hidden', !showElement);
         document.getElementById('studio-monster-special-fields').classList.toggle('hidden', !isMonster);
         document.getElementById('studio-effect-fields').classList.toggle('hidden', isMonster);
         document.getElementById('studio-field-atk').required = isMonster;
@@ -291,6 +300,14 @@
                 pill.textContent = specialText;
                 body.appendChild(pill);
             }
+        } else if (data.type === 'field') {
+            const elemMeta = getCardsApi().getElementMeta
+                ? getCardsApi().getElementMeta(data.element)
+                : { code: data.element || 'neutral', label: data.element || 'Neutro', icon: '⚪' };
+            const elemPill = document.createElement('div');
+            elemPill.className = `element-pill element-${elemMeta.code}`;
+            elemPill.textContent = `${elemMeta.icon} Campo ${elemMeta.label}`;
+            body.appendChild(elemPill);
         }
 
         const desc = document.createElement('div');
@@ -476,6 +493,14 @@
                     pill.textContent = specialText;
                     body.appendChild(pill);
                 }
+            } else if (card.type === 'field') {
+                const elemMeta = getCardsApi().getElementMeta
+                    ? getCardsApi().getElementMeta(card.element)
+                    : { code: card.element || 'neutral', label: card.element || 'Neutro', icon: '⚪' };
+                const elemPill = document.createElement('div');
+                elemPill.className = `element-pill element-${elemMeta.code}`;
+                elemPill.textContent = `${elemMeta.icon} Campo ${elemMeta.label}`;
+                body.appendChild(elemPill);
             }
 
             const desc = document.createElement('div');

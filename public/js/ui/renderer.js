@@ -7,6 +7,7 @@
     const TYPE_LABELS = {
         monster: 'Monstro',
         spell: 'Magia',
+        field: 'Magia de Campo',
         trap: 'Armadilha'
     };
 
@@ -57,13 +58,14 @@
         return node;
     }
 
-    function appendCardFrontContent(targetEl, card, opts) {
+    function appendCardFrontContent(targetEl, card, opts, state = null) {
         const cardsApi = root.CardDuel.Cards;
+        const Rules = root.CardDuel.Rules;
         const specialMeta = (cardsApi && cardsApi.SPECIAL_EFFECT_META) || null;
         const header = el('div', 'card-header');
         header.appendChild(el('span', 'card-type-dot', TYPE_LABELS[card.type] || card.type));
 
-        if (card.type === 'monster') {
+        if (card.type === 'monster' || card.type === 'field') {
             const badges = el('span', 'card-header-badges');
             const elemMeta = cardsApi && cardsApi.getElementMeta
                 ? cardsApi.getElementMeta(card.element)
@@ -72,7 +74,7 @@
             elemBadge.title = 'Elemento: ' + elemMeta.label;
             badges.appendChild(elemBadge);
 
-            if (card.specialEffect) {
+            if (card.type === 'monster' && card.specialEffect) {
                 const tMeta = specialMeta && specialMeta.triggers[card.specialEffect.trigger];
                 const isActiveShield = card.specialEffect.action === 'shield_once' && !card.shieldUsed && opts.location === 'monster';
                 const spBadge = el(
@@ -85,7 +87,7 @@
                 }
                 badges.appendChild(spBadge);
             }
-            if (opts.location === 'monster') {
+            if (card.type === 'monster' && opts.location === 'monster') {
                 const posBadge = el('span', 'card-pos-badge' + (card.position === 'DEF' ? ' is-def' : ''), card.position);
                 badges.appendChild(posBadge);
             }
@@ -106,18 +108,28 @@
         targetEl.appendChild(el('div', 'card-name', card.name));
 
         if (card.type === 'monster') {
+            const showFieldMod = Boolean(state && opts.location === 'monster' && Rules && Rules.getEffectiveMonsterStats);
+            const eff = showFieldMod
+                ? Rules.getEffectiveMonsterStats(state, card)
+                : { atk: card.atk, def: card.def, fieldMod: { status: 'neutral', atkDelta: 0, defDelta: 0 } };
+            const modStatus = eff.fieldMod ? eff.fieldMod.status : 'neutral';
+            const arrow = modStatus === 'buff' ? '▲' : (modStatus === 'debuff' ? '▼' : '');
+
             const stats = el('div', 'card-stats');
-            const atkSpan = el('span', 'stat-atk');
+            const atkSpan = el('span', 'stat-atk' + (modStatus !== 'neutral' ? ' is-field-' + modStatus : ''));
             atkSpan.appendChild(el('span', 'stat-prefix', 'ATK '));
-            atkSpan.appendChild(document.createTextNode(String(card.atk)));
-            const defSpan = el('span', 'stat-def');
+            atkSpan.appendChild(document.createTextNode(String(eff.atk) + arrow));
+            const defSpan = el('span', 'stat-def' + (modStatus !== 'neutral' ? ' is-field-' + modStatus : ''));
             defSpan.appendChild(el('span', 'stat-prefix', 'DEF '));
-            defSpan.appendChild(document.createTextNode(String(card.def)));
+            defSpan.appendChild(document.createTextNode(String(eff.def) + arrow));
             stats.appendChild(atkSpan);
             stats.appendChild(defSpan);
             targetEl.appendChild(stats);
         } else {
-            targetEl.appendChild(el('div', 'card-short-desc', card.desc));
+            const shortText = card.type === 'field' && cardsApi && cardsApi.formatFieldEffect
+                ? cardsApi.formatFieldEffect(card)
+                : card.desc;
+            targetEl.appendChild(el('div', 'card-short-desc', shortText || card.desc));
         }
     }
 
@@ -134,7 +146,7 @@
         if (opts.isExhausted) cardEl.classList.add('is-exhausted');
     }
 
-    function buildCardElement(card, options) {
+    function buildCardElement(card, options, state = null) {
         const opts = options || {};
         const cardEl = el('div', 'card');
         cardEl.dataset.owner = opts.owner;
@@ -164,7 +176,7 @@
             }
 
             const frontFace = el('div', 'card-front-face');
-            appendCardFrontContent(frontFace, card, opts);
+            appendCardFrontContent(frontFace, card, opts, state);
             cardEl.appendChild(frontFace);
 
             const backFace = el('div', 'card-back-face');
@@ -197,7 +209,7 @@
         if (card.type === 'monster' && card.specialEffect) {
             cardEl.classList.add('card-has-special');
         }
-        appendCardFrontContent(cardEl, card, opts);
+        appendCardFrontContent(cardEl, card, opts, state);
 
         if (isDefenseMonster) {
             const wrap = el('div', 'card-defense-wrap');
@@ -298,7 +310,7 @@
                     isSpellTarget,
                     isReadyAttacker,
                     isExhausted
-                });
+                }, state);
                 slotEl.appendChild(cardNode);
 
                 if (elementMatchup === 'advantage' || elementMatchup === 'disadvantage') {
@@ -377,7 +389,7 @@
                     owner: 'player',
                     location: 'hand',
                     index: i
-                });
+                }, state);
                 playerHandEl.appendChild(cardNode);
             }
         }
@@ -590,9 +602,29 @@
         titleWrap.appendChild(el('div', 'inspector-type', typeText));
 
         if (card.type === 'monster') {
+            const Rules = root.CardDuel.Rules;
+            const isOnField = Boolean(
+                state.players &&
+                (state.players.player.monsterZone.includes(card) || state.players.npc.monsterZone.includes(card))
+            );
+            const eff = isOnField && Rules && Rules.getEffectiveMonsterStats
+                ? Rules.getEffectiveMonsterStats(state, card)
+                : { atk: card.atk, def: card.def, fieldMod: { status: 'neutral', atkDelta: 0, defDelta: 0 } };
+            const mod = eff.fieldMod || { status: 'neutral', atkDelta: 0, defDelta: 0 };
+
             const stats = el('div', 'inspector-stats');
-            stats.appendChild(el('span', 'stat-atk', 'ATK ' + card.atk));
-            stats.appendChild(el('span', 'stat-def', 'DEF ' + card.def));
+            const atkStat = el(
+                'span',
+                'stat-atk' + (mod.status !== 'neutral' ? ' is-field-' + mod.status : ''),
+                mod.atkDelta ? `ATK ${eff.atk} (${mod.atkDelta > 0 ? '+' : ''}${mod.atkDelta})` : `ATK ${card.atk}`
+            );
+            const defStat = el(
+                'span',
+                'stat-def' + (mod.status !== 'neutral' ? ' is-field-' + mod.status : ''),
+                mod.defDelta ? `DEF ${eff.def} (${mod.defDelta > 0 ? '+' : ''}${mod.defDelta})` : `DEF ${card.def}`
+            );
+            stats.appendChild(atkStat);
+            stats.appendChild(defStat);
             titleWrap.appendChild(stats);
         }
 
@@ -621,6 +653,13 @@
                 if (specialText) {
                     wrap.appendChild(el('div', 'inspector-special-box', specialText));
                 }
+            }
+        } else if (card.type === 'field') {
+            const cardsApi = root.CardDuel.Cards;
+            if (cardsApi && cardsApi.getElementMeta) {
+                const elemMeta = cardsApi.getElementMeta(card.element);
+                const summary = cardsApi.formatFieldEffect ? cardsApi.formatFieldEffect(card) : card.desc;
+                wrap.appendChild(el('div', 'inspector-element-box element-' + elemMeta.code, `${summary}`));
             }
         }
 
@@ -696,9 +735,66 @@
         modal.classList.remove('hidden');
     }
 
+    function renderFieldZone(state) {
+        const boardEl = document.querySelector('.arena-board-surface');
+        const fieldEl = document.getElementById('arena-field-slot');
+        const cardsApi = root.CardDuel.Cards;
+        const elemCodes = (cardsApi && cardsApi.ELEMENT_CODES) || ['neutral', 'fire', 'water', 'ice', 'air', 'electric', 'light', 'shadow'];
+
+        if (boardEl) {
+            for (let i = 0; i < elemCodes.length; i++) {
+                boardEl.classList.remove('field-theme-' + elemCodes[i]);
+            }
+        }
+
+        if (!fieldEl) return;
+        fieldEl.innerHTML = '';
+
+        const active = state && state.activeField && state.activeField.card ? state.activeField : null;
+        if (!active) {
+            fieldEl.className = 'arena-field-slot is-empty';
+            fieldEl.dataset.location = 'field';
+            fieldEl.appendChild(el('span', 'field-slot-empty-text', '🌐 Terreno Neutro • Nenhuma Magia de Campo ativa'));
+            return;
+        }
+
+        const card = active.card;
+        const elemMeta = cardsApi && cardsApi.getElementMeta
+            ? cardsApi.getElementMeta(card.element)
+            : { code: card.element || 'neutral', label: card.element || 'Neutro', icon: '⚪' };
+        const ownerLabel = active.ownerKey === 'player'
+            ? 'Seu Campo'
+            : (state.mode === 'p2p' ? state.players.npc.name : 'Campo do NPC');
+        const summary = cardsApi && cardsApi.formatFieldEffect ? cardsApi.formatFieldEffect(card) : card.desc;
+
+        if (boardEl) {
+            boardEl.classList.add('field-theme-' + elemMeta.code);
+        }
+
+        fieldEl.className = `arena-field-slot is-active element-${elemMeta.code}`;
+        fieldEl.dataset.location = 'field';
+
+        if (card.imageUrl) {
+            const art = el('img', 'field-slot-art');
+            art.src = card.imageUrl;
+            art.alt = card.name;
+            fieldEl.appendChild(art);
+        } else {
+            fieldEl.appendChild(el('span', 'field-slot-icon', card.icon || elemMeta.icon || '🌐'));
+        }
+
+        const info = el('div', 'field-slot-info');
+        info.appendChild(el('div', 'field-slot-title', card.name));
+        info.appendChild(el('div', 'field-slot-meta', `${elemMeta.icon} ${elemMeta.label} • ${ownerLabel} • ${summary}`));
+        fieldEl.appendChild(info);
+
+        fieldEl.appendChild(el('span', 'field-slot-badge', 'CAMPO'));
+    }
+
     function render(state) {
         renderHuds(state);
         renderHands(state);
+        renderFieldZone(state);
         renderZone('npc-spell-zone', state, 'npc', 'spellTrap', 'M/A');
         renderZone('npc-monster-zone', state, 'npc', 'monster', 'Monstro');
         renderZone('player-monster-zone', state, 'player', 'monster', 'Monstro');

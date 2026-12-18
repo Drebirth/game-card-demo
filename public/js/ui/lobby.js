@@ -7,6 +7,7 @@
     const TYPE_LABELS = {
         monster: 'Monstro',
         spell: 'Magia',
+        field: 'Magia de Campo',
         trap: 'Armadilha'
     };
 
@@ -174,6 +175,16 @@
                     body.appendChild(pill);
                 }
             } else {
+                if (card.type === 'field') {
+                    const cardsApi = root.CardDuel.Cards;
+                    const elemMeta = cardsApi && cardsApi.getElementMeta
+                        ? cardsApi.getElementMeta(card.element)
+                        : { code: card.element || 'neutral', label: card.element || 'Neutro', icon: '⚪' };
+                    const elemPill = document.createElement('div');
+                    elemPill.className = `element-pill element-${elemMeta.code}`;
+                    elemPill.textContent = `${elemMeta.icon} Campo ${elemMeta.label}`;
+                    body.appendChild(elemPill);
+                }
                 const desc = document.createElement('div');
                 desc.className = 'collection-desc';
                 desc.textContent = card.desc;
@@ -230,6 +241,7 @@
 
         let monsters = 0;
         let spells = 0;
+        let fields = 0;
         let traps = 0;
 
         const cardById = new Map(collectionEntries.map(e => [e.card.id, e.card]));
@@ -241,16 +253,17 @@
             items.push({ card, qty });
             if (card.type === 'monster') monsters += qty;
             else if (card.type === 'spell') spells += qty;
+            else if (card.type === 'field') fields += qty;
             else traps += qty;
         }
 
         items.sort((a, b) => {
-            const order = { monster: 1, spell: 2, trap: 3 };
+            const order = { monster: 1, spell: 2, field: 3, trap: 4 };
             return (order[a.card.type] - order[b.card.type]) || (b.card.atk - a.card.atk);
         });
 
         document.getElementById('deck-breakdown').textContent =
-            `Monstros: ${monsters} • Magias: ${spells} • Armadilhas: ${traps}`;
+            `Monstros: ${monsters} • Magias: ${spells} • Campos: ${fields} • Armadilhas: ${traps}`;
 
         for (const item of items) {
             const li = document.createElement('li');

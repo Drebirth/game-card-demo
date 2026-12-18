@@ -387,12 +387,133 @@ export const SEED_CARDS = [
         trigger_type: 'on_opponent_attack',
         icon: '🌩️',
         description: 'Reduz o ATK do atacante em 1000 no combate.'
+    },
+
+    // 8 Magias de Campo (1 por elemento) + 1 Magia de Remoção de Campo
+    {
+        code: 'f_volcanic_caldera',
+        name: 'Caldeira Vulcânica',
+        type: 'field',
+        rarity: 'rare',
+        element: 'fire',
+        effect_type: 'field_elemental',
+        effect_value: 300,
+        needs_target: null,
+        icon: '🌋',
+        description: 'Campo 🔥: +300 ATK/DEF em Fogo e -200 ATK/DEF em Gelo.'
+    },
+    {
+        code: 'f_ocean_abyss',
+        name: 'Abismo Oceânico',
+        type: 'field',
+        rarity: 'rare',
+        element: 'water',
+        effect_type: 'field_elemental',
+        effect_value: 300,
+        needs_target: null,
+        icon: '🌊',
+        description: 'Campo 💧: +300 ATK/DEF em Água e -200 ATK/DEF em Fogo.'
+    },
+    {
+        code: 'f_cryo_tundra',
+        name: 'Tundra Criogênica',
+        type: 'field',
+        rarity: 'rare',
+        element: 'ice',
+        effect_type: 'field_elemental',
+        effect_value: 300,
+        needs_target: null,
+        icon: '🏔️',
+        description: 'Campo ❄️: +300 ATK/DEF em Gelo e -200 ATK/DEF em Ar.'
+    },
+    {
+        code: 'f_strato_cyclone',
+        name: 'Ciclone Estratosférico',
+        type: 'field',
+        rarity: 'rare',
+        element: 'air',
+        effect_type: 'field_elemental',
+        effect_value: 300,
+        needs_target: null,
+        icon: '🌪️',
+        description: 'Campo 🌪️: +300 ATK/DEF em Ar e -200 ATK/DEF em Eletricidade.'
+    },
+    {
+        code: 'f_voltaic_storm',
+        name: 'Tempestade Voltaica',
+        type: 'field',
+        rarity: 'rare',
+        element: 'electric',
+        effect_type: 'field_elemental',
+        effect_value: 300,
+        needs_target: null,
+        icon: '⛈️',
+        description: 'Campo ⚡: +300 ATK/DEF em Eletricidade e -200 ATK/DEF em Água.'
+    },
+    {
+        code: 'f_photon_sanctuary',
+        name: 'Santuário Fotônico',
+        type: 'field',
+        rarity: 'rare',
+        element: 'light',
+        effect_type: 'field_elemental',
+        effect_value: 300,
+        needs_target: null,
+        icon: '🏛️',
+        description: 'Campo ✨: +300 ATK/DEF em Luz e -200 ATK/DEF em Sombra.'
+    },
+    {
+        code: 'f_umbral_domain',
+        name: 'Domínio Umbral',
+        type: 'field',
+        rarity: 'rare',
+        element: 'shadow',
+        effect_type: 'field_elemental',
+        effect_value: 300,
+        needs_target: null,
+        icon: '🌘',
+        description: 'Campo 🌑: +300 ATK/DEF em Sombra e -200 ATK/DEF em Luz.'
+    },
+    {
+        code: 'f_titanium_coliseum',
+        name: 'Coliseu de Titânio',
+        type: 'field',
+        rarity: 'rare',
+        element: 'neutral',
+        effect_type: 'field_elemental',
+        effect_value: 200,
+        needs_target: null,
+        icon: '🏟️',
+        description: 'Campo ⚪: +200 ATK/DEF em monstros Neutros (sem penalidades).'
+    },
+    {
+        code: 's_field_dispeller',
+        name: 'Dissipador de Campo',
+        type: 'spell',
+        rarity: 'common',
+        effect_type: 'destroy_field',
+        effect_value: 0,
+        needs_target: null,
+        icon: '🌀',
+        description: 'Destrói a Magia de Campo ativa na arena.'
     }
+];
+
+export const FIELD_EXPANSION_CODES = [
+    'f_volcanic_caldera',
+    'f_ocean_abyss',
+    'f_cryo_tundra',
+    'f_strato_cyclone',
+    'f_voltaic_storm',
+    'f_photon_sanctuary',
+    'f_umbral_domain',
+    'f_titanium_coliseum',
+    's_field_dispeller'
 ];
 
 export const SEED_CARD_CODES = SEED_CARDS.map(c => c.code);
 
-// 15 cartas para o deck do NPC Nv. 1 (10 monstros, 3 magias, 2 armadilhas)
+// 17 cartas para o deck do NPC Nv. 1 (10 monstros, 4 magias, 1 campo, 2 armadilhas)
 const NPC_DECK_RECIPE = [
     { code: 'm_cyber_dragon', qty: 1 },
     { code: 'm_alpha_predator', qty: 1 },
@@ -405,11 +526,13 @@ const NPC_DECK_RECIPE = [
     { code: 's_overload', qty: 1 },
     { code: 's_heal_pulse', qty: 1 },
     { code: 's_plasma_bolt', qty: 1 },
+    { code: 's_field_dispeller', qty: 1 },
+    { code: 'f_volcanic_caldera', qty: 1 },
     { code: 't_static_barrier', qty: 1 },
     { code: 't_gravity_field', qty: 1 }
 ];
 
-// 18 cartas para o deck do NPC Nv. 2 (10 monstros, 4 magias, 4 armadilhas)
+// 20 cartas para o deck do NPC Nv. 2 (10 monstros, 5 magias, 1 campo, 4 armadilhas)
 const NPC_PRISM_DECK_RECIPE = [
     { code: 'm_aegis_sentinel', qty: 1 },
     { code: 'm_crystal_colossus', qty: 2 },
@@ -422,13 +545,15 @@ const NPC_PRISM_DECK_RECIPE = [
     { code: 's_nano_repair', qty: 2 },
     { code: 's_short_circuit', qty: 1 },
     { code: 's_overload', qty: 1 },
+    { code: 's_field_dispeller', qty: 1 },
+    { code: 'f_cryo_tundra', qty: 1 },
     { code: 't_mirror_shield', qty: 1 },
     { code: 't_emp_collapse', qty: 1 },
     { code: 't_counter_shock', qty: 1 },
     { code: 't_gravity_field', qty: 1 }
 ];
 
-// 20 cartas para o deck do NPC Nv. 3 (11 monstros, 5 magias, 4 armadilhas)
+// 20 cartas para o deck do NPC Nv. 3 (11 monstros, 5 magias, 1 campo, 3 armadilhas)
 const NPC_OMEGA_DECK_RECIPE = [
     { code: 'm_nova_emperor', qty: 1 },
     { code: 'm_omega_dragon', qty: 1 },
@@ -439,9 +564,11 @@ const NPC_OMEGA_DECK_RECIPE = [
     { code: 'm_prism_valkyrie', qty: 1 },
     { code: 's_max_overload', qty: 2 },
     { code: 's_short_circuit', qty: 1 },
-    { code: 's_solar_flare', qty: 2 },
+    { code: 's_solar_flare', qty: 1 },
+    { code: 's_field_dispeller', qty: 1 },
+    { code: 'f_voltaic_storm', qty: 1 },
     { code: 't_mirror_shield', qty: 1 },
-    { code: 't_reflect_pulse', qty: 2 },
+    { code: 't_reflect_pulse', qty: 1 },
     { code: 't_emp_collapse', qty: 1 }
 ];
 
@@ -539,7 +666,8 @@ export async function seedDatabase(prisma) {
 
         for (const c of SEED_CARDS) {
             const defaultImageUrl = c.image_url || null;
-            const defaultElement = c.type === 'monster' ? (c.element || 'neutral') : null;
+            const supportsElement = c.type === 'monster' || c.type === 'field';
+            const defaultElement = supportsElement ? (c.element || 'neutral') : null;
             const cardData = {
                 name: c.name,
                 type: c.type,
@@ -570,7 +698,7 @@ export async function seedDatabase(prisma) {
             if (defaultImageUrl && (!upserted.imageUrl || !String(upserted.imageUrl).trim())) {
                 patch.imageUrl = defaultImageUrl;
             }
-            if (c.type === 'monster' && (upserted.element === null || upserted.element === undefined)) {
+            if (supportsElement && (upserted.element === null || upserted.element === undefined)) {
                 patch.element = defaultElement;
             }
             if (Object.keys(patch).length > 0) {
@@ -618,6 +746,52 @@ export async function seedDatabase(prisma) {
                 if (npcDeckItems.length > 0) {
                     await tx.npcDeckCard.createMany({ data: npcDeckItems });
                 }
+            } else {
+                // Sincroniza de forma idempotente Magia de Campo + Dissipador em NPCs pré-existentes
+                const npcHasFieldCard = await tx.npcDeckCard.count({
+                    where: {
+                        npcId: npc.id,
+                        card: { type: 'field' }
+                    }
+                });
+                if (npcHasFieldCard === 0) {
+                    const desiredMap = new Map(npcCfg.deckRecipe.map(item => [cardMap.get(item.code), item.qty]));
+                    if (npcCfg.code === 'npc_omega_3') {
+                        for (const reduceCode of ['s_solar_flare', 't_reflect_pulse']) {
+                            const rcId = cardMap.get(reduceCode);
+                            if (rcId) {
+                                await tx.npcDeckCard.updateMany({
+                                    where: { npcId: npc.id, cardId: rcId, quantity: { gte: 2 } },
+                                    data: { quantity: desiredMap.get(rcId) || 1 }
+                                });
+                            }
+                        }
+                    }
+                    for (const item of npcCfg.deckRecipe) {
+                        if (!item.code.startsWith('f_') && item.code !== 's_field_dispeller') continue;
+                        const cId = cardMap.get(item.code);
+                        if (!cId) continue;
+                        await tx.npcDeckCard.upsert({
+                            where: { npcId_cardId: { npcId: npc.id, cardId: cId } },
+                            create: { npcId: npc.id, cardId: cId, quantity: item.qty },
+                            update: {}
+                        });
+                    }
+                }
+            }
+        }
+
+        // Concede 1 cópia das 9 novas cartas (Magias de Campo + Dissipador) aos usuários existentes
+        const existingUsers = await tx.user.findMany({ select: { id: true } });
+        for (const u of existingUsers) {
+            for (const expCode of FIELD_EXPANSION_CODES) {
+                const expCardId = cardMap.get(expCode);
+                if (!expCardId) continue;
+                await tx.playerCard.upsert({
+                    where: { userId_cardId: { userId: u.id, cardId: expCardId } },
+                    create: { userId: u.id, cardId: expCardId, quantity: 1 },
+                    update: {}
+                });
             }
         }
 
@@ -663,6 +837,16 @@ export async function grantStarterPack(tx, userId) {
             where: { userId_cardId: { userId, cardId } },
             create: { userId, cardId, quantity: item.qty },
             update: { quantity: item.qty }
+        });
+    }
+
+    for (const expCode of FIELD_EXPANSION_CODES) {
+        const cardId = cardMap.get(expCode);
+        if (!cardId) continue;
+        await tx.playerCard.upsert({
+            where: { userId_cardId: { userId, cardId } },
+            create: { userId, cardId, quantity: 1 },
+            update: {}
         });
     }
 

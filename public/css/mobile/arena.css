@@ -379,7 +379,7 @@
     order: 2;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-rows: auto auto auto;
+    grid-template-rows: auto auto auto auto;
     align-items: center;
     row-gap: 7px;
     column-gap: 8px;
@@ -390,6 +390,22 @@
     box-shadow: 0 10px 24px rgba(2, 6, 23, 0.55);
 }
 
+#view-arena .arena-field-slot {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    margin-bottom: 0;
+    padding: 5px 9px;
+    gap: 7px;
+}
+
+#view-arena .field-slot-title {
+    font-size: 0.72rem;
+}
+
+#view-arena .field-slot-meta {
+    font-size: 0.64rem;
+}
+
 #view-arena .board-npc,
 #view-arena .board-player {
     display: contents;
@@ -397,13 +413,13 @@
 
 #view-arena .board-npc .board-zones-col {
     grid-column: 1 / -1;
-    grid-row: 1;
+    grid-row: 2;
     gap: 6px;
 }
 
 #view-arena .board-deck-npc {
     grid-column: 1;
-    grid-row: 2;
+    grid-row: 3;
     flex-direction: row;
     justify-content: flex-start;
     padding: 0;
@@ -412,7 +428,7 @@
 #view-arena .mobile-combat-divider {
     display: flex;
     grid-column: 2;
-    grid-row: 2;
+    grid-row: 3;
     align-items: center;
     gap: 6px;
     min-width: 0;
@@ -434,7 +450,7 @@
 
 #view-arena .board-deck-player {
     grid-column: 3;
-    grid-row: 2;
+    grid-row: 3;
     flex-direction: row;
     justify-content: flex-end;
     padding: 0;
@@ -442,7 +458,7 @@
 
 #view-arena .board-player .board-zones-col {
     grid-column: 1 / -1;
-    grid-row: 3;
+    grid-row: 4;
     gap: 6px;
 }
 

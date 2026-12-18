@@ -3459,3 +3459,204 @@ body {
 .arena-mobile-tabs {
     display: none;
 }
+
+/* =========================================================
+   MAGIA DE CAMPO (TERRENO GLOBAL ELEMENTAL)
+   ========================================================= */
+.card-field {
+    border-color: rgba(16, 185, 129, 0.72);
+    background: linear-gradient(155deg, #102a27 0%, #0b1623 65%, #162235 100%);
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.2), inset 0 0 10px rgba(16, 185, 129, 0.12);
+}
+
+.type-field {
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+    border-color: rgba(16, 185, 129, 0.45);
+}
+
+.deck-item-field .deck-item-icon {
+    color: #6ee7b7;
+}
+
+.log-item.log-field {
+    border-left: 3px solid #10b981;
+    background: rgba(16, 185, 129, 0.12);
+    color: #a7f3d0;
+}
+
+.stat-atk.is-field-buff,
+.stat-def.is-field-buff {
+    color: #4ade80 !important;
+    text-shadow: 0 0 8px rgba(74, 222, 128, 0.45);
+}
+
+.stat-atk.is-field-debuff,
+.stat-def.is-field-debuff {
+    color: #fb7185 !important;
+    text-shadow: 0 0 8px rgba(251, 113, 133, 0.45);
+}
+
+.arena-field-slot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 12px;
+    margin-bottom: 10px;
+    border-radius: 10px;
+    border: 1px dashed rgba(148, 163, 184, 0.32);
+    background: rgba(15, 23, 42, 0.58);
+    cursor: pointer;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+}
+
+.arena-field-slot.is-empty {
+    justify-content: center;
+    padding: 5px 10px;
+    cursor: default;
+}
+
+.field-slot-empty-text {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+}
+
+.arena-field-slot.is-active {
+    border-style: solid;
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.22);
+}
+
+.arena-field-slot.is-active:hover {
+    filter: brightness(1.08);
+}
+
+.field-slot-icon {
+    font-size: 1.25rem;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.field-slot-art {
+    width: 30px;
+    height: 30px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    flex-shrink: 0;
+}
+
+.field-slot-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.field-slot-title {
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: #f8fafc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.field-slot-meta {
+    font-size: 0.7rem;
+    color: #cbd5e1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.field-slot-badge {
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid currentColor;
+    flex-shrink: 0;
+}
+
+.arena-field-slot-ghost {
+    position: fixed;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.45);
+    color: #f8fafc;
+    pointer-events: none;
+}
+
+/* Transformação visual da Arena por elemento do campo ativo */
+.arena-board-surface {
+    transition: background 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.arena-board-surface.field-theme-fire {
+    border-color: rgba(249, 115, 22, 0.65);
+    background: radial-gradient(circle at 50% 50%, rgba(249, 115, 22, 0.16), transparent 72%), rgba(18, 16, 26, 0.9);
+    box-shadow: 0 0 28px rgba(249, 115, 22, 0.22), inset 0 0 24px rgba(239, 68, 68, 0.12);
+}
+
+.arena-board-surface.field-theme-water {
+    border-color: rgba(14, 165, 233, 0.65);
+    background: radial-gradient(circle at 50% 50%, rgba(14, 165, 233, 0.18), transparent 72%), rgba(10, 20, 36, 0.9);
+    box-shadow: 0 0 28px rgba(14, 165, 233, 0.22), inset 0 0 24px rgba(56, 189, 248, 0.12);
+}
+
+.arena-board-surface.field-theme-ice {
+    border-color: rgba(103, 232, 249, 0.65);
+    background: radial-gradient(circle at 50% 50%, rgba(103, 232, 249, 0.16), transparent 72%), rgba(12, 24, 38, 0.92);
+    box-shadow: 0 0 28px rgba(103, 232, 249, 0.22), inset 0 0 24px rgba(186, 230, 253, 0.12);
+}
+
+.arena-board-surface.field-theme-air {
+    border-color: rgba(52, 211, 153, 0.65);
+    background: radial-gradient(circle at 50% 50%, rgba(52, 211, 153, 0.16), transparent 72%), rgba(10, 26, 24, 0.9);
+    box-shadow: 0 0 28px rgba(52, 211, 153, 0.22), inset 0 0 24px rgba(74, 222, 128, 0.12);
+}
+
+.arena-board-surface.field-theme-electric {
+    border-color: rgba(250, 204, 21, 0.65);
+    background: radial-gradient(circle at 50% 50%, rgba(250, 204, 21, 0.15), transparent 72%), rgba(18, 22, 32, 0.92);
+    box-shadow: 0 0 28px rgba(250, 204, 21, 0.22), inset 0 0 24px rgba(56, 189, 248, 0.1);
+}
+
+.arena-board-surface.field-theme-light {
+    border-color: rgba(253, 230, 138, 0.7);
+    background: radial-gradient(circle at 50% 50%, rgba(253, 230, 138, 0.16), transparent 72%), rgba(22, 22, 32, 0.9);
+    box-shadow: 0 0 28px rgba(251, 191, 36, 0.24), inset 0 0 24px rgba(255, 255, 255, 0.1);
+}
+
+.arena-board-surface.field-theme-shadow {
+    border-color: rgba(168, 85, 247, 0.68);
+    background: radial-gradient(circle at 50% 50%, rgba(168, 85, 247, 0.18), transparent 72%), rgba(14, 10, 26, 0.94);
+    box-shadow: 0 0 28px rgba(168, 85, 247, 0.26), inset 0 0 24px rgba(88, 28, 135, 0.22);
+}
+
+.arena-board-surface.field-theme-neutral {
+    border-color: rgba(148, 163, 184, 0.6);
+    background: radial-gradient(circle at 50% 50%, rgba(148, 163, 184, 0.14), transparent 72%), rgba(15, 23, 42, 0.92);
+    box-shadow: 0 0 24px rgba(148, 163, 184, 0.2), inset 0 0 20px rgba(56, 189, 248, 0.08);
+}
+
+.vfx-field-wave {
+    position: fixed;
+    border-radius: 16px;
+    border: 2px solid currentColor;
+    pointer-events: none;
+    z-index: 6;
+    animation: vfxFieldWavePulse 620ms ease-out forwards;
+}
+
+@keyframes vfxFieldWavePulse {
+    0%   { opacity: 0.9; transform: scale(0.92); }
+    100% { opacity: 0; transform: scale(1.06); }
+}

@@ -10,7 +10,8 @@ const PRISMA_DIR = path.resolve(__dirname, '../../prisma');
 const TYPE_ORDER = {
     monster: 1,
     spell: 2,
-    trap: 3
+    field: 3,
+    trap: 4
 };
 
 function ensureSqliteDirectory(url) {
@@ -97,7 +98,7 @@ export function mapCard(card) {
         rarity: card.rarity,
         atk: card.atk,
         def: card.def,
-        element: card.type === 'monster' ? (card.element || 'neutral') : null,
+        element: (card.type === 'monster' || card.type === 'field') ? (card.element || 'neutral') : null,
         effectType: card.effectType,
         value: card.effectValue,
         needsTarget: card.needsTarget,

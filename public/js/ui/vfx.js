@@ -7,11 +7,23 @@
     const SPEED_KEY = 'card_duel_vfx_speed';
     let speedMultiplier = readSpeedPref();
 
+    const ELEMENT_COLORS = {
+        fire: '#f97316',
+        water: '#0ea5e9',
+        ice: '#67e8f9',
+        air: '#34d399',
+        electric: '#facc15',
+        light: '#fde68a',
+        shadow: '#a855f7',
+        neutral: '#94a3b8'
+    };
+
     const VARIANT_COLORS = {
         attack: '#fbbf24',
         direct: '#ef4444',
         epic: '#38bdf8',
         spell: '#22d3ee',
+        field: '#38bdf8',
         trap: '#e879f9',
         heal: '#4ade80',
         damage: '#f87171',
@@ -105,6 +117,11 @@
     function getSpellSlotEl(ownerKey, slot) {
         if (!hasDom() || slot === null || slot === undefined) return null;
         return document.querySelector(`#${ownerKey}-spell-zone .zone-slot[data-index="${slot}"]`);
+    }
+
+    function getFieldSlotEl() {
+        if (!hasDom()) return null;
+        return document.getElementById('arena-field-slot');
     }
 
     function getHudEl(ownerKey) {
@@ -860,6 +877,66 @@
         pulseClass(slotEl, 'vfx-slot-set', 480);
     }
 
+    function playFieldActivate(casterKey, fieldCard, replacedField) {
+        if (!hasDom() || !fieldCard) return;
+        const sfx = getSfx();
+        if (sfx) sfx.playSpell();
+
+        const elem = (fieldCard.element || 'neutral').toLowerCase();
+        const color = ELEMENT_COLORS[elem] || ELEMENT_COLORS.neutral;
+        const slotEl = getFieldSlotEl();
+        const boardEl = document.querySelector('.arena-board-surface');
+        const layer = getLayer();
+
+        playBanner(fieldCard, replacedField ? 'CAMPO SUBSTITUÍDO!' : 'MAGIA DE CAMPO!', 'spell', 680);
+        if (slotEl) {
+            pulseClass(slotEl, 'vfx-slot-summon', 620);
+        }
+
+        const pos = getCenter(slotEl || boardEl || getHudEl(casterKey));
+        spawnImpactBurst(pos.x, pos.y, 'spell');
+
+        if (boardEl && layer && typeof boardEl.getBoundingClientRect === 'function') {
+            const bRect = boardEl.getBoundingClientRect();
+            const wave = document.createElement('div');
+            wave.className = `vfx-field-wave element-${elem}`;
+            wave.style.left = `${bRect.left}px`;
+            wave.style.top = `${bRect.top}px`;
+            wave.style.width = `${bRect.width}px`;
+            wave.style.height = `${bRect.height}px`;
+            wave.style.animationDuration = `${scaleMs(620)}ms`;
+            layer.appendChild(wave);
+            registerTimer(() => wave.remove(), scaleMs(660));
+        }
+
+        if (typeof requestAnimationFrame === 'function') {
+            const burst = [];
+            for (let i = 0; i < 24; i++) {
+                const ang = (Math.PI * 2 * i) / 24 + (Math.random() - 0.5) * 0.25;
+                const spd = 120 + Math.random() * 200;
+                const maxLife = 0.36 + Math.random() * 0.24;
+                burst.push({
+                    x: pos.x,
+                    y: pos.y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    drag: 0.93,
+                    gravity: 0,
+                    size: 2.2 + Math.random() * 2.4,
+                    rot: 0,
+                    vRot: 0,
+                    life: maxLife,
+                    maxLife,
+                    color,
+                    shard: false
+                });
+            }
+            addCanvasParticles(burst);
+        }
+
+        spawnFloatingText(pos.x, pos.y - 14, `${fieldCard.icon || '🌐'} ${fieldCard.name}`, 'spell');
+    }
+
     async function playSpellBefore(casterKey, spellCard, targetSlot, isStale, state) {
         const staleCheck = isStale || function () { return false; };
         if (!spellCard || !hasDom()) return;
@@ -875,6 +952,25 @@
                 vis: targetVis,
                 card: targetCard ? { ...targetCard } : null,
                 element: (targetCard && targetCard.element) || detectElementFromSlot(targetSlotEl) || 'neutral'
+            });
+        } else if (spellCard.effectType === 'destroy_field') {
+            const fieldSlotEl = getFieldSlotEl();
+            const fieldCard = state && state.activeField && state.activeField.card ? state.activeField.card : null;
+            const rect = fieldSlotEl && typeof fieldSlotEl.getBoundingClientRect === 'function'
+                ? fieldSlotEl.getBoundingClientRect()
+                : null;
+            const fieldVis = fieldSlotEl
+                ? {
+                    rect,
+                    className: 'arena-field-slot-ghost',
+                    html: fieldSlotEl.innerHTML,
+                    element: (fieldCard && fieldCard.element) || 'neutral'
+                }
+                : null;
+            pendingSpellDestroyCache.set(`${casterKey}:field`, {
+                vis: fieldVis,
+                card: fieldCard ? { ...fieldCard } : null,
+                element: (fieldCard && fieldCard.element) || 'neutral'
             });
         }
 
@@ -895,10 +991,14 @@
             const targetPos = getCenter(getMonsterSlotEl(oppKey, targetSlot));
             spawnBeam(casterPos.x, casterPos.y, targetPos.x, targetPos.y, 'spell', 320);
             await wait(320);
+        } else if (spellCard.effectType === 'destroy_field') {
+            const targetPos = getCenter(getFieldSlotEl() || document.querySelector('.arena-board-surface'));
+            spawnBeam(casterPos.x, casterPos.y, targetPos.x, targetPos.y, 'spell', 320);
+            await wait(320);
         }
     }
 
-    function playSpellAfter(casterKey, spellCard, targetSlot, state) {
+    function playSpellAfter(casterKey, spellCard, targetSlot, state, extra = {}) {
         if (!spellCard || !hasDom()) return;
         const oppKey = getOpponentKey(casterKey);
         const sfx = getSfx();
@@ -953,6 +1053,23 @@
             playElementalDestroy(destroyVis, elem, pos);
             spawnImpactBurst(pos.x, pos.y, 'destroy');
             spawnFloatingText(pos.x, pos.y - 14, 'DESTRUÍDO!', 'destroy');
+            shakeArena();
+        } else if (spellCard.effectType === 'destroy_field') {
+            const cacheKey = `${casterKey}:field`;
+            const cached = pendingSpellDestroyCache.get(cacheKey);
+            pendingSpellDestroyCache.delete(cacheKey);
+
+            if (sfx) sfx.playShatter();
+            const fieldSlotEl = getFieldSlotEl();
+            const pos = cached && cached.vis && cached.vis.rect
+                ? getRectCenter(cached.vis.rect)
+                : getCenter(fieldSlotEl);
+            const destroyedCard = (extra && extra.destroyedField && extra.destroyedField.card) || (cached && cached.card) || null;
+            const elem = (destroyedCard && destroyedCard.element) || (cached && cached.element) || 'neutral';
+            const destroyVis = cached && cached.vis && cached.vis.rect ? cached.vis : null;
+            playElementalDestroy(destroyVis, elem, pos);
+            spawnImpactBurst(pos.x, pos.y, 'destroy');
+            spawnFloatingText(pos.x, pos.y - 14, 'CAMPO DESTRUÍDO!', 'destroy');
             shakeArena();
         }
     }
@@ -1615,6 +1732,7 @@
         clearAll,
         playSummonEffect,
         playSetEffect,
+        playFieldActivate,
         playSpellBefore,
         playSpellAfter,
         playAttackBefore,

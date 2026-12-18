@@ -49,6 +49,57 @@
         return { status: 'neutral', atkDelta: 0, recoilDamage: 0 };
     }
 
+    const FIELD_WEAK_TARGET_MAP = {
+        fire: 'ice',
+        ice: 'air',
+        air: 'electric',
+        electric: 'water',
+        water: 'fire',
+        light: 'shadow',
+        shadow: 'light'
+    };
+
+    function getFieldDebuffValue(fieldElement, buffVal) {
+        const el = normalizeElement(fieldElement);
+        if (el === 'neutral') return 0;
+        return buffVal === 300 ? 200 : Math.max(50, Math.round((buffVal * 2) / 3));
+    }
+
+    function getFieldModifierForMonster(state, monster) {
+        if (!state || !state.activeField || !state.activeField.card || !monster || monster.type !== 'monster') {
+            return { atkDelta: 0, defDelta: 0, status: 'neutral', fieldElement: null };
+        }
+        const fieldCard = state.activeField.card;
+        const fieldElem = normalizeElement(fieldCard.element);
+        const monsterElem = normalizeElement(monster.element);
+        const buffVal = Number(fieldCard.value) > 0
+            ? Number(fieldCard.value)
+            : (fieldElem === 'neutral' ? 200 : 300);
+
+        if (monsterElem === fieldElem) {
+            return { atkDelta: buffVal, defDelta: buffVal, status: 'buff', fieldElement: fieldElem };
+        }
+
+        if (FIELD_WEAK_TARGET_MAP[fieldElem] === monsterElem) {
+            const debuffVal = getFieldDebuffValue(fieldElem, buffVal);
+            return { atkDelta: -debuffVal, defDelta: -debuffVal, status: 'debuff', fieldElement: fieldElem };
+        }
+
+        return { atkDelta: 0, defDelta: 0, status: 'neutral', fieldElement: fieldElem };
+    }
+
+    function getEffectiveMonsterStats(state, monster) {
+        if (!monster) {
+            return { atk: 0, def: 0, fieldMod: { atkDelta: 0, defDelta: 0, status: 'neutral', fieldElement: null } };
+        }
+        const fieldMod = getFieldModifierForMonster(state, monster);
+        return {
+            atk: Math.max(0, (monster.atk || 0) + fieldMod.atkDelta),
+            def: Math.max(0, (monster.def || 0) + fieldMod.defDelta),
+            fieldMod
+        };
+    }
+
     function getStateApi() {
         return root.CardDuel.State;
     }
@@ -449,8 +500,72 @@
         if (card.needsTarget === 'enemy_monster' && getFieldMonsters(state, oppKey).length === 0) {
             return { ok: false, error: 'O oponente não tem monstros no campo.' };
         }
+        if (card.effectType === 'destroy_field' && (!state.activeField || !state.activeField.card)) {
+            return { ok: false, error: 'Não há nenhuma Magia de Campo ativa na arena.' };
+        }
 
         return { ok: true, card };
+    }
+
+    function canActivateFieldSpell(state, playerKey, handIndex) {
+        const { PHASES } = getStateApi();
+        if (state.winner) return { ok: false, error: 'O duelo já terminou.' };
+        if (state.activePlayer !== playerKey) return { ok: false, error: 'Não é o seu turno.' };
+        if (state.phase !== PHASES.MAIN) return { ok: false, error: 'Magias de Campo só podem ser ativadas na Fase Principal.' };
+
+        const player = state.players[playerKey];
+        const card = player && player.hand ? player.hand[handIndex] : null;
+        if (!card) return { ok: false, error: 'Carta não encontrada na mão.' };
+        if (card.type !== 'field') return { ok: false, error: 'Esta carta não é uma Magia de Campo.' };
+
+        return { ok: true, card };
+    }
+
+    function activateFieldSpell(state, playerKey, handIndex) {
+        const check = canActivateFieldSpell(state, playerKey, handIndex);
+        if (!check.ok) return check;
+
+        const { addLog } = getStateApi();
+        const player = state.players[playerKey];
+        const [card] = player.hand.splice(handIndex, 1);
+        card.faceDown = false;
+
+        let replacedField = null;
+        if (state.activeField && state.activeField.card) {
+            const prevOwner = state.players[state.activeField.ownerKey];
+            const prevCard = state.activeField.card;
+            if (prevOwner && Array.isArray(prevOwner.graveyard)) {
+                prevOwner.graveyard.push(prevCard);
+            }
+            replacedField = {
+                card: prevCard,
+                ownerKey: state.activeField.ownerKey
+            };
+        }
+
+        state.activeField = {
+            card,
+            ownerKey: playerKey
+        };
+        state.pendingSpellAction = null;
+
+        const label = actorLabel(playerKey, state);
+        const elemLabel = ELEMENT_LABELS[normalizeElement(card.element)] || 'Neutro';
+        const suffix = replacedField
+            ? ` (substituiu "${replacedField.card.name}", que foi ao cemitério)`
+            : '';
+        addLog(
+            state,
+            `🌐 ${label} ativou a Magia de Campo ${card.name} [${elemLabel}]${suffix}!`,
+            'field'
+        );
+
+        return {
+            ok: true,
+            card,
+            ownerKey: playerKey,
+            replacedField
+        };
     }
 
     function activateSpell(state, playerKey, source, index, targetSlot = null) {
@@ -488,6 +603,7 @@
 
         const label = actorLabel(playerKey, state);
         const specialEvents = [];
+        let destroyedField = null;
 
         if (card.effectType === 'buff_atk') {
             targetMonster.atk += card.value;
@@ -525,12 +641,29 @@
                     'spell'
                 );
             }
+        } else if (card.effectType === 'destroy_field' && state.activeField && state.activeField.card) {
+            const oldFieldCard = state.activeField.card;
+            const oldFieldOwnerKey = state.activeField.ownerKey;
+            const fieldOwner = state.players[oldFieldOwnerKey];
+            if (fieldOwner && Array.isArray(fieldOwner.graveyard)) {
+                fieldOwner.graveyard.push(oldFieldCard);
+            }
+            destroyedField = {
+                card: oldFieldCard,
+                ownerKey: oldFieldOwnerKey
+            };
+            state.activeField = null;
+            addLog(
+                state,
+                `🌀 ${label} ativou ${card.name} e destruiu a Magia de Campo ${oldFieldCard.name}!`,
+                'spell'
+            );
         }
 
         state.pendingSpellAction = null;
         checkGameOver(state);
 
-        return { ok: true, card, specialEvents };
+        return { ok: true, card, specialEvents, destroyedField };
     }
 
     function canEnterBattlePhase(state, playerKey) {
@@ -617,14 +750,16 @@
         const attackerLabel = actorLabel(attackerKey, state);
         const defenderLabel = actorLabel(defenderKey, state);
         const target = targetSlot !== null ? defenderOwner.monsterZone[targetSlot] : null;
+        const initialAttackerEff = getEffectiveMonsterStats(state, attacker);
+        const initialTargetEff = target ? getEffectiveMonsterStats(state, target) : null;
 
         let attackLog;
         if (!target) {
-            attackLog = `${attackerLabel}: ${attacker.name} (ATK ${attacker.atk}) lançou um ataque direto!`;
+            attackLog = `${attackerLabel}: ${attacker.name} (ATK ${initialAttackerEff.atk}) lançou um ataque direto!`;
         } else if (target.faceDown) {
-            attackLog = `${attackerLabel}: ${attacker.name} (ATK ${attacker.atk}) atacou um monstro em Defesa virado para baixo!`;
+            attackLog = `${attackerLabel}: ${attacker.name} (ATK ${initialAttackerEff.atk}) atacou um monstro em Defesa virado para baixo!`;
         } else {
-            attackLog = `${attackerLabel}: ${attacker.name} (ATK ${attacker.atk}) atacou ${target.name} (${target.position === 'ATK' ? 'ATK ' + target.atk : 'DEF ' + target.def})!`;
+            attackLog = `${attackerLabel}: ${attacker.name} (ATK ${initialAttackerEff.atk}) atacou ${target.name} (${target.position === 'ATK' ? 'ATK ' + initialTargetEff.atk : 'DEF ' + initialTargetEff.def})!`;
         }
         addLog(state, attackLog, 'combat');
 
@@ -686,10 +821,11 @@
 
         // Ataque direto
         if (!target) {
-            defenderOwner.lp = Math.max(0, defenderOwner.lp - attacker.atk);
+            const directAtk = getEffectiveMonsterStats(state, attacker).atk;
+            defenderOwner.lp = Math.max(0, defenderOwner.lp - directAtk);
             addLog(
                 state,
-                `${defenderLabel} recebeu ${attacker.atk} de dano direto (${defenderOwner.lp} PV restantes).`,
+                `${defenderLabel} recebeu ${directAtk} de dano direto (${defenderOwner.lp} PV restantes).`,
                 'combat'
             );
             checkGameOver(state);
@@ -699,7 +835,8 @@
         // Revela monstro em Defesa virado para baixo ao entrar em combate
         if (target.faceDown) {
             target.faceDown = false;
-            addLog(state, `${defenderLabel} revelou ${target.name} (DEF ${target.def})!`, 'combat');
+            const revealedTargetEff = getEffectiveMonsterStats(state, target);
+            addLog(state, `${defenderLabel} revelou ${target.name} (DEF ${revealedTargetEff.def})!`, 'combat');
 
             if (isSpecialEffectMatch(target, 'on_summon') && !target.specialEffectTriggered) {
                 target.specialEffectTriggered = true;
@@ -715,9 +852,11 @@
             }
         }
 
-        // Modificador elemental durante o cálculo do combate
+        // Modificador elemental + terreno ativo durante o cálculo do combate
+        const attackerEff = getEffectiveMonsterStats(state, attacker);
+        const targetEff = getEffectiveMonsterStats(state, target);
         const elemMatchup = getElementMatchup(attacker.element, target.element);
-        const effectiveAtk = Math.max(0, attacker.atk + elemMatchup.atkDelta);
+        const effectiveAtk = Math.max(0, attackerEff.atk + elemMatchup.atkDelta);
         const attackerElemName = ELEMENT_LABELS[normalizeElement(attacker.element)];
         const targetElemName = ELEMENT_LABELS[normalizeElement(target.element)];
 
@@ -739,8 +878,8 @@
         // Combate ATK vs ATK ou ATK vs DEF
         let defenseRecoil = 0;
         if (target.position === 'ATK') {
-            if (effectiveAtk > target.atk) {
-                const diff = effectiveAtk - target.atk;
+            if (effectiveAtk > targetEff.atk) {
+                const diff = effectiveAtk - targetEff.atk;
                 const dRes = tryDestroyMonster(state, defenderKey, targetSlot, specialEvents, 0);
                 defenderOwner.lp = Math.max(0, defenderOwner.lp - diff);
                 addLog(
@@ -758,8 +897,8 @@
                 ) {
                     executeMonsterSpecialEffect(state, attackerKey, attacker, 'on_battle_win', attackerSlot, specialEvents, 0);
                 }
-            } else if (effectiveAtk < target.atk) {
-                const diff = target.atk - effectiveAtk;
+            } else if (effectiveAtk < targetEff.atk) {
+                const diff = targetEff.atk - effectiveAtk;
                 const aRes = tryDestroyMonster(state, attackerKey, attackerSlot, specialEvents, 0);
                 attackerOwner.lp = Math.max(0, attackerOwner.lp - diff);
                 addLog(
@@ -795,7 +934,7 @@
                 }
             }
         } else {
-            if (effectiveAtk > target.def) {
+            if (effectiveAtk > targetEff.def) {
                 const dRes = tryDestroyMonster(state, defenderKey, targetSlot, specialEvents, 0);
                 addLog(
                     state,
@@ -805,7 +944,7 @@
                     'combat'
                 );
                 if (hasPassiveEffect(attacker, 'piercing') && !state.winner) {
-                    const pierceDmg = effectiveAtk - target.def;
+                    const pierceDmg = effectiveAtk - targetEff.def;
                     defenderOwner.lp = Math.max(0, defenderOwner.lp - pierceDmg);
                     addLog(
                         state,
@@ -830,8 +969,8 @@
                 ) {
                     executeMonsterSpecialEffect(state, attackerKey, attacker, 'on_battle_win', attackerSlot, specialEvents, 0);
                 }
-            } else if (effectiveAtk < target.def) {
-                const recoil = target.def - effectiveAtk;
+            } else if (effectiveAtk < targetEff.def) {
+                const recoil = targetEff.def - effectiveAtk;
                 defenseRecoil = recoil;
                 attackerOwner.lp = Math.max(0, attackerOwner.lp - recoil);
                 addLog(
@@ -842,7 +981,7 @@
             } else {
                 addLog(
                     state,
-                    `Empate contra Defesa (${target.def}): nenhum monstro destruído.`,
+                    `Empate contra Defesa (${targetEff.def}): nenhum monstro destruído.`,
                     'combat'
                 );
             }
@@ -1102,8 +1241,12 @@
             let score = 0;
             if (card.type === 'monster') {
                 score = (card.atk || 0) + (card.def || 0) * 0.4;
+            } else if (card.type === 'field') {
+                score = 1750;
             } else if (card.effectType === 'destroy_monster' || card.effectType === 'negate_and_destroy') {
                 score = 2200;
+            } else if (card.effectType === 'destroy_field') {
+                score = 1600;
             } else if (card.effectType === 'reflect_damage') {
                 score = 1800 + (card.value || 0);
             } else {
@@ -1151,8 +1294,10 @@
         if (monsters.length === 0) return null;
 
         monsters.sort((a, b) => {
-            if (b.card.atk !== a.card.atk) return b.card.atk - a.card.atk;
-            if (b.card.def !== a.card.def) return b.card.def - a.card.def;
+            const effA = getEffectiveMonsterStats(state, a.card);
+            const effB = getEffectiveMonsterStats(state, b.card);
+            if (effB.atk !== effA.atk) return effB.atk - effA.atk;
+            if (effB.def !== effA.def) return effB.def - effA.def;
             return a.slot - b.slot;
         });
 
@@ -1331,6 +1476,8 @@
 
     root.CardDuel.Rules = {
         getElementMatchup,
+        getFieldModifierForMonster,
+        getEffectiveMonsterStats,
         findEmptySlot,
         getFieldMonsters,
         hasPassiveEffect,
@@ -1343,6 +1490,8 @@
         setSpellOrTrap,
         canActivateSpell,
         activateSpell,
+        canActivateFieldSpell,
+        activateFieldSpell,
         canEnterBattlePhase,
         enterBattlePhase,
         getReadyTraps,

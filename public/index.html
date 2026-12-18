@@ -4,27 +4,27 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Card Duel // Arena Neon</title>
-    <link rel="stylesheet" href="css/styles.css?v=20261218b" />
+    <link rel="stylesheet" href="css/styles.css?v=20261218c" />
     <link rel="stylesheet" href="css/mobile/base.css?v=20261218" media="(max-width: 900px)" />
     <link rel="stylesheet" href="css/mobile/auth.css?v=20261218" media="(max-width: 900px)" />
     <link rel="stylesheet" href="css/mobile/lobby.css?v=20261218" media="(max-width: 900px)" />
     <link rel="stylesheet" href="css/mobile/card-studio.css?v=20261218" media="(max-width: 900px)" />
-    <link rel="stylesheet" href="css/mobile/arena.css?v=20261218" media="(max-width: 900px)" />
+    <link rel="stylesheet" href="css/mobile/arena.css?v=20261218c" media="(max-width: 900px)" />
     <link rel="stylesheet" href="css/mobile/modals.css?v=20261218" media="(max-width: 900px)" />
-    <script defer src="js/data/cards.js?v=20261218"></script>
+    <script defer src="js/data/cards.js?v=20261218c"></script>
     <script defer src="js/api.js?v=20261218"></script>
-    <script defer src="js/engine/gameState.js?v=20261218"></script>
-    <script defer src="js/engine/rules.js?v=20261218"></script>
-    <script defer src="js/engine/npcAI.js?v=20261218"></script>
+    <script defer src="js/engine/gameState.js?v=20261218c"></script>
+    <script defer src="js/engine/rules.js?v=20261218c"></script>
+    <script defer src="js/engine/npcAI.js?v=20261218c"></script>
     <script defer src="js/ui/sfx.js?v=20261218"></script>
     <script defer src="js/ui/bgm.js?v=20261218"></script>
     <script defer src="js/ui/elementalDestroyVfx.js?v=20261218b"></script>
-    <script defer src="js/ui/vfx.js?v=20261218b"></script>
-    <script defer src="js/ui/renderer.js?v=20261218"></script>
-    <script defer src="js/ui/lobby.js?v=20261218"></script>
-    <script defer src="js/ui/cardStudio.js?v=20261218"></script>
+    <script defer src="js/ui/vfx.js?v=20261218c"></script>
+    <script defer src="js/ui/renderer.js?v=20261218c"></script>
+    <script defer src="js/ui/lobby.js?v=20261218c"></script>
+    <script defer src="js/ui/cardStudio.js?v=20261218c"></script>
     <script defer src="js/net/pvpClient.js?v=20261218"></script>
-    <script defer src="js/main.js?v=20261218b"></script>
+    <script defer src="js/main.js?v=20261218c"></script>
 </head>
 <body>
     <!-- Tela 1: Login / Cadastro -->
@@ -98,6 +98,7 @@
                             <button class="filter-btn is-active" data-filter="all" type="button">Todas</button>
                             <button class="filter-btn" data-filter="monster" type="button">Monstros</button>
                             <button class="filter-btn" data-filter="spell" type="button">Magias</button>
+                            <button class="filter-btn" data-filter="field" type="button">Campos</button>
                             <button class="filter-btn" data-filter="trap" type="button">Armadilhas</button>
                         </div>
                     </div>
@@ -164,6 +165,7 @@
                         <button class="filter-btn is-active" data-type="all" type="button">Todas</button>
                         <button class="filter-btn" data-type="monster" type="button">Monstros</button>
                         <button class="filter-btn" data-type="spell" type="button">Magias</button>
+                        <button class="filter-btn" data-type="field" type="button">Campos</button>
                         <button class="filter-btn" data-type="trap" type="button">Armadilhas</button>
                     </div>
                     <select id="studio-rarity-filter" class="studio-input studio-select" aria-label="Filtrar por raridade">
@@ -194,6 +196,7 @@
                             <select id="studio-field-type">
                                 <option value="monster">Monstro</option>
                                 <option value="spell">Magia</option>
+                                <option value="field">Magia de Campo</option>
                                 <option value="trap">Armadilha</option>
                             </select>
                         </div>
@@ -367,6 +370,9 @@
 
                 <!-- Tabuleiro Central 2x5 Unificado -->
                 <div class="arena-board-surface">
+                    <!-- Slot Único de Magia de Campo -->
+                    <div id="arena-field-slot" class="arena-field-slot is-empty" data-location="field" role="button" tabindex="0" aria-label="Zona de Magia de Campo"></div>
+
                     <!-- Zonas do NPC -->
                     <div class="board-half board-npc">
                         <div class="board-deck-col board-deck-npc">

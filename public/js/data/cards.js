@@ -77,6 +77,25 @@
         return ELEMENTS_META[code] || ELEMENTS_META.neutral;
     }
 
+    function getFieldWeakElement(fieldElement) {
+        const meta = getElementMeta(fieldElement);
+        return (meta.strongAgainst && meta.strongAgainst[0]) || null;
+    }
+
+    function formatFieldEffect(card) {
+        if (!card || card.type !== 'field') return '';
+        const fieldElem = card.element || 'neutral';
+        const elemMeta = getElementMeta(fieldElem);
+        const buffVal = Number(card.value) > 0 ? Number(card.value) : (fieldElem === 'neutral' ? 200 : 300);
+        const weakCode = getFieldWeakElement(fieldElem);
+        if (!weakCode || fieldElem === 'neutral') {
+            return `${elemMeta.icon} +${buffVal} ATK/DEF em ${elemMeta.label}`;
+        }
+        const weakMeta = getElementMeta(weakCode);
+        const debuffVal = buffVal === 300 ? 200 : Math.max(50, Math.round((buffVal * 2) / 3));
+        return `${elemMeta.icon} +${buffVal} ${elemMeta.label} • ${weakMeta.icon} -${debuffVal} ${weakMeta.label}`;
+    }
+
     const MONSTER_POOL = [
         {
             id: 'm_cyber_dragon',
@@ -445,7 +464,7 @@
             name: template.name,
             type: template.type,
             rarity: template.rarity || 'common',
-            element: template.type === 'monster' ? (template.element || 'neutral') : null,
+            element: (template.type === 'monster' || template.type === 'field') ? (template.element || 'neutral') : null,
             icon: template.icon || '✦',
             imageUrl: template.imageUrl || null,
             desc: template.desc
@@ -463,6 +482,12 @@
             instance.effectType = template.effectType;
             instance.value = template.value;
             instance.needsTarget = template.needsTarget;
+        } else if (template.type === 'field') {
+            instance.effectType = template.effectType || 'field_elemental';
+            instance.value = Number(template.value) > 0
+                ? Number(template.value)
+                : ((instance.element || 'neutral') === 'neutral' ? 200 : 300);
+            instance.needsTarget = null;
         } else if (template.type === 'trap') {
             instance.trigger = template.trigger;
             instance.effectType = template.effectType;
@@ -493,6 +518,8 @@
         ELEMENT_CODES,
         ELEMENTS_META,
         getElementMeta,
+        getFieldWeakElement,
+        formatFieldEffect,
         MONSTER_POOL,
         SPELL_POOL,
         TRAP_POOL,
