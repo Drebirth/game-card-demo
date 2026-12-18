@@ -22,13 +22,16 @@ Fornecer ilustrações oficiais no estilo **TCG Cyberpunk / Arena Neon** geradas
   - Cartas oficiais **já existentes no banco** recebem o `imageUrl` padrão **apenas se estiverem com `imageUrl` nulo ou vazio** (`!upserted.imageUrl || !String(upserted.imageUrl).trim()`).
   - Cartas cuja imagem foi alterada manualmente via **Estúdio de Cartas** (`PUT /api/cards/:id`) são **preservadas** intactas em execuções futuras de `npm run seed` ou reinicializações do servidor.
 
-### 3. Cobertura Atual do Catálogo Oficial (27 / 30)
+### 3. Cobertura Atual do Catálogo Oficial (27 / 39)
 - **Cartas já ilustradas (27)**:
   - **Monstros (17/17 — 100%)**: `m_cyber_dragon`, `m_alpha_predator`, `m_digital_phoenix`, `m_plasma_knight`, `m_shadow_blade`, `m_photon_mage`, `m_optic_sentinel`, `m_swift_drone`, `m_titanium_golem`, `m_neon_guardian`, `m_quantum_titan`, `m_omega_dragon`, `m_voltaic_specter`, `m_crystal_colossus`, `m_prism_valkyrie`, `m_aegis_sentinel`, `m_nova_emperor`.
-  - **Magias (7/7 — 100%)**: `s_overload`, `s_heal_pulse`, `s_plasma_bolt`, `s_short_circuit`, `s_max_overload`, `s_nano_repair`, `s_solar_flare`.
+  - **Magias (7/8)**: `s_overload`, `s_heal_pulse`, `s_plasma_bolt`, `s_short_circuit`, `s_max_overload`, `s_nano_repair`, `s_solar_flare`.
   - **Armadilhas (3/6)**: `t_mirror_shield`, `t_static_barrier`, `t_counter_shock`.
-- **Cartas aguardando lote final (3)** *(mantêm fallback para `icon` até geração complementar após reset de cota)*:
+- **Cartas aguardando lote final de armadilhas (3)** *(mantêm fallback para `icon` até geração complementar)*:
   - **Armadilhas (3)**: `t_gravity_field`, `t_reflect_pulse`, `t_emp_collapse`.
+- **Expansão Magia de Campo pendente de integração (9)** *(4/9 aprovadas via Nano Banana aguardando lote completo + 5/9 aguardando reset de cota; ver [pendencia_artes_magia_de_campo.md](file:///c:/Users/Danie/Estudos/JS/Projetos/Card-Game-Demo/Funcionalidades/Cartas%20e%20Deck/pendencia_artes_magia_de_campo.md))*:
+  - **Campos Elementais (0/8 integradas; 4 aprovadas)**: `f_volcanic_caldera` (aprovada), `f_ocean_abyss` (aprovada), `f_cryo_tundra` (aprovada), `f_strato_cyclone` (aprovada), `f_voltaic_storm` (pendente), `f_photon_sanctuary` (pendente), `f_umbral_domain` (pendente), `f_titanium_coliseum` (pendente).
+  - **Magia de Remoção de Campo (0/1)**: `s_field_dispeller` (pendente).
 
 ---
 
