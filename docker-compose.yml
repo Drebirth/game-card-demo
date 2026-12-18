@@ -3,7 +3,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    pull_policy: build
     container_name: card-duel
     restart: unless-stopped
     extra_hosts:

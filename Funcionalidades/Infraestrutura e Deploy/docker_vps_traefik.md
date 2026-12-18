@@ -53,12 +53,12 @@ docker compose up -d --build
 ```
 
 ### Deploy Automático via GitHub Actions + Hostinger (`.github/workflows/main.yml`)
-- `docker-compose.yml` e `docker-compose.local.yml` definem `pull_policy: build` no serviço `card-duel` para garantir que o `docker compose up -d` sempre reconstrua a imagem a partir do `Dockerfile` em vez de reutilizar uma imagem antiga em cache.
+- `docker-compose.yml` **não** define `pull_policy: build`, pois o Docker Manager da Hostinger realiza o build completo no clone temporário e, em seguida, executa o deploy em `/docker/card-game-demo` contendo apenas `docker-compose.yml`, `Dockerfile` e `.env` (sem o restante do código-fonte). Já `docker-compose.local.yml` mantém `pull_policy: build` para uso local.
 - Em `push` ou `pull_request` para a branch `main` (e manualmente via `workflow_dispatch`), o workflow valida a sintaxe (`docker compose -f ./docker-compose.yml config --quiet`) e o build (`docker compose -f ./docker-compose.yml build`).
-- Em `push` na `main` ou acionamento manual (`workflow_dispatch`), realiza o deploy na VPS Hostinger com `hostinger/deploy-on-vps@v2` (`project-name: ${{ vars.HOSTINGER_PROJECT_NAME || 'card-duel' }}`, `docker-compose-path: docker-compose.yml`).
+- Em `push` na `main` ou acionamento manual (`workflow_dispatch`), realiza o deploy na VPS Hostinger com `hostinger/deploy-on-vps@v2` (`project-name: card-game-demo`, `docker-compose-path: docker-compose.yml`).
 - Configurações necessárias no repositório do GitHub:
   - **Secrets** (*Settings → Secrets and variables → Actions → Repository secrets*): `HOSTINGER_API_KEY`.
-  - **Variables** (*Settings → Secrets and variables → Actions → Variables*): `HOSTINGER_VM_ID` e, opcionalmente, `HOSTINGER_PROJECT_NAME` (padrão `card-duel`; configure se o projeto existente no Docker Manager da Hostinger tiver outro nome).
+  - **Variables** (*Settings → Secrets and variables → Actions → Variables*): `HOSTINGER_VM_ID`.
 
 ### Backup do Banco PostgreSQL
 ```bash
