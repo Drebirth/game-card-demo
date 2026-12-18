@@ -31,5 +31,5 @@ jobs:
         with:
           api-key: ${{ secrets.HOSTINGER_API_KEY }}
           virtual-machine: ${{ vars.HOSTINGER_VM_ID }}
-          project-name: ${{ vars.HOSTINGER_PROJECT_NAME || 'card-duel' }}
+          project-name: card-game-demo
           docker-compose-path: docker-compose.yml
