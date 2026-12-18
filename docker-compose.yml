@@ -6,14 +6,15 @@ services:
     pull_policy: build
     container_name: card-duel
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       NODE_ENV: production
       PORT: ${PORT:-3000}
-      DATABASE_URL: ${DATABASE_URL:-file:../data/card_duel.db}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://Drebirth:troque-a-senha@host.docker.internal:5432/Game_Card}
       JWT_SECRET: ${JWT_SECRET:-troque-este-segredo-em-producao}
       DEFAULT_ADMIN_PASSWORD: ${DEFAULT_ADMIN_PASSWORD:-Discipline@1}
     volumes:
-      - ./data:/app/data
       - ./public/audio:/app/public/audio
     labels:
       - "traefik.enable=true"

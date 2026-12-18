@@ -1,11 +1,4 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { PrismaClient } from '@prisma/client';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const PRISMA_DIR = path.resolve(__dirname, '../../prisma');
 
 const TYPE_ORDER = {
     monster: 1,
@@ -14,41 +7,26 @@ const TYPE_ORDER = {
     trap: 4
 };
 
-function ensureSqliteDirectory(url) {
-    if (!url || !url.startsWith('file:')) return;
-    const rawPath = url.slice(5).split('?')[0];
-    if (!rawPath || rawPath === ':memory:') return;
-    const resolved = path.isAbsolute(rawPath)
-        ? rawPath
-        : path.resolve(PRISMA_DIR, rawPath);
-    fs.mkdirSync(path.dirname(resolved), { recursive: true });
+function validatePostgresUrl(url) {
+    const value = typeof url === 'string' ? url.trim() : '';
+    if (!value) {
+        throw new Error('DATABASE_URL não configurada. Defina uma URL PostgreSQL (postgresql://...).');
+    }
+    if (!value.startsWith('postgresql://') && !value.startsWith('postgres://')) {
+        throw new Error('DATABASE_URL inválida para PostgreSQL. Use o formato postgresql://usuario:senha@host:5432/banco.');
+    }
+    return value;
 }
 
 export function createPrismaClient(databaseUrl) {
-    if (databaseUrl) {
-        if (databaseUrl === ':memory:') {
-            return new PrismaClient({
-                datasources: { db: { url: 'file::memory:?cache=shared' } }
-            });
-        }
-        const normalizedUrl = databaseUrl.startsWith('file:')
-            ? databaseUrl
-            : `file:${path.resolve(databaseUrl)}`;
-        ensureSqliteDirectory(normalizedUrl);
+    if (databaseUrl !== undefined) {
+        const normalizedUrl = validatePostgresUrl(databaseUrl);
         return new PrismaClient({
             datasources: { db: { url: normalizedUrl } }
         });
     }
 
-    if (!process.env.DATABASE_URL) {
-        const fallbackUrl = `file:${path.resolve('./data/card_duel.db')}`;
-        ensureSqliteDirectory(fallbackUrl);
-        return new PrismaClient({
-            datasources: { db: { url: fallbackUrl } }
-        });
-    }
-
-    ensureSqliteDirectory(process.env.DATABASE_URL);
+    validatePostgresUrl(process.env.DATABASE_URL);
     return new PrismaClient();
 }
 

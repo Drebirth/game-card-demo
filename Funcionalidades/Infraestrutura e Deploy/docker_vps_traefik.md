@@ -1,7 +1,7 @@
 # Empacotamento Docker para VPS com Traefik
 
 ## Objetivo
-Encapsular o **Card Duel (Arena Neon)** em uma imagem Docker multi-stage pronta para produção na VPS com **Traefik** (HTTPS automático + proxy transparente de WebSocket `/ws`), garantindo persistência segura do banco SQLite e das faixas opcionais de áudio fora do container.
+Encapsular o **Card Duel (Arena Neon)** em uma imagem Docker multi-stage pronta para produção na VPS com **Traefik** (HTTPS automático + proxy transparente de WebSocket `/ws`), conectando ao banco **PostgreSQL** do host e garantindo persistência das faixas opcionais de áudio fora do container.
 
 ---
 
@@ -12,18 +12,18 @@ Encapsular o **Card Duel (Arena Neon)** em uma imagem Docker multi-stage pronta 
 - **Stage 2 (`runtime`)**: baseado em `node:22-bookworm-slim` com `openssl` e `ca-certificates` para o Prisma ORM v6, instala as dependências do servidor, gera o `PrismaClient`, copia `src/`, `prisma/`, `public/` (já com `public/admin/`), e configura o `HEALTHCHECK` nativo via `node` + `fetch` em `GET /api/health`.
 
 ### 2. Entrypoint Seguro (`docker/entrypoint.sh`)
-- Cria os diretórios `/app/data` e `/app/public/audio` caso não existam.
-- Executa `npx prisma db push --skip-generate` (sem flags destrutivas) para inicializar ou atualizar o schema do SQLite no volume montado sem apagar usuários, cartas, decks ou histórico existentes.
+- Cria o diretório `/app/public/audio` caso não exista.
+- Executa `npx prisma db push --skip-generate` (sem flags destrutivas) para sincronizar o schema PostgreSQL sem apagar usuários, cartas, decks ou histórico existentes.
 - Inicia o processo Node com `exec node src/server.js`, preservando sinais `SIGTERM`/`SIGINT` para o shutdown gracioso (fechando conexões HTTP/WebSocket e Prisma).
 - O startup de `src/server.js` executa automaticamente `seedDatabase(prisma)` de forma idempotente (30 cartas, 3 NPCs, roles `player`/`admin` e usuário `Admin` padrão se ainda não existir).
 
-### 3. Persistência via Bind Mount
-- `./data:/app/data`: mantém `card_duel.db` (e arquivos `-wal` / `-shm`) fora do container.
+### 3. Persistência via Bind Mount e Banco PostgreSQL
+- O banco de dados é mantido no **PostgreSQL** nativo do host da VPS (`Game_Card` em produção), acessado pelo container via `extra_hosts: ["host.docker.internal:host-gateway"]` (`DATABASE_URL=postgresql://...@host.docker.internal:5432/Game_Card`).
 - `./public/audio:/app/public/audio`: permite enviar músicas `.mp3`/`.ogg` personalizadas direto na pasta da VPS sem precisar rebuildar a imagem.
 
 ### 4. Integração Traefik (`docker-compose.yml`) e Variáveis de Ambiente
 - Não depende de arquivo `.env`: todas as configurações são injetadas diretamente pelas variáveis de ambiente da VPS (ou painel/Portainer/alias de shell) via seção `environment:` e interpolação no `docker-compose.yml`:
-  - `PORT` (padrão `3000`), `DATABASE_URL` (padrão `file:../data/card_duel.db`), `JWT_SECRET`, `DEFAULT_ADMIN_PASSWORD`.
+  - `PORT` (padrão `3000`), `DATABASE_URL` (padrão `postgresql://Drebirth:troque-a-senha@host.docker.internal:5432/Game_Card`), `JWT_SECRET`, `DEFAULT_ADMIN_PASSWORD`.
   - Traefik: `APP_DOMAIN`, `TRAEFIK_NETWORK` (padrão `traefik`), `TRAEFIK_ENTRYPOINT` (padrão `websecure`), `TRAEFIK_CERT_RESOLVER` (padrão `letsencrypt`).
 - Conecta o serviço `card-duel` à rede externa configurada em `TRAEFIK_NETWORK`.
 - Roteia o domínio `APP_DOMAIN` via entrypoint `TRAEFIK_ENTRYPOINT` com TLS via `TRAEFIK_CERT_RESOLVER` para a porta interna `3000`, atendendo HTTP, API REST, `/admin` e WebSocket `wss://<APP_DOMAIN>/ws`.
@@ -60,10 +60,9 @@ docker compose up -d --build
   - **Secrets** (*Settings → Secrets and variables → Actions → Repository secrets*): `HOSTINGER_API_KEY`.
   - **Variables** (*Settings → Secrets and variables → Actions → Variables*): `HOSTINGER_VM_ID` e, opcionalmente, `HOSTINGER_PROJECT_NAME` (padrão `card-duel`; configure se o projeto existente no Docker Manager da Hostinger tiver outro nome).
 
-### Backup do Banco SQLite
-Com o container parado (ou usando `.backup` do `sqlite3` por conta do modo WAL):
+### Backup do Banco PostgreSQL
 ```bash
-cp data/card_duel.db data/card_duel.db.bak
+pg_dump -h 127.0.0.1 -U Drebirth -d Game_Card -F c -f backup_game_card.dump
 ```
 
 ### Teste Local sem Traefik
@@ -89,6 +88,6 @@ Acesse `http://localhost:3000` (e `http://localhost:3000/admin`).
 
 ## Critérios de Verificação
 1. `node --check src/app.js` sem erros.
-2. `GET /api/health` retornando HTTP `200` com `{ status: "ok", uptime }` quando conectado ao SQLite.
+2. `GET /api/health` retornando HTTP `200` com `{ status: "ok", uptime }` quando conectado ao PostgreSQL.
 3. Validação da sintaxe dos arquivos Compose (`docker compose -f docker-compose.yml config` e `docker compose -f docker-compose.local.yml config`).
-4. Integridade do banco principal `data/card_duel.db` preservada.
+4. Integridade do banco PostgreSQL `Game_Card` (produção) e `Game_Card_Dev` (desenvolvimento) preservada.

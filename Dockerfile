@@ -8,7 +8,7 @@ RUN npm ci || npm install
 COPY admin/ ./
 RUN npm run build
 
-# Stage 2: Runtime do Servidor (Express + WebSocket + Prisma/SQLite)
+# Stage 2: Runtime do Servidor (Express + WebSocket + Prisma/PostgreSQL)
 FROM node:22-bookworm-slim AS runtime
 
 WORKDIR /app
@@ -30,11 +30,10 @@ COPY docker/entrypoint.sh /app/docker/entrypoint.sh
 
 RUN sed -i 's/\r$//' /app/docker/entrypoint.sh \
     && chmod +x /app/docker/entrypoint.sh \
-    && mkdir -p /app/data /app/public/audio
+    && mkdir -p /app/public/audio
 
 ENV NODE_ENV=production \
-    PORT=3000 \
-    DATABASE_URL=file:../data/card_duel.db
+    PORT=3000
 
 EXPOSE 3000
 

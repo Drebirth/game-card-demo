@@ -1,7 +1,7 @@
 {
   "name": "card-game-demo",
   "version": "1.0.0",
-  "description": "Jogo web de cartas 1v1 com autenticacao, colecao, deck builder, Prisma ORM e SQLite",
+  "description": "Jogo web de cartas 1v1 com autenticacao, colecao, deck builder, Prisma ORM e PostgreSQL",
   "type": "module",
   "main": "src/server.js",
   "scripts": {

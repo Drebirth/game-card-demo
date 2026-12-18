@@ -8,11 +8,6 @@ const PORT = Number(process.env.PORT) || 3000;
 
 async function start() {
     const prisma = createPrismaClient();
-    try {
-        await prisma.$queryRawUnsafe('PRAGMA journal_mode = WAL;');
-    } catch {
-        // Ignora caso PRAGMA nao se aplique ao ambiente
-    }
     await seedDatabase(prisma);
 
     const app = createApp(prisma);
