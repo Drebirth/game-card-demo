@@ -905,7 +905,18 @@
         const attackerLpLoss = preSnapshot && state
             ? (preSnapshot.lp[attackerKey] || 0) - state.players[attackerKey].lp
             : 0;
-        const isRecoilBlock = !isDirect && !targetDestroyed && !attackerDestroyed && attackerLpLoss > 0;
+        const isRecoilBlock = result && typeof result.defenseRecoil === 'number'
+            ? result.defenseRecoil > 0
+            : (!isDirect && !targetDestroyed && !attackerDestroyed && attackerLpLoss > 0);
+
+        if (result && result.elemental) {
+            if (result.elemental.status === 'advantage') {
+                spawnFloatingText(p1.x, p1.y - 26, '▲ VANTAGEM +300!', 'buff');
+            } else if (result.elemental.status === 'disadvantage') {
+                spawnFloatingText(p1.x, p1.y - 26, '▼ FRAQUEZA -300! (-300 PV)', 'destroy');
+                spawnImpactBurst(p1.x, p1.y, 'destroy');
+            }
+        }
 
         if (isRecoilBlock) {
             if (sfx) sfx.playShieldBlock();

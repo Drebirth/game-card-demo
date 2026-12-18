@@ -150,12 +150,20 @@
             body.appendChild(title);
 
             if (card.type === 'monster') {
+                const cardsApi = root.CardDuel.Cards;
+                const elemMeta = cardsApi && cardsApi.getElementMeta
+                    ? cardsApi.getElementMeta(card.element)
+                    : { code: card.element || 'neutral', label: card.element || 'Neutro', icon: '⚪' };
+                const elemPill = document.createElement('div');
+                elemPill.className = `element-pill element-${elemMeta.code}`;
+                elemPill.textContent = `${elemMeta.icon} ${elemMeta.label}`;
+                body.appendChild(elemPill);
+
                 const stats = document.createElement('div');
                 stats.className = 'collection-stats';
                 stats.innerHTML = `<span class="stat-atk">ATK ${card.atk}</span><span class="stat-def">DEF ${card.def}</span>`;
                 body.appendChild(stats);
 
-                const cardsApi = root.CardDuel.Cards;
                 const specialText = card.specialEffect && cardsApi && cardsApi.formatSpecialEffect
                     ? cardsApi.formatSpecialEffect(card.specialEffect)
                     : null;

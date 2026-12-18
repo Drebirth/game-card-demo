@@ -146,6 +146,7 @@
         if (type === 'monster') {
             payload.atk = Number(document.getElementById('studio-field-atk').value) || 0;
             payload.def = Number(document.getElementById('studio-field-def').value) || 0;
+            payload.element = document.getElementById('studio-field-element').value || 'neutral';
 
             const specialTrigger = document.getElementById('studio-field-special-trigger').value;
             if (specialTrigger) {
@@ -211,6 +212,7 @@
         const isMonster = type === 'monster';
 
         document.getElementById('studio-monster-fields').classList.toggle('hidden', !isMonster);
+        document.getElementById('studio-monster-element-field').classList.toggle('hidden', !isMonster);
         document.getElementById('studio-monster-special-fields').classList.toggle('hidden', !isMonster);
         document.getElementById('studio-effect-fields').classList.toggle('hidden', isMonster);
         document.getElementById('studio-field-atk').required = isMonster;
@@ -267,6 +269,14 @@
         body.appendChild(title);
 
         if (data.type === 'monster') {
+            const elemMeta = getCardsApi().getElementMeta
+                ? getCardsApi().getElementMeta(data.element)
+                : { code: data.element || 'neutral', label: data.element || 'Neutro', icon: '⚪' };
+            const elemPill = document.createElement('div');
+            elemPill.className = `element-pill element-${elemMeta.code}`;
+            elemPill.textContent = `${elemMeta.icon} ${elemMeta.label}`;
+            body.appendChild(elemPill);
+
             const stats = document.createElement('div');
             stats.className = 'collection-stats';
             stats.innerHTML = `<span class="stat-atk">ATK ${data.atk}</span><span class="stat-def">DEF ${data.def}</span>`;
@@ -306,6 +316,7 @@
         document.getElementById('studio-field-icon').value = '⚔️';
         document.getElementById('studio-field-atk').value = '1500';
         document.getElementById('studio-field-def').value = '1200';
+        document.getElementById('studio-field-element').value = 'neutral';
         document.getElementById('studio-field-special-trigger').value = '';
         syncSpecialTriggerFields();
         document.getElementById('studio-field-effect-value').value = '500';
@@ -331,6 +342,7 @@
         document.getElementById('studio-field-icon').value = card.icon || '✦';
         document.getElementById('studio-field-atk').value = String(card.atk ?? 0);
         document.getElementById('studio-field-def').value = String(card.def ?? 0);
+        document.getElementById('studio-field-element').value = card.element || 'neutral';
         document.getElementById('studio-field-image-url').value = card.imageUrl || '';
         document.getElementById('studio-field-desc').value = card.desc || '';
 
@@ -442,6 +454,14 @@
             body.appendChild(codeEl);
 
             if (card.type === 'monster') {
+                const elemMeta = getCardsApi().getElementMeta
+                    ? getCardsApi().getElementMeta(card.element)
+                    : { code: card.element || 'neutral', label: card.element || 'Neutro', icon: '⚪' };
+                const elemPill = document.createElement('div');
+                elemPill.className = `element-pill element-${elemMeta.code}`;
+                elemPill.textContent = `${elemMeta.icon} ${elemMeta.label}`;
+                body.appendChild(elemPill);
+
                 const stats = document.createElement('div');
                 stats.className = 'collection-stats';
                 stats.innerHTML = `<span class="stat-atk">ATK ${card.atk}</span><span class="stat-def">DEF ${card.def}</span>`;

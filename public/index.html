@@ -4,26 +4,26 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Card Duel // Arena Neon</title>
-    <link rel="stylesheet" href="css/styles.css?v=20261217" />
-    <link rel="stylesheet" href="css/mobile/base.css?v=20261217" media="(max-width: 900px)" />
-    <link rel="stylesheet" href="css/mobile/auth.css?v=20261217" media="(max-width: 900px)" />
-    <link rel="stylesheet" href="css/mobile/lobby.css?v=20261217" media="(max-width: 900px)" />
-    <link rel="stylesheet" href="css/mobile/card-studio.css?v=20261217" media="(max-width: 900px)" />
-    <link rel="stylesheet" href="css/mobile/arena.css?v=20261217" media="(max-width: 900px)" />
-    <link rel="stylesheet" href="css/mobile/modals.css?v=20261217" media="(max-width: 900px)" />
-    <script defer src="js/data/cards.js?v=20261217"></script>
-    <script defer src="js/api.js?v=20261217"></script>
-    <script defer src="js/engine/gameState.js?v=20261217-2"></script>
-    <script defer src="js/engine/rules.js?v=20261217-2"></script>
-    <script defer src="js/engine/npcAI.js?v=20261217"></script>
-    <script defer src="js/ui/sfx.js?v=20261217"></script>
-    <script defer src="js/ui/bgm.js?v=20261217"></script>
-    <script defer src="js/ui/vfx.js?v=20261217"></script>
-    <script defer src="js/ui/renderer.js?v=20261217"></script>
-    <script defer src="js/ui/lobby.js?v=20261217"></script>
-    <script defer src="js/ui/cardStudio.js?v=20261217"></script>
-    <script defer src="js/net/pvpClient.js?v=20261217"></script>
-    <script defer src="js/main.js?v=20261217"></script>
+    <link rel="stylesheet" href="css/styles.css?v=20261218" />
+    <link rel="stylesheet" href="css/mobile/base.css?v=20261218" media="(max-width: 900px)" />
+    <link rel="stylesheet" href="css/mobile/auth.css?v=20261218" media="(max-width: 900px)" />
+    <link rel="stylesheet" href="css/mobile/lobby.css?v=20261218" media="(max-width: 900px)" />
+    <link rel="stylesheet" href="css/mobile/card-studio.css?v=20261218" media="(max-width: 900px)" />
+    <link rel="stylesheet" href="css/mobile/arena.css?v=20261218" media="(max-width: 900px)" />
+    <link rel="stylesheet" href="css/mobile/modals.css?v=20261218" media="(max-width: 900px)" />
+    <script defer src="js/data/cards.js?v=20261218"></script>
+    <script defer src="js/api.js?v=20261218"></script>
+    <script defer src="js/engine/gameState.js?v=20261218"></script>
+    <script defer src="js/engine/rules.js?v=20261218"></script>
+    <script defer src="js/engine/npcAI.js?v=20261218"></script>
+    <script defer src="js/ui/sfx.js?v=20261218"></script>
+    <script defer src="js/ui/bgm.js?v=20261218"></script>
+    <script defer src="js/ui/vfx.js?v=20261218"></script>
+    <script defer src="js/ui/renderer.js?v=20261218"></script>
+    <script defer src="js/ui/lobby.js?v=20261218"></script>
+    <script defer src="js/ui/cardStudio.js?v=20261218"></script>
+    <script defer src="js/net/pvpClient.js?v=20261218"></script>
+    <script defer src="js/main.js?v=20261218"></script>
 </head>
 <body>
     <!-- Tela 1: Login / Cadastro -->
@@ -226,6 +226,20 @@
                             <label for="studio-field-def">DEF (0–5000)</label>
                             <input id="studio-field-def" type="number" min="0" max="5000" step="50" value="1200" />
                         </div>
+                    </div>
+
+                    <div id="studio-monster-element-field" class="form-field">
+                        <label for="studio-field-element">Elemento</label>
+                        <select id="studio-field-element">
+                            <option value="neutral">⚪ Neutro</option>
+                            <option value="fire">🔥 Fogo (Forte vs Gelo • Fraco vs Água)</option>
+                            <option value="water">💧 Água (Forte vs Fogo • Fraco vs Eletricidade)</option>
+                            <option value="ice">❄️ Gelo (Forte vs Ar • Fraco vs Fogo)</option>
+                            <option value="air">🌪️ Ar (Forte vs Eletricidade • Fraco vs Gelo)</option>
+                            <option value="electric">⚡ Eletricidade (Forte vs Água • Fraco vs Ar)</option>
+                            <option value="light">✨ Luz (Vantagem ao atacar Sombra)</option>
+                            <option value="shadow">🌑 Sombra (Vantagem ao atacar Luz)</option>
+                        </select>
                     </div>
 
                     <div id="studio-monster-special-fields" class="studio-special-box">

@@ -4,6 +4,79 @@
     const root = typeof window !== 'undefined' ? window : globalThis;
     root.CardDuel = root.CardDuel || {};
 
+    const ELEMENT_CODES = ['neutral', 'fire', 'water', 'ice', 'air', 'electric', 'light', 'shadow'];
+
+    const ELEMENTS_META = {
+        fire: {
+            code: 'fire',
+            label: 'Fogo',
+            icon: '🔥',
+            color: '#f97316',
+            strongAgainst: ['ice'],
+            weakAgainst: ['water']
+        },
+        water: {
+            code: 'water',
+            label: 'Água',
+            icon: '💧',
+            color: '#0ea5e9',
+            strongAgainst: ['fire'],
+            weakAgainst: ['electric']
+        },
+        ice: {
+            code: 'ice',
+            label: 'Gelo',
+            icon: '❄️',
+            color: '#67e8f9',
+            strongAgainst: ['air'],
+            weakAgainst: ['fire']
+        },
+        air: {
+            code: 'air',
+            label: 'Ar',
+            icon: '🌪️',
+            color: '#34d399',
+            strongAgainst: ['electric'],
+            weakAgainst: ['ice']
+        },
+        electric: {
+            code: 'electric',
+            label: 'Eletricidade',
+            icon: '⚡',
+            color: '#facc15',
+            strongAgainst: ['water'],
+            weakAgainst: ['air']
+        },
+        light: {
+            code: 'light',
+            label: 'Luz',
+            icon: '✨',
+            color: '#fde68a',
+            strongAgainst: ['shadow'],
+            weakAgainst: ['shadow']
+        },
+        shadow: {
+            code: 'shadow',
+            label: 'Sombra',
+            icon: '🌑',
+            color: '#c084fc',
+            strongAgainst: ['light'],
+            weakAgainst: ['light']
+        },
+        neutral: {
+            code: 'neutral',
+            label: 'Neutro',
+            icon: '⚪',
+            color: '#94a3b8',
+            strongAgainst: [],
+            weakAgainst: []
+        }
+    };
+
+    function getElementMeta(code) {
+        return ELEMENTS_META[code] || ELEMENTS_META.neutral;
+    }
+
     const MONSTER_POOL = [
         {
             id: 'm_cyber_dragon',
@@ -11,6 +84,7 @@
             type: 'monster',
             atk: 2100,
             def: 1600,
+            element: 'fire',
             icon: '🐉',
             desc: 'Ataque de plasma de alta potência.'
         },
@@ -20,6 +94,7 @@
             type: 'monster',
             atk: 2000,
             def: 1200,
+            element: 'air',
             icon: '🐺',
             desc: 'Caçador ágil focado em ataque.'
         },
@@ -29,6 +104,7 @@
             type: 'monster',
             atk: 1900,
             def: 1300,
+            element: 'fire',
             icon: '🔥',
             desc: 'Asas de energia solar concentrada.'
         },
@@ -38,6 +114,7 @@
             type: 'monster',
             atk: 1800,
             def: 1400,
+            element: 'electric',
             icon: '⚔️',
             desc: 'Guerreiro equilibrado de linha de frente.'
         },
@@ -47,6 +124,7 @@
             type: 'monster',
             atk: 1700,
             def: 1100,
+            element: 'shadow',
             icon: '🗡️',
             desc: 'Ataques rápidos e precisos.'
         },
@@ -56,6 +134,7 @@
             type: 'monster',
             atk: 1600,
             def: 1500,
+            element: 'light',
             icon: '✨',
             desc: 'Equilíbrio entre ataque e defesa.'
         },
@@ -65,6 +144,7 @@
             type: 'monster',
             atk: 1400,
             def: 1800,
+            element: 'neutral',
             icon: '👁️',
             desc: 'Unidade tática de contenção.'
         },
@@ -74,6 +154,7 @@
             type: 'monster',
             atk: 1300,
             def: 900,
+            element: 'air',
             icon: '🛸',
             desc: 'Unidade leve de reconhecimento.'
         },
@@ -83,6 +164,7 @@
             type: 'monster',
             atk: 1200,
             def: 2200,
+            element: 'neutral',
             icon: '🛡️',
             desc: 'Blindagem pesada de alta defesa.'
         },
@@ -92,6 +174,7 @@
             type: 'monster',
             atk: 1000,
             def: 2000,
+            element: 'water',
             icon: '💠',
             desc: 'Barreira viva da arena.'
         }
@@ -362,6 +445,7 @@
             name: template.name,
             type: template.type,
             rarity: template.rarity || 'common',
+            element: template.type === 'monster' ? (template.element || 'neutral') : null,
             icon: template.icon || '✦',
             imageUrl: template.imageUrl || null,
             desc: template.desc
@@ -406,6 +490,9 @@
     }
 
     root.CardDuel.Cards = {
+        ELEMENT_CODES,
+        ELEMENTS_META,
+        getElementMeta,
         MONSTER_POOL,
         SPELL_POOL,
         TRAP_POOL,

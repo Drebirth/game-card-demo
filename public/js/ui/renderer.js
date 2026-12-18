@@ -65,6 +65,13 @@
 
         if (card.type === 'monster') {
             const badges = el('span', 'card-header-badges');
+            const elemMeta = cardsApi && cardsApi.getElementMeta
+                ? cardsApi.getElementMeta(card.element)
+                : { code: card.element || 'neutral', label: card.element || 'Neutro', icon: '⚪' };
+            const elemBadge = el('span', 'card-element-badge element-' + elemMeta.code, elemMeta.icon);
+            elemBadge.title = 'Elemento: ' + elemMeta.label;
+            badges.appendChild(elemBadge);
+
             if (card.specialEffect) {
                 const tMeta = specialMeta && specialMeta.triggers[card.specialEffect.trigger];
                 const isActiveShield = card.specialEffect.action === 'shield_once' && !card.shieldUsed && opts.location === 'monster';
@@ -116,7 +123,12 @@
 
     function applyCardStateClasses(cardEl, opts) {
         if (opts.isSelected) cardEl.classList.add('is-selected');
-        if (opts.isTargetable) cardEl.classList.add('is-targetable');
+        if (opts.isTargetable) {
+            cardEl.classList.add('is-targetable');
+            if (opts.elementMatchup === 'advantage' || opts.elementMatchup === 'disadvantage') {
+                cardEl.classList.add('is-elem-' + opts.elementMatchup);
+            }
+        }
         if (opts.isSpellTarget) cardEl.classList.add('is-spell-target');
         if (opts.isReadyAttacker) cardEl.classList.add('is-ready-attacker');
         if (opts.isExhausted) cardEl.classList.add('is-exhausted');
@@ -268,17 +280,35 @@
                     state.activePlayer === ownerKey &&
                     card.hasAttacked;
 
+                let elementMatchup = null;
+                if (isTargetable && !card.faceDown) {
+                    const selAttacker = state.players.player.monsterZone[state.selectedAttackerSlot];
+                    if (selAttacker && Rules.getElementMatchup) {
+                        elementMatchup = Rules.getElementMatchup(selAttacker.element, card.element).status;
+                    }
+                }
+
                 const cardNode = buildCardElement(card, {
                     owner: ownerKey,
                     location: zoneKey,
                     index: i,
                     isSelected,
                     isTargetable,
+                    elementMatchup,
                     isSpellTarget,
                     isReadyAttacker,
                     isExhausted
                 });
                 slotEl.appendChild(cardNode);
+
+                if (elementMatchup === 'advantage' || elementMatchup === 'disadvantage') {
+                    const chip = el(
+                        'span',
+                        'target-matchup-chip is-' + elementMatchup,
+                        elementMatchup === 'advantage' ? '▲ +300' : '▼ -300 / -300 PV'
+                    );
+                    slotEl.appendChild(chip);
+                }
             }
 
             container.appendChild(slotEl);
@@ -571,6 +601,21 @@
 
         if (card.type === 'monster') {
             const cardsApi = root.CardDuel.Cards;
+            if (cardsApi && cardsApi.getElementMeta) {
+                const elemMeta = cardsApi.getElementMeta(card.element);
+                let elemDesc = `${elemMeta.icon} Elemento: ${elemMeta.label}`;
+                if (elemMeta.code === 'light' || elemMeta.code === 'shadow') {
+                    const oppMeta = cardsApi.getElementMeta(elemMeta.strongAgainst[0]);
+                    elemDesc += ` • Vantagem ao atacar ${oppMeta.icon} ${oppMeta.label} (+300 ATK)`;
+                } else if (elemMeta.strongAgainst.length > 0 && elemMeta.weakAgainst.length > 0) {
+                    const strongMeta = cardsApi.getElementMeta(elemMeta.strongAgainst[0]);
+                    const weakMeta = cardsApi.getElementMeta(elemMeta.weakAgainst[0]);
+                    elemDesc += ` • Forte vs ${strongMeta.icon} ${strongMeta.label} • Fraco vs ${weakMeta.icon} ${weakMeta.label}`;
+                } else {
+                    elemDesc += ' • Sem vantagens/fraquezas';
+                }
+                wrap.appendChild(el('div', 'inspector-element-box element-' + elemMeta.code, elemDesc));
+            }
             if (card.specialEffect && cardsApi && cardsApi.formatSpecialEffect) {
                 const specialText = cardsApi.formatSpecialEffect(card.specialEffect, card);
                 if (specialText) {

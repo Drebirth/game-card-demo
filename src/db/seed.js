@@ -32,6 +32,7 @@ export const SEED_CARDS = [
         rarity: 'rare',
         atk: 2100,
         def: 1600,
+        element: 'fire',
         icon: '🐉',
         image_url: '/img/cards/m_cyber_dragon.jpg',
         description: 'Ataque de plasma de alta potência.'
@@ -43,6 +44,7 @@ export const SEED_CARDS = [
         rarity: 'rare',
         atk: 2000,
         def: 1200,
+        element: 'air',
         icon: '🐺',
         image_url: '/img/cards/m_alpha_predator.jpg',
         description: 'Caçador ágil focado em ataque.'
@@ -54,6 +56,7 @@ export const SEED_CARDS = [
         rarity: 'rare',
         atk: 1900,
         def: 1300,
+        element: 'fire',
         icon: '🔥',
         image_url: '/img/cards/m_digital_phoenix.jpg',
         description: 'Asas de energia solar concentrada.'
@@ -65,6 +68,7 @@ export const SEED_CARDS = [
         rarity: 'common',
         atk: 1800,
         def: 1400,
+        element: 'electric',
         icon: '⚔️',
         image_url: '/img/cards/m_plasma_knight.jpg',
         description: 'Guerreiro equilibrado de linha de frente.'
@@ -76,6 +80,7 @@ export const SEED_CARDS = [
         rarity: 'common',
         atk: 1700,
         def: 1100,
+        element: 'shadow',
         icon: '🗡️',
         image_url: '/img/cards/m_shadow_blade.jpg',
         description: 'Ataques rápidos e precisos.'
@@ -87,6 +92,7 @@ export const SEED_CARDS = [
         rarity: 'common',
         atk: 1600,
         def: 1500,
+        element: 'light',
         icon: '✨',
         image_url: '/img/cards/m_photon_mage.jpg',
         description: 'Equilíbrio entre ataque e defesa.'
@@ -98,6 +104,7 @@ export const SEED_CARDS = [
         rarity: 'common',
         atk: 1400,
         def: 1800,
+        element: 'neutral',
         icon: '👁️',
         image_url: '/img/cards/m_optic_sentinel.jpg',
         description: 'Unidade tática de contenção.'
@@ -109,6 +116,7 @@ export const SEED_CARDS = [
         rarity: 'common',
         atk: 1300,
         def: 900,
+        element: 'air',
         icon: '🛸',
         image_url: '/img/cards/m_swift_drone.jpg',
         description: 'Unidade leve de reconhecimento.'
@@ -120,6 +128,7 @@ export const SEED_CARDS = [
         rarity: 'common',
         atk: 1200,
         def: 2200,
+        element: 'neutral',
         icon: '🛡️',
         image_url: '/img/cards/m_titanium_golem.jpg',
         description: 'Blindagem pesada de alta defesa.'
@@ -131,6 +140,7 @@ export const SEED_CARDS = [
         rarity: 'common',
         atk: 1000,
         def: 2000,
+        element: 'water',
         icon: '💠',
         image_url: '/img/cards/m_neon_guardian.jpg',
         description: 'Barreira viva da arena.'
@@ -142,6 +152,7 @@ export const SEED_CARDS = [
         rarity: 'epic',
         atk: 2400,
         def: 1900,
+        element: 'electric',
         icon: '⚡',
         image_url: '/img/cards/m_quantum_titan.jpg',
         description: 'Colosso de núcleo instável e força brutal.'
@@ -153,6 +164,7 @@ export const SEED_CARDS = [
         rarity: 'epic',
         atk: 2500,
         def: 2000,
+        element: 'fire',
         icon: '🐲',
         image_url: '/img/cards/m_omega_dragon.jpg',
         description: 'Predador supremo da arena digital.'
@@ -164,6 +176,7 @@ export const SEED_CARDS = [
         rarity: 'rare',
         atk: 2200,
         def: 1500,
+        element: 'electric',
         icon: '👾',
         image_url: '/img/cards/m_voltaic_specter.jpg',
         description: 'Entidade elétrica de ataques fulminantes.'
@@ -175,6 +188,7 @@ export const SEED_CARDS = [
         rarity: 'rare',
         atk: 1500,
         def: 2400,
+        element: 'ice',
         icon: '💎',
         image_url: '/img/cards/m_crystal_colossus.jpg',
         description: 'Muralha prismática quase impenetrável.'
@@ -310,6 +324,7 @@ export const SEED_CARDS = [
         rarity: 'rare',
         atk: 1800,
         def: 2300,
+        element: 'ice',
         icon: '💠',
         image_url: '/img/cards/m_prism_valkyrie.jpg',
         description: 'Guardiã tática capaz de conter e contra-atacar.'
@@ -321,6 +336,7 @@ export const SEED_CARDS = [
         rarity: 'epic',
         atk: 1600,
         def: 2600,
+        element: 'water',
         icon: '🛡️',
         image_url: '/img/cards/m_aegis_sentinel.jpg',
         description: 'Fortaleza cibernética quase indestrutível.'
@@ -332,6 +348,7 @@ export const SEED_CARDS = [
         rarity: 'epic',
         atk: 2600,
         def: 1800,
+        element: 'light',
         icon: '👑',
         image_url: '/img/cards/m_nova_emperor.jpg',
         description: 'Soberano estelar de poder ofensivo avassalador.'
@@ -522,6 +539,7 @@ export async function seedDatabase(prisma) {
 
         for (const c of SEED_CARDS) {
             const defaultImageUrl = c.image_url || null;
+            const defaultElement = c.type === 'monster' ? (c.element || 'neutral') : null;
             const cardData = {
                 name: c.name,
                 type: c.type,
@@ -541,16 +559,24 @@ export async function seedDatabase(prisma) {
                 where: { code: c.code },
                 create: {
                     code: c.code,
+                    element: defaultElement,
                     imageUrl: defaultImageUrl,
                     ...cardData
                 },
                 update: {}
             });
 
+            const patch = {};
             if (defaultImageUrl && (!upserted.imageUrl || !String(upserted.imageUrl).trim())) {
+                patch.imageUrl = defaultImageUrl;
+            }
+            if (c.type === 'monster' && (upserted.element === null || upserted.element === undefined)) {
+                patch.element = defaultElement;
+            }
+            if (Object.keys(patch).length > 0) {
                 await tx.card.update({
                     where: { id: upserted.id },
-                    data: { imageUrl: defaultImageUrl }
+                    data: patch
                 });
             }
         }

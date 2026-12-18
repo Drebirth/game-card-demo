@@ -3006,6 +3006,90 @@ body {
     border: 1px solid rgba(217, 70, 239, 0.4);
 }
 
+/* Elementos de Monstros & Indicador de Mira */
+.element-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    align-self: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(15, 23, 42, 0.85);
+    color: #e2e8f0;
+}
+
+.card-element-badge {
+    font-size: 0.6rem;
+    line-height: 1;
+    padding: 1px 4px;
+    border-radius: 4px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(15, 23, 42, 0.88);
+    color: #e2e8f0;
+}
+
+.element-fire { border-color: rgba(249, 115, 22, 0.55); background: rgba(124, 45, 18, 0.42); color: #fdba74; }
+.element-water { border-color: rgba(14, 165, 233, 0.55); background: rgba(12, 74, 110, 0.45); color: #7dd3fc; }
+.element-ice { border-color: rgba(103, 232, 249, 0.55); background: rgba(22, 78, 99, 0.45); color: #cffafe; }
+.element-air { border-color: rgba(52, 211, 153, 0.55); background: rgba(6, 78, 59, 0.45); color: #6ee7b7; }
+.element-electric { border-color: rgba(250, 204, 21, 0.55); background: rgba(113, 63, 18, 0.45); color: #fef08a; }
+.element-light { border-color: rgba(253, 230, 138, 0.6); background: rgba(120, 53, 15, 0.4); color: #fef3c7; }
+.element-shadow { border-color: rgba(192, 132, 252, 0.55); background: rgba(59, 7, 100, 0.5); color: #e9d5ff; }
+.element-neutral { border-color: rgba(148, 163, 184, 0.38); background: rgba(30, 41, 59, 0.65); color: #cbd5e1; }
+
+.inspector-element-box {
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.32);
+}
+
+.card.is-targetable.is-elem-advantage {
+    box-shadow: 0 0 0 2px #22c55e, 0 0 18px rgba(34, 197, 94, 0.75);
+    animation: pulseElemAdvantage 1.1s infinite ease-in-out;
+}
+
+.card.is-targetable.is-elem-disadvantage {
+    box-shadow: 0 0 0 2px #f43f5e, 0 0 18px rgba(244, 63, 94, 0.8);
+}
+
+@keyframes pulseElemAdvantage {
+    0%, 100% { box-shadow: 0 0 0 2px #22c55e, 0 0 12px rgba(34, 197, 94, 0.55); }
+    50% { box-shadow: 0 0 0 3px #86efac, 0 0 22px rgba(34, 197, 94, 0.92); }
+}
+
+.target-matchup-chip {
+    position: absolute;
+    bottom: -7px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 8;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.62rem;
+    font-weight: 800;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+}
+
+.target-matchup-chip.is-advantage {
+    background: #16a34a;
+    color: #f0fdf4;
+    border: 1px solid #86efac;
+}
+
+.target-matchup-chip.is-disadvantage {
+    background: #be123c;
+    color: #fff1f2;
+    border: 1px solid #fda4af;
+}
+
 /* Abas mobile ocultas no desktop (> 900px) */
 .arena-mobile-tabs {
     display: none;

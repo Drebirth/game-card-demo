@@ -4,6 +4,51 @@
     const root = typeof window !== 'undefined' ? window : globalThis;
     root.CardDuel = root.CardDuel || {};
 
+    const ELEMENT_COMBAT_BONUS = 300;
+    const ELEMENT_RECOIL_DAMAGE = 300;
+    const ELEMENT_ADVANTAGE_MAP = {
+        fire: 'ice',
+        ice: 'air',
+        air: 'electric',
+        electric: 'water',
+        water: 'fire'
+    };
+    const ELEMENT_LABELS = {
+        fire: 'Fogo',
+        water: 'Água',
+        ice: 'Gelo',
+        air: 'Ar',
+        electric: 'Eletricidade',
+        light: 'Luz',
+        shadow: 'Sombra',
+        neutral: 'Neutro'
+    };
+
+    function normalizeElement(raw) {
+        if (!raw || typeof raw !== 'string') return 'neutral';
+        const code = raw.trim().toLowerCase();
+        return ELEMENT_LABELS[code] ? code : 'neutral';
+    }
+
+    function getElementMatchup(attackerElement, defenderElement) {
+        const a = normalizeElement(attackerElement);
+        const d = normalizeElement(defenderElement);
+
+        if (a === 'neutral' || d === 'neutral' || a === d) {
+            return { status: 'neutral', atkDelta: 0, recoilDamage: 0 };
+        }
+        if ((a === 'light' && d === 'shadow') || (a === 'shadow' && d === 'light')) {
+            return { status: 'advantage', atkDelta: ELEMENT_COMBAT_BONUS, recoilDamage: 0 };
+        }
+        if (ELEMENT_ADVANTAGE_MAP[a] === d) {
+            return { status: 'advantage', atkDelta: ELEMENT_COMBAT_BONUS, recoilDamage: 0 };
+        }
+        if (ELEMENT_ADVANTAGE_MAP[d] === a) {
+            return { status: 'disadvantage', atkDelta: -ELEMENT_COMBAT_BONUS, recoilDamage: ELEMENT_RECOIL_DAMAGE };
+        }
+        return { status: 'neutral', atkDelta: 0, recoilDamage: 0 };
+    }
+
     function getStateApi() {
         return root.CardDuel.State;
     }
@@ -670,10 +715,32 @@
             }
         }
 
+        // Modificador elemental durante o cálculo do combate
+        const elemMatchup = getElementMatchup(attacker.element, target.element);
+        const effectiveAtk = Math.max(0, attacker.atk + elemMatchup.atkDelta);
+        const attackerElemName = ELEMENT_LABELS[normalizeElement(attacker.element)];
+        const targetElemName = ELEMENT_LABELS[normalizeElement(target.element)];
+
+        if (elemMatchup.status === 'advantage') {
+            addLog(
+                state,
+                `Vantagem elemental (${attackerElemName} > ${targetElemName})! ${attacker.name} ganhou +${elemMatchup.atkDelta} ATK neste combate (ATK ${effectiveAtk}).`,
+                'combat'
+            );
+        } else if (elemMatchup.status === 'disadvantage') {
+            attackerOwner.lp = Math.max(0, attackerOwner.lp - elemMatchup.recoilDamage);
+            addLog(
+                state,
+                `Fraqueza elemental (${attackerElemName} < ${targetElemName})! ATK de ${attacker.name} caiu para ${effectiveAtk} e ${attackerLabel} sofreu ${elemMatchup.recoilDamage} PV de recuo elemental.`,
+                'combat'
+            );
+        }
+
         // Combate ATK vs ATK ou ATK vs DEF
+        let defenseRecoil = 0;
         if (target.position === 'ATK') {
-            if (attacker.atk > target.atk) {
-                const diff = attacker.atk - target.atk;
+            if (effectiveAtk > target.atk) {
+                const diff = effectiveAtk - target.atk;
                 const dRes = tryDestroyMonster(state, defenderKey, targetSlot, specialEvents, 0);
                 defenderOwner.lp = Math.max(0, defenderOwner.lp - diff);
                 addLog(
@@ -691,8 +758,8 @@
                 ) {
                     executeMonsterSpecialEffect(state, attackerKey, attacker, 'on_battle_win', attackerSlot, specialEvents, 0);
                 }
-            } else if (attacker.atk < target.atk) {
-                const diff = target.atk - attacker.atk;
+            } else if (effectiveAtk < target.atk) {
+                const diff = target.atk - effectiveAtk;
                 const aRes = tryDestroyMonster(state, attackerKey, attackerSlot, specialEvents, 0);
                 attackerOwner.lp = Math.max(0, attackerOwner.lp - diff);
                 addLog(
@@ -728,7 +795,7 @@
                 }
             }
         } else {
-            if (attacker.atk > target.def) {
+            if (effectiveAtk > target.def) {
                 const dRes = tryDestroyMonster(state, defenderKey, targetSlot, specialEvents, 0);
                 addLog(
                     state,
@@ -738,7 +805,7 @@
                     'combat'
                 );
                 if (hasPassiveEffect(attacker, 'piercing') && !state.winner) {
-                    const pierceDmg = attacker.atk - target.def;
+                    const pierceDmg = effectiveAtk - target.def;
                     defenderOwner.lp = Math.max(0, defenderOwner.lp - pierceDmg);
                     addLog(
                         state,
@@ -763,8 +830,9 @@
                 ) {
                     executeMonsterSpecialEffect(state, attackerKey, attacker, 'on_battle_win', attackerSlot, specialEvents, 0);
                 }
-            } else if (attacker.atk < target.def) {
-                const recoil = target.def - attacker.atk;
+            } else if (effectiveAtk < target.def) {
+                const recoil = target.def - effectiveAtk;
+                defenseRecoil = recoil;
                 attackerOwner.lp = Math.max(0, attackerOwner.lp - recoil);
                 addLog(
                     state,
@@ -781,7 +849,20 @@
         }
 
         checkGameOver(state);
-        return { ok: true, negated: false, trap: activatedTrap, direct: false, specialEvents };
+        return {
+            ok: true,
+            negated: false,
+            trap: activatedTrap,
+            direct: false,
+            specialEvents,
+            defenseRecoil,
+            elemental: {
+                ...elemMatchup,
+                attackerElement: normalizeElement(attacker.element),
+                defenderElement: normalizeElement(target.element),
+                effectiveAtk
+            }
+        };
     }
 
     function hasUsableFieldSpell(player) {
@@ -1249,6 +1330,7 @@
     }
 
     root.CardDuel.Rules = {
+        getElementMatchup,
         findEmptySlot,
         getFieldMonsters,
         hasPassiveEffect,

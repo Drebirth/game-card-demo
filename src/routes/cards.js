@@ -45,6 +45,7 @@ export const MONSTER_SPECIAL_EFFECT_SPECS = {
 
 const VALID_TYPES = new Set(['monster', 'spell', 'trap']);
 const VALID_RARITIES = new Set(['common', 'rare', 'epic']);
+export const VALID_ELEMENTS = new Set(['fire', 'water', 'ice', 'air', 'electric', 'light', 'shadow', 'neutral']);
 const CODE_REGEX = /^[a-z0-9_]{3,40}$/;
 
 function parseCardId(rawId) {
@@ -190,6 +191,7 @@ export function validateCardPayload(body) {
         rarity,
         atk: 0,
         def: 0,
+        element: null,
         effectType: null,
         effectValue: 0,
         needsTarget: null,
@@ -219,10 +221,30 @@ export function validateCardPayload(body) {
         data.atk = atk;
         data.def = def;
 
+        const rawElement =
+            body?.element === undefined || body?.element === null || String(body.element).trim() === ''
+                ? 'neutral'
+                : String(body.element).trim().toLowerCase();
+        if (!VALID_ELEMENTS.has(rawElement)) {
+            return { ok: false, error: 'Elemento inválido para Monstro.' };
+        }
+        data.element = rawElement;
+
         const specialCheck = validateMonsterSpecialEffect(body?.specialEffect);
         if (!specialCheck.ok) return specialCheck;
         data.specialEffect = specialCheck.value;
     } else {
+        const hasElementPayload =
+            body?.element !== undefined &&
+            body?.element !== null &&
+            String(body.element).trim() !== '';
+        if (hasElementPayload) {
+            return {
+                ok: false,
+                error: 'Elementos estão disponíveis apenas para cartas do tipo Monstro.'
+            };
+        }
+
         const hasSpecialPayload =
             body?.specialEffect !== undefined &&
             body?.specialEffect !== null &&

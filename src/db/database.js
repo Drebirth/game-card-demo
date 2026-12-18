@@ -97,6 +97,7 @@ export function mapCard(card) {
         rarity: card.rarity,
         atk: card.atk,
         def: card.def,
+        element: card.type === 'monster' ? (card.element || 'neutral') : null,
         effectType: card.effectType,
         value: card.effectValue,
         needsTarget: card.needsTarget,

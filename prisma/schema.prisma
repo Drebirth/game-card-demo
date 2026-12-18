@@ -44,6 +44,7 @@ model Card {
   rarity      String  @default("common")
   atk         Int     @default(0)
   def         Int     @default(0)
+  element     String?
   effectType  String? @map("effect_type")
   effectValue Int     @default(0) @map("effect_value")
   needsTarget   String? @map("needs_target")

@@ -565,11 +565,19 @@
     top: 2px;
     right: 2px;
     z-index: 2;
+    gap: 2px;
 }
 
-#view-arena .card-zone .card-special-badge {
+#view-arena .card-zone .card-special-badge,
+#view-arena .card-zone .card-element-badge {
     font-size: 0.48rem;
     padding: 0 3px;
+}
+
+#view-arena .target-matchup-chip {
+    font-size: 0.52rem;
+    padding: 1px 4px;
+    bottom: -5px;
 }
 
 #view-arena .card-zone .card-name {
@@ -958,6 +966,11 @@
     order: 3;
     width: 100%;
     justify-content: space-between;
+}
+
+#view-arena .player-hand .card-element-badge {
+    font-size: 0.54rem;
+    padding: 0 3px;
 }
 
 #view-arena .player-hand .card-type-dot {

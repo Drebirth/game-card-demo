@@ -264,12 +264,16 @@
 
         if (target) {
             const targetStat = target.position === 'ATK' ? target.atk : target.def;
-            if (attacker.atk < targetStat) {
+            const elemMatchup = Rules.getElementMatchup
+                ? Rules.getElementMatchup(attacker.element, target.element)
+                : { atkDelta: 0 };
+            const effectiveAttackerAtk = Math.max(0, attacker.atk + (elemMatchup.atkDelta || 0));
+            if (effectiveAttackerAtk < targetStat) {
                 return null;
             }
 
             const debuffs = readyTraps
-                .filter(t => t.card.effectType === 'debuff_attacker' && attacker.atk - (t.card.value || 0) < targetStat)
+                .filter(t => t.card.effectType === 'debuff_attacker' && effectiveAttackerAtk - (t.card.value || 0) < targetStat)
                 .sort((a, b) => (a.card.value || 0) - (b.card.value || 0));
             if (debuffs.length > 0) {
                 return debuffs[0].slot;
@@ -351,7 +355,23 @@
             for (let j = 0; j < playerMonsters.length; j++) {
                 const target = playerMonsters[j];
                 let targetPenalty = 0;
+                let elemBonus = 0;
+                let effectiveAtk = attacker.card.atk;
+
                 if (!target.card.faceDown) {
+                    const matchup = Rules.getElementMatchup
+                        ? Rules.getElementMatchup(attacker.card.element, target.card.element)
+                        : { status: 'neutral', atkDelta: 0, recoilDamage: 0 };
+                    effectiveAtk = Math.max(0, attacker.card.atk + (matchup.atkDelta || 0));
+                    if (matchup.recoilDamage > 0) {
+                        if (state.players.npc.lp <= matchup.recoilDamage) {
+                            continue;
+                        }
+                        targetPenalty += Math.round(matchup.recoilDamage * 1.2);
+                    } else if (matchup.status === 'advantage') {
+                        elemBonus += 180;
+                    }
+
                     if (Rules.hasActiveShield && Rules.hasActiveShield(target.card)) {
                         targetPenalty += 350;
                     }
@@ -366,14 +386,14 @@
                 }
 
                 if (target.card.position === 'ATK') {
-                    if (attacker.card.atk > target.card.atk) {
-                        const score = 1000 + (attacker.card.atk - target.card.atk) + target.card.atk + battleWinBonus - targetPenalty;
+                    if (effectiveAtk > target.card.atk) {
+                        const score = 1000 + (effectiveAtk - target.card.atk) + target.card.atk + battleWinBonus + elemBonus - targetPenalty;
                         if (score > bestScore) {
                             bestScore = score;
                             bestMove = { attackerSlot: attacker.slot, targetSlot: target.slot };
                         }
-                    } else if (attacker.card.atk === target.card.atk && npcMonsters.length > 1) {
-                        const score = 200 + target.card.atk - targetPenalty;
+                    } else if (effectiveAtk === target.card.atk && npcMonsters.length > 1) {
+                        const score = 200 + target.card.atk + elemBonus - targetPenalty;
                         if (score > bestScore) {
                             bestScore = score;
                             bestMove = { attackerSlot: attacker.slot, targetSlot: target.slot };
@@ -388,9 +408,9 @@
                         }
                     }
                 } else {
-                    if (attacker.card.atk > target.card.def) {
-                        const pierceBonus = hasPiercing ? (attacker.card.atk - target.card.def) : 0;
-                        const score = 500 + target.card.def + pierceBonus + battleWinBonus - targetPenalty;
+                    if (effectiveAtk > target.card.def) {
+                        const pierceBonus = hasPiercing ? (effectiveAtk - target.card.def) : 0;
+                        const score = 500 + target.card.def + pierceBonus + battleWinBonus + elemBonus - targetPenalty;
                         if (score > bestScore) {
                             bestScore = score;
                             bestMove = { attackerSlot: attacker.slot, targetSlot: target.slot };
