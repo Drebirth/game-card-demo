@@ -400,6 +400,7 @@ export const SEED_CARDS = [
         effect_value: 300,
         needs_target: null,
         icon: '🌋',
+        image_url: '/img/cards/f_volcanic_caldera.jpg',
         description: 'Campo 🔥: +300 ATK/DEF em Fogo e -200 ATK/DEF em Gelo.'
     },
     {
@@ -412,6 +413,7 @@ export const SEED_CARDS = [
         effect_value: 300,
         needs_target: null,
         icon: '🌊',
+        image_url: '/img/cards/f_ocean_abyss.jpg',
         description: 'Campo 💧: +300 ATK/DEF em Água e -200 ATK/DEF em Fogo.'
     },
     {
@@ -424,6 +426,7 @@ export const SEED_CARDS = [
         effect_value: 300,
         needs_target: null,
         icon: '🏔️',
+        image_url: '/img/cards/f_cryo_tundra.jpg',
         description: 'Campo ❄️: +300 ATK/DEF em Gelo e -200 ATK/DEF em Ar.'
     },
     {
@@ -436,6 +439,7 @@ export const SEED_CARDS = [
         effect_value: 300,
         needs_target: null,
         icon: '🌪️',
+        image_url: '/img/cards/f_strato_cyclone.jpg',
         description: 'Campo 🌪️: +300 ATK/DEF em Ar e -200 ATK/DEF em Eletricidade.'
     },
     {

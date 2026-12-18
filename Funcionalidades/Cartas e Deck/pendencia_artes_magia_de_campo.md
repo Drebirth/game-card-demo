@@ -1,6 +1,6 @@
 # Pendência — Artes Oficiais da Expansão Magia de Campo (9 Cartas)
 
-> **Status:** Pendente — aguardando reset de cota do Nano Banana (`image-generator`, erro `HTTP 429 RESOURCE_EXHAUSTED` ocorrido em 18/12/2026 às ~10:07 BRT, previsão de reset ~4h45m).
+> **Status:** Parcialmente concluída (`4/9` vinculadas no catálogo e banco local; `5/9` aguardando reset de cota do Nano Banana — `image-generator`, erro `HTTP 429 RESOURCE_EXHAUSTED` ocorrido em 18/12/2026 às ~10:07 BRT, previsão de reset ~4h45m).
 
 ## Objetivo
 Gerar, aprovar (3 opções por carta, avançando uma carta por vez) e integrar ao catálogo oficial (`SEED_CARDS`) as ilustrações das **9 cartas da expansão Magia de Campo** (`8` campos elementais `f_*` + `1` magia de remoção de campo `s_field_dispeller`) no estilo **TCG Cyberpunk / Arena Neon**, sem texto ou moldura interna.
@@ -9,17 +9,13 @@ Gerar, aprovar (3 opções por carta, avançando uma carta por vez) e integrar a
 
 ## Regras de Negócio e Progresso Atual
 
-### 1. Progresso das Cartas (4 / 9 Aprovadas)
+### 1. Progresso das Cartas (4 / 9 Vinculadas | 5 / 9 Pendentes)
 
-#### Cartas já aprovadas via Nano Banana (aguardando integração em lote)
-1. **🔥 Fogo — `f_volcanic_caldera` (Caldeira Vulcânica):** **Opção 3** aprovada  
-   - Origem aprovada: `C:/Users/Danie/.gemini/antigravity/brain/77706342-e337-4cd8-bd28-9a1c68b58385/f_volcanic_caldera_opt3_1797598466157.jpg`
-2. **💧 Água — `f_ocean_abyss` (Abismo Oceânico):** **Opção 2** aprovada  
-   - Origem aprovada: `C:/Users/Danie/.gemini/antigravity/brain/77706342-e337-4cd8-bd28-9a1c68b58385/f_ocean_abyss_opt2_1797598647974.jpg`
-3. **❄️ Gelo — `f_cryo_tundra` (Tundra Criogênica):** **Opção 1** aprovada  
-   - Origem aprovada: `C:/Users/Danie/.gemini/antigravity/brain/77706342-e337-4cd8-bd28-9a1c68b58385/f_cryo_tundra_opt1_1797598902869.jpg`
-4. **🌪️ Ar — `f_strato_cyclone` (Ciclone Estratosférico):** **Opção 3** aprovada  
-   - Origem aprovada: `C:/Users/Danie/.gemini/antigravity/brain/77706342-e337-4cd8-bd28-9a1c68b58385/f_strato_cyclone_opt3_1797599143087.jpg`
+#### Cartas já aprovadas e vinculadas (`public/img/cards/<code>.jpg` + `src/db/seed.js`)
+1. **🔥 Fogo — `f_volcanic_caldera` (Caldeira Vulcânica):** **Opção 3** aprovada e vinculada em `/img/cards/f_volcanic_caldera.jpg` (`512×512`).
+2. **💧 Água — `f_ocean_abyss` (Abismo Oceânico):** **Opção 2** aprovada e vinculada em `/img/cards/f_ocean_abyss.jpg` (`512×512`).
+3. **❄️ Gelo — `f_cryo_tundra` (Tundra Criogênica):** **Opção 1** aprovada e vinculada em `/img/cards/f_cryo_tundra.jpg` (`512×512`).
+4. **🌪️ Ar — `f_strato_cyclone` (Ciclone Estratosférico):** **Opção 3** aprovada e vinculada em `/img/cards/f_strato_cyclone.jpg` (`512×512`).
 
 #### Cartas pendentes de geração via Nano Banana após reset de cota (5 / 9)
 5. **⚡ Eletricidade — `f_voltaic_storm` (Tempestade Voltaica)** — próxima da fila
@@ -37,10 +33,11 @@ Gerar, aprovar (3 opções por carta, avançando uma carta por vez) e integrar a
 ---
 
 ## Fluxo e UX na Retomada
-1. Após o reset da cota do Nano Banana, gerar **3 opções** para **⚡ Eletricidade (`f_voltaic_storm`)** e aguardar escolha do usuário.
-2. Repetir o mesmo fluxo sequencial (uma carta por vez) para **Luz**, **Sombra**, **Neutro** e **Dissipador de Campo**.
-3. Com as **9/9 artes aprovadas**, converter/copiar todas para `public/img/cards/`, atualizar `src/db/seed.js`, executar o seed, atualizar `artes_oficiais_cartas.md` e concluir (ou remover) esta pendência.
-4. Enquanto pendentes, as cartas continuam exibindo normalmente o fallback via `icon` na UI sem impacto funcional.
+1. As 4 cartas já vinculadas (`f_volcanic_caldera`, `f_ocean_abyss`, `f_cryo_tundra` e `f_strato_cyclone`) já exibem sua arte oficial no Lobby, Estúdio de Cartas, Arena e Inspetor.
+2. Após o reset da cota do Nano Banana, gerar **3 opções** para **⚡ Eletricidade (`f_voltaic_storm`)** e aguardar escolha do usuário.
+3. Repetir o mesmo fluxo sequencial (uma carta por vez) para **Luz**, **Sombra**, **Neutro** e **Dissipador de Campo**.
+4. Ao aprovar as 5 restantes, converter/copiar para `public/img/cards/`, atualizar `src/db/seed.js`, executar o seed, atualizar `artes_oficiais_cartas.md` e concluir esta pendência.
+5. Enquanto pendentes, as 5 cartas restantes continuam exibindo normalmente o fallback via `icon` na UI sem impacto funcional.
 
 ---
 
