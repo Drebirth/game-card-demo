@@ -28,6 +28,18 @@
     const canvasBolts = [];
     const lpAnimFrames = { player: null, npc: null };
     const pendingAttackCache = new Map();
+    const pendingSpellDestroyCache = new Map();
+    const pendingSlotDestroyCache = new Map();
+    const activeTimers = new Set();
+
+    function registerTimer(fn, ms) {
+        const id = setTimeout(() => {
+            activeTimers.delete(id);
+            fn();
+        }, ms);
+        activeTimers.add(id);
+        return id;
+    }
 
     function readSpeedPref() {
         try {
@@ -208,7 +220,7 @@
             ctx.strokeStyle = b.color;
             ctx.shadowColor = b.color;
             ctx.shadowBlur = 14;
-            ctx.lineWidth = 2.6;
+            ctx.lineWidth = b.lineWidth || 2.6;
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
             ctx.beginPath();
@@ -218,9 +230,11 @@
             }
             ctx.stroke();
 
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 1;
-            ctx.stroke();
+            if (!b.noCore) {
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
             ctx.restore();
         }
 
@@ -233,11 +247,30 @@
                 continue;
             }
 
-            p.x += p.vx * dt;
-            p.y += p.vy * dt;
-            p.vx *= p.drag;
-            p.vy = p.vy * p.drag + p.gravity * dt;
-            p.rot += p.vRot * dt;
+            if (p.swirl) {
+                p.angle += (p.angularVel || 4) * dt;
+                p.radius = Math.max(2, (p.radius || 12) - (p.radialShrink || 16) * dt);
+                p.y += p.vy * dt;
+                p.x = (p.swirlCx || p.x) + Math.cos(p.angle) * p.radius;
+            } else if (p.sway) {
+                p.age = (p.age || 0) + dt;
+                p.x += (p.vx + Math.sin(p.age * (p.swayFreq || 6) + (p.phase || 0)) * (p.swayAmp || 20)) * dt;
+                p.y += p.vy * dt;
+            } else if (p.pullTo) {
+                const strength = p.pullTo.strength || 16;
+                p.vx += (p.pullTo.x - p.x) * strength * dt;
+                p.vy += (p.pullTo.y - p.y) * strength * dt;
+                p.vx *= 0.92;
+                p.vy *= 0.92;
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+            } else {
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vx *= p.drag;
+                p.vy = p.vy * p.drag + p.gravity * dt;
+            }
+            p.rot += (p.vRot || 0) * dt;
 
             const alpha = Math.max(0, p.life / p.maxLife);
             ctx.save();
@@ -246,9 +279,45 @@
             ctx.shadowColor = p.color;
             ctx.shadowBlur = p.shard ? 10 : 8;
             ctx.translate(p.x, p.y);
-            ctx.rotate(p.rot);
+            ctx.rotate(p.rot || 0);
 
-            if (p.shard) {
+            if (p.shape === 'bubble') {
+                ctx.strokeStyle = p.color;
+                ctx.lineWidth = 1.4;
+                ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
+                ctx.beginPath();
+                ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(-p.size * 0.3, -p.size * 0.3, p.size * 0.26, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (p.shape === 'star') {
+                const r = p.size;
+                ctx.beginPath();
+                ctx.moveTo(0, -r);
+                ctx.lineTo(r * 0.28, -r * 0.28);
+                ctx.lineTo(r, 0);
+                ctx.lineTo(r * 0.28, r * 0.28);
+                ctx.lineTo(0, r);
+                ctx.lineTo(-r * 0.28, r * 0.28);
+                ctx.lineTo(-r, 0);
+                ctx.lineTo(-r * 0.28, -r * 0.28);
+                ctx.closePath();
+                ctx.fill();
+            } else if (p.shape === 'diamond') {
+                const r = p.size;
+                ctx.beginPath();
+                ctx.moveTo(0, -r);
+                ctx.lineTo(r * 0.72, 0);
+                ctx.lineTo(0, r);
+                ctx.lineTo(-r * 0.72, 0);
+                ctx.closePath();
+                ctx.fill();
+            } else if (p.shape === 'streak') {
+                ctx.fillRect(-p.size * 0.5, -1, p.size, 2);
+            } else if (p.shard) {
                 ctx.beginPath();
                 ctx.moveTo(-p.size, -p.size * 0.5);
                 ctx.lineTo(p.size * 0.8, -p.size * 0.7);
@@ -311,6 +380,28 @@
         ensureCanvasLoop();
     }
 
+    function addCanvasParticles(list) {
+        if (!hasDom() || typeof requestAnimationFrame !== 'function' || !Array.isArray(list) || list.length === 0) {
+            return;
+        }
+        ensureCanvas();
+        for (let i = 0; i < list.length; i++) {
+            canvasParticles.push(list[i]);
+        }
+        ensureCanvasLoop();
+    }
+
+    function addCanvasBolts(list) {
+        if (!hasDom() || typeof requestAnimationFrame !== 'function' || !Array.isArray(list) || list.length === 0) {
+            return;
+        }
+        ensureCanvas();
+        for (let i = 0; i < list.length; i++) {
+            canvasBolts.push(list[i]);
+        }
+        ensureCanvasLoop();
+    }
+
     function spawnCanvasShatter(x, y, variant = 'destroy', count = 22) {
         if (!hasDom() || typeof requestAnimationFrame !== 'function') return;
         ensureCanvas();
@@ -350,6 +441,10 @@
 
     function clearAll() {
         pendingAttackCache.clear();
+        pendingSpellDestroyCache.clear();
+        pendingSlotDestroyCache.clear();
+        activeTimers.forEach(id => clearTimeout(id));
+        activeTimers.clear();
         canvasParticles.length = 0;
         canvasBolts.length = 0;
 
@@ -497,7 +592,144 @@
 
         const c = getRectCenter(snapshot.rect);
         spawnCanvasShatter(c.x, c.y, 'destroy', 24);
-        setTimeout(() => ghost.remove(), scaleMs(470));
+        registerTimer(() => ghost.remove(), scaleMs(470));
+    }
+
+    function detectElementFromSlot(slotEl) {
+        if (!slotEl || typeof slotEl.querySelector !== 'function') return null;
+        const badge = slotEl.querySelector('.card-element-badge');
+        if (!badge || !badge.className) return null;
+        const match = badge.className.match(/element-([a-z]+)/i);
+        return match ? match[1].toLowerCase() : null;
+    }
+
+    function buildCardVisualFromData(rect, card) {
+        if (!rect || !card) return null;
+        const cardsApi = root.CardDuel.Cards;
+        const elemMeta = cardsApi && cardsApi.getElementMeta
+            ? cardsApi.getElementMeta(card.element)
+            : { code: card.element || 'neutral', icon: '⚪' };
+
+        if (!hasDom()) {
+            return {
+                rect,
+                className: 'card card-monster',
+                html: '',
+                element: elemMeta.code
+            };
+        }
+
+        const wrap = document.createElement('div');
+        const header = document.createElement('div');
+        header.className = 'card-header';
+        const dot = document.createElement('span');
+        dot.className = 'card-type-dot';
+        dot.textContent = 'Monstro';
+        const badges = document.createElement('span');
+        badges.className = 'card-header-badges';
+        const elemBadge = document.createElement('span');
+        elemBadge.className = `card-element-badge element-${elemMeta.code}`;
+        elemBadge.textContent = elemMeta.icon || '⚪';
+        badges.appendChild(elemBadge);
+        header.appendChild(dot);
+        header.appendChild(badges);
+        wrap.appendChild(header);
+
+        if (card.imageUrl) {
+            const img = document.createElement('img');
+            img.className = 'card-art';
+            img.src = card.imageUrl;
+            img.alt = card.name || '';
+            wrap.appendChild(img);
+        } else {
+            const icon = document.createElement('div');
+            icon.className = 'card-icon';
+            icon.textContent = card.icon || '✦';
+            wrap.appendChild(icon);
+        }
+
+        const name = document.createElement('div');
+        name.className = 'card-name';
+        name.textContent = card.name || '';
+        wrap.appendChild(name);
+
+        const stats = document.createElement('div');
+        stats.className = 'card-stats';
+        const atk = document.createElement('span');
+        atk.className = 'stat-atk';
+        atk.textContent = `ATK ${card.atk ?? 0}`;
+        const def = document.createElement('span');
+        def.className = 'stat-def';
+        def.textContent = `DEF ${card.def ?? 0}`;
+        stats.appendChild(atk);
+        stats.appendChild(def);
+        wrap.appendChild(stats);
+
+        return {
+            rect,
+            className: 'card card-monster',
+            html: wrap.innerHTML,
+            element: elemMeta.code
+        };
+    }
+
+    function cacheDestroySnapshot(ownerKey, slot, card = null) {
+        if (!hasDom() || !ownerKey || slot === null || slot === undefined) return null;
+        const slotEl = getMonsterSlotEl(ownerKey, slot);
+        if (!slotEl) return null;
+        const captured = captureCardVisual(slotEl);
+        const vis = captured && captured.html
+            ? { ...captured, element: (card && card.element) || captured.element || 'neutral' }
+            : (card ? buildCardVisualFromData(slotEl.getBoundingClientRect(), card) : captured);
+        pendingSlotDestroyCache.set(`${ownerKey}:${slot}`, {
+            vis,
+            card: card ? { ...card } : null
+        });
+        return vis;
+    }
+
+    function consumeCachedDestroySnapshot(ownerKey, slot, fallbackCard = null) {
+        const key = `${ownerKey}:${slot}`;
+        const cached = pendingSlotDestroyCache.get(key);
+        pendingSlotDestroyCache.delete(key);
+        if (cached && cached.vis) {
+            return cached.vis;
+        }
+        const slotEl = getMonsterSlotEl(ownerKey, slot);
+        if (!slotEl || typeof slotEl.getBoundingClientRect !== 'function') return null;
+        if (fallbackCard) {
+            return buildCardVisualFromData(slotEl.getBoundingClientRect(), fallbackCard);
+        }
+        return captureCardVisual(slotEl);
+    }
+
+    function playElementalDestroy(snapshot, element, fallbackPoint) {
+        if (!hasDom()) return null;
+        const layer = getLayer();
+        const elementalVfx = root.CardDuel.ElementalDestroyVFX;
+        const resolvedElement = element || (snapshot && snapshot.element) || 'neutral';
+
+        if (elementalVfx && elementalVfx.play && layer && snapshot && snapshot.rect) {
+            return elementalVfx.play({
+                layer,
+                snapshot,
+                element: resolvedElement,
+                scaleMs,
+                addParticles: addCanvasParticles,
+                addBolts: addCanvasBolts,
+                registerTimer
+            });
+        }
+
+        if (snapshot && snapshot.rect) {
+            spawnShatterGhost(snapshot);
+            return null;
+        }
+
+        if (fallbackPoint) {
+            spawnCanvasShatter(fallbackPoint.x, fallbackPoint.y, 'destroy', 22);
+        }
+        return null;
     }
 
     function spawnBeam(x1, y1, x2, y2, variant, durationMs = 340) {
@@ -628,9 +860,23 @@
         pulseClass(slotEl, 'vfx-slot-set', 480);
     }
 
-    async function playSpellBefore(casterKey, spellCard, targetSlot, isStale) {
+    async function playSpellBefore(casterKey, spellCard, targetSlot, isStale, state) {
         const staleCheck = isStale || function () { return false; };
         if (!spellCard || !hasDom()) return;
+
+        const oppKey = getOpponentKey(casterKey);
+        if (spellCard.effectType === 'destroy_monster' && targetSlot !== null) {
+            const targetSlotEl = getMonsterSlotEl(oppKey, targetSlot);
+            const targetCard = state && state.players && state.players[oppKey]
+                ? state.players[oppKey].monsterZone[targetSlot]
+                : null;
+            const targetVis = captureCardVisual(targetSlotEl);
+            pendingSpellDestroyCache.set(`${casterKey}:${targetSlot}`, {
+                vis: targetVis,
+                card: targetCard ? { ...targetCard } : null,
+                element: (targetCard && targetCard.element) || detectElementFromSlot(targetSlotEl) || 'neutral'
+            });
+        }
 
         const sfx = getSfx();
         if (sfx) sfx.playSpell();
@@ -639,7 +885,6 @@
         await wait(560);
         if (staleCheck()) return;
 
-        const oppKey = getOpponentKey(casterKey);
         const casterPos = getCenter(getHudEl(casterKey));
 
         if (spellCard.effectType === 'damage_lp') {
@@ -653,7 +898,7 @@
         }
     }
 
-    function playSpellAfter(casterKey, spellCard, targetSlot) {
+    function playSpellAfter(casterKey, spellCard, targetSlot, state) {
         if (!spellCard || !hasDom()) return;
         const oppKey = getOpponentKey(casterKey);
         const sfx = getSfx();
@@ -680,9 +925,32 @@
             spawnFloatingText(pos.x, pos.y - 12, `-${spellCard.value} PV`, 'damage');
             shakeArena();
         } else if (spellCard.effectType === 'destroy_monster' && targetSlot !== null) {
+            const cacheKey = `${casterKey}:${targetSlot}`;
+            const cached = pendingSpellDestroyCache.get(cacheKey);
+            pendingSpellDestroyCache.delete(cacheKey);
+
+            const stillOnField = Boolean(
+                state &&
+                state.players &&
+                state.players[oppKey] &&
+                state.players[oppKey].monsterZone[targetSlot]
+            );
+            if (stillOnField) {
+                return;
+            }
+
             if (sfx) sfx.playShatter();
-            const pos = getCenter(getMonsterSlotEl(oppKey, targetSlot));
-            spawnCanvasShatter(pos.x, pos.y, 'destroy', 20);
+            const targetSlotEl = getMonsterSlotEl(oppKey, targetSlot);
+            const pos = cached && cached.vis && cached.vis.rect
+                ? getRectCenter(cached.vis.rect)
+                : getCenter(targetSlotEl);
+            const destroyVis = cached && cached.vis && cached.vis.html
+                ? cached.vis
+                : (cached && cached.card && targetSlotEl
+                    ? buildCardVisualFromData(targetSlotEl.getBoundingClientRect(), cached.card)
+                    : (cached && cached.vis ? cached.vis : null));
+            const elem = (cached && cached.card && cached.card.element) || (cached && cached.element) || 'neutral';
+            playElementalDestroy(destroyVis, elem, pos);
             spawnImpactBurst(pos.x, pos.y, 'destroy');
             spawnFloatingText(pos.x, pos.y - 14, 'DESTRUÍDO!', 'destroy');
             shakeArena();
@@ -693,12 +961,13 @@
         if (!slotEl || typeof slotEl.getBoundingClientRect !== 'function') return null;
         const cardNode = slotEl.querySelector('.card');
         if (!cardNode) {
-            return { rect: slotEl.getBoundingClientRect(), className: 'card card-monster', html: '' };
+            return { rect: slotEl.getBoundingClientRect(), className: 'card card-monster', html: '', element: null };
         }
         return {
             rect: cardNode.getBoundingClientRect(),
             className: cardNode.className,
-            html: cardNode.innerHTML
+            html: cardNode.innerHTML,
+            element: detectElementFromSlot(slotEl)
         };
     }
 
@@ -816,11 +1085,18 @@
                     spawnBeam(trapPos.x, trapPos.y, p2.x, p2.y, 'trap', 260);
                     await wait(250);
                     if (staleCheck()) return;
-                    if (sfx) sfx.playShatter();
-                    spawnCanvasShatter(p1.x, p1.y, 'trap', 22);
-                    spawnImpactBurst(p1.x, p1.y, 'trap');
-                    spawnFloatingText(p1.x, p1.y - 14, 'DESTRUÍDO!', 'trap');
-                    shakeArena();
+                    const rulesApi = root.CardDuel.Rules;
+                    const attackerShielded = Boolean(
+                        rulesApi && rulesApi.hasActiveShield && rulesApi.hasActiveShield(attackerCard)
+                    );
+                    if (!attackerShielded) {
+                        if (dashClone) dashClone.style.opacity = '0';
+                        if (sfx) sfx.playShatter();
+                        playElementalDestroy(attackerVis, attackerCard && attackerCard.element, p1);
+                        spawnImpactBurst(p1.x, p1.y, 'trap');
+                        spawnFloatingText(p1.x, p1.y - 14, 'DESTRUÍDO!', 'trap');
+                        shakeArena();
+                    }
                 } else if (trapCard.effectType === 'negate_attack') {
                     attackNegated = true;
                     if (sfx) sfx.playShieldBlock();
@@ -937,24 +1213,25 @@
         }
 
         if (state && state.players && preSnapshot) {
+            const targetCard = (preSnapshot && preSnapshot.targetCard) || (cached && cached.targetCard) || null;
             if (targetDestroyed) {
                 if (sfx) sfx.playShatter();
-                if (cached && cached.targetVis) {
-                    spawnShatterGhost(cached.targetVis);
-                } else {
-                    spawnCanvasShatter(p2.x, p2.y, 'destroy', 22);
+                let targetDestroyVis = cached && cached.targetVis ? cached.targetVis : null;
+                if (cached && cached.targetWasFaceDown && targetCard && targetDestroyVis && targetDestroyVis.rect) {
+                    targetDestroyVis = buildCardVisualFromData(targetDestroyVis.rect, targetCard);
                 }
+                playElementalDestroy(targetDestroyVis, targetCard && targetCard.element, p2);
                 spawnFloatingText(p2.x, p2.y - 16, 'DESTRUÍDO!', 'destroy');
                 shakeArena();
             }
 
             if (attackerDestroyed) {
                 if (sfx) sfx.playShatter();
-                if (cached && cached.attackerVis) {
-                    spawnShatterGhost(cached.attackerVis);
-                } else {
-                    spawnCanvasShatter(p1.x, p1.y, 'destroy', 22);
-                }
+                playElementalDestroy(
+                    cached && cached.attackerVis ? cached.attackerVis : null,
+                    attackerCard && attackerCard.element,
+                    p1
+                );
                 spawnFloatingText(p1.x, p1.y - 16, 'DESTRUÍDO!', 'destroy');
                 shakeArena();
             }
@@ -1006,8 +1283,15 @@
             spawnFloatingText(pos.x, pos.y - 12, '+1000 PV', 'heal');
         } else if (optionId === 'destroy_strongest' && effectData.destroyedSlot !== null && effectData.destroyedOwner) {
             if (sfx) sfx.playShatter();
-            const pos = getCenter(getMonsterSlotEl(effectData.destroyedOwner, effectData.destroyedSlot));
-            spawnCanvasShatter(pos.x, pos.y, 'destroy', 22);
+            const slotEl = getMonsterSlotEl(effectData.destroyedOwner, effectData.destroyedSlot);
+            const pos = getCenter(slotEl);
+            const destroyVis = consumeCachedDestroySnapshot(
+                effectData.destroyedOwner,
+                effectData.destroyedSlot,
+                effectData.destroyedCard
+            );
+            const elem = effectData.destroyedCard && effectData.destroyedCard.element;
+            playElementalDestroy(destroyVis, elem, pos);
             spawnImpactBurst(pos.x, pos.y, 'destroy');
             spawnFloatingText(pos.x, pos.y - 16, 'DESTRUÍDO!', 'destroy');
             shakeArena();
@@ -1305,10 +1589,12 @@
                     spawnImpactBurst(pos.x, pos.y, 'trap');
                     spawnFloatingText(pos.x, pos.y - 14, `-${ev.value} ATK`, 'damage');
                 } else if (ev.action === 'destroy_strongest_enemy' && ev.targetSlot !== null && ev.targetSlot !== undefined && ev.destroyed) {
-                    const pos = getCenter(getMonsterSlotEl(ev.targetOwnerKey, ev.targetSlot));
+                    const targetEl = getMonsterSlotEl(ev.targetOwnerKey, ev.targetSlot);
+                    const pos = getCenter(targetEl);
                     spawnBeam(originPos.x, originPos.y, pos.x, pos.y, 'destroy', 260);
                     if (sfx) sfx.playShatter();
-                    spawnCanvasShatter(pos.x, pos.y, 'destroy', 18);
+                    const destroyVis = consumeCachedDestroySnapshot(ev.targetOwnerKey, ev.targetSlot, ev.targetCard);
+                    playElementalDestroy(destroyVis, ev.targetCard && ev.targetCard.element, pos);
                     spawnImpactBurst(pos.x, pos.y, 'destroy');
                     spawnFloatingText(pos.x, pos.y - 14, 'DESTRUÍDO!', 'destroy');
                     shakeArena();
@@ -1338,6 +1624,8 @@
         playBanner,
         playTwistEffect,
         playSpecialEvents,
+        cacheDestroySnapshot,
+        playElementalDestroy,
         spawnBeam,
         spawnImpactBurst,
         spawnFloatingText

@@ -2724,6 +2724,371 @@ body {
     }
 }
 
+/* =========================================================
+   VFX DE DESTRUIÇÃO ELEMENTAL (8 ELEMENTOS)
+   ========================================================= */
+.vfx-el-stage {
+    position: fixed;
+    margin: 0;
+    pointer-events: none;
+    z-index: 7;
+    overflow: visible;
+}
+
+.vfx-el-ghost {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    pointer-events: none;
+    transform-origin: center center;
+    will-change: transform, opacity, filter, clip-path;
+}
+
+.vfx-el-ghost-hidden {
+    opacity: 0 !important;
+}
+
+.vfx-el-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: visible;
+}
+
+/* 🔥 FOGO — Vórtice de Chamas & Evaporação */
+.vfx-destroy-fire {
+    animation: vfxFireEvaporate var(--vfx-dur, 840ms) cubic-bezier(0.32, 0.08, 0.25, 1) forwards;
+}
+
+.vfx-el-fire-pillar {
+    position: absolute;
+    left: 50%;
+    bottom: -14%;
+    width: 120%;
+    height: 132%;
+    transform: translateX(-50%);
+    border-radius: 50% 50% 35% 35%;
+    background: radial-gradient(ellipse at 50% 78%, rgba(254, 240, 138, 0.85), rgba(249, 115, 22, 0.65) 45%, rgba(239, 68, 68, 0.25) 75%, transparent 100%);
+    filter: blur(6px);
+    animation: vfxFirePillarRise var(--vfx-dur, 840ms) ease-out forwards;
+}
+
+@keyframes vfxFireEvaporate {
+    0%   { transform: translateY(0) scale(1) skewX(0deg); filter: brightness(1); opacity: 1; }
+    24%  { transform: translateY(-4%) scale(1.04) skewX(-3deg); filter: brightness(1.7) drop-shadow(0 0 14px #fb923c); opacity: 1; }
+    62%  { transform: translateY(-14%) scale(0.92, 1.08) skewX(6deg); filter: brightness(2.2) saturate(1.8) blur(1.5px); opacity: 0.72; }
+    100% { transform: translateY(-28%) scale(0.66, 1.18) skewX(-8deg); filter: brightness(2.8) blur(5px); opacity: 0; }
+}
+
+@keyframes vfxFirePillarRise {
+    0%   { opacity: 0; transform: translateX(-50%) scaleX(0.45) scaleY(0.35); }
+    28%  { opacity: 0.95; transform: translateX(-50%) scaleX(1.08) scaleY(1); }
+    100% { opacity: 0; transform: translateX(-50%) scaleX(1.32) scaleY(1.24); }
+}
+
+/* 💧 ÁGUA — Dissolução em Bolhas */
+.vfx-destroy-water {
+    animation: vfxWaterDissolve var(--vfx-dur, 860ms) ease-in-out forwards;
+}
+
+.vfx-el-water-aura {
+    position: absolute;
+    inset: -12%;
+    border-radius: 16px;
+    background: radial-gradient(circle at 50% 60%, rgba(56, 189, 248, 0.55), rgba(14, 165, 233, 0.25) 58%, transparent 78%);
+    filter: blur(6px);
+    animation: vfxWaterAuraPulse var(--vfx-dur, 860ms) ease-out forwards;
+}
+
+@keyframes vfxWaterDissolve {
+    0%   { clip-path: inset(0 0 0% 0); transform: translateY(0) scale(1); filter: brightness(1); opacity: 1; }
+    28%  { clip-path: inset(0 0 18% 0); transform: translate(-3px, -2%) scale(1.02) skewY(-1.5deg); filter: brightness(1.3) hue-rotate(-8deg); opacity: 0.96; }
+    64%  { clip-path: inset(0 0 62% 0); transform: translate(3px, -9%) scale(0.97) skewY(2deg); filter: brightness(1.5) blur(1px); opacity: 0.78; }
+    100% { clip-path: inset(0 0 100% 0); transform: translate(0, -18%) scale(0.9); filter: brightness(1.8) blur(3px); opacity: 0; }
+}
+
+@keyframes vfxWaterAuraPulse {
+    0%   { opacity: 0; transform: scale(0.72); }
+    32%  { opacity: 0.92; transform: scale(1.05); }
+    100% { opacity: 0; transform: scale(1.34); }
+}
+
+/* ❄️ GELO — Nevasca Glacial */
+.vfx-destroy-ice {
+    animation: vfxIceBlizzard var(--vfx-dur, 800ms) cubic-bezier(0.22, 0.85, 0.36, 1) forwards;
+}
+
+.vfx-el-ice-beam {
+    position: absolute;
+    left: -18%;
+    top: 50%;
+    width: 136%;
+    height: 70%;
+    transform: translateY(-50%);
+    background: linear-gradient(90deg, transparent 0%, rgba(186, 230, 253, 0.68) 38%, rgba(255, 255, 255, 0.85) 55%, transparent 100%);
+    filter: blur(5px);
+    animation: vfxIceWindSweep var(--vfx-dur, 800ms) ease-out forwards;
+}
+
+@keyframes vfxIceBlizzard {
+    0%   { clip-path: inset(0 0 0 0%); transform: translateX(0) skewX(0deg); filter: brightness(1); opacity: 1; }
+    30%  { clip-path: inset(0 0 0 22%); transform: translateX(4%) skewX(-4deg); filter: brightness(1.65) saturate(0.7) drop-shadow(0 0 12px #7dd3fc); opacity: 0.95; }
+    68%  { clip-path: inset(0 0 0 68%); transform: translateX(16%) skewX(-8deg); filter: brightness(1.9) blur(1px); opacity: 0.72; }
+    100% { clip-path: inset(0 0 0 100%); transform: translateX(30%) skewX(-12deg); filter: brightness(2.2) blur(3px); opacity: 0; }
+}
+
+@keyframes vfxIceWindSweep {
+    0%   { opacity: 0; transform: translate(-45%, -50%) scaleX(0.6); }
+    32%  { opacity: 0.95; transform: translate(0%, -50%) scaleX(1.08); }
+    100% { opacity: 0; transform: translate(48%, -50%) scaleX(1.25); }
+}
+
+/* 🌪️ AR — Rajada Cortante */
+.vfx-el-air-strip {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    pointer-events: none;
+    animation-duration: var(--vfx-dur, 740ms);
+    animation-timing-function: cubic-bezier(0.22, 0.88, 0.34, 1);
+    animation-fill-mode: forwards;
+}
+
+.vfx-el-air-strip.s1 {
+    clip-path: inset(0% 0 67% 0);
+    animation-name: vfxAirStripTop;
+}
+
+.vfx-el-air-strip.s2 {
+    clip-path: inset(33% 0 34% 0);
+    animation-name: vfxAirStripMid;
+}
+
+.vfx-el-air-strip.s3 {
+    clip-path: inset(66% 0 0% 0);
+    animation-name: vfxAirStripBot;
+}
+
+.vfx-el-air-cut {
+    position: absolute;
+    left: -14%;
+    width: 128%;
+    height: 3px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, #bbf7d0 30%, #ffffff 50%, #4ade80 70%, transparent);
+    box-shadow: 0 0 12px #4ade80;
+    animation: vfxAirCutLine calc(var(--vfx-dur, 740ms) * 0.72) ease-out forwards;
+}
+
+.vfx-el-air-cut.c1 { top: 33%; transform: rotate(-4deg); }
+.vfx-el-air-cut.c2 { top: 66%; transform: rotate(3deg); }
+
+@keyframes vfxAirStripTop {
+    0%   { transform: translate(0, 0) skewX(0deg); opacity: 1; }
+    24%  { transform: translate(-8%, -4%) skewX(-10deg); filter: brightness(1.5); opacity: 1; }
+    100% { transform: translate(-68%, -18%) skewX(-22deg) scale(0.76); filter: brightness(1.8) blur(3px); opacity: 0; }
+}
+
+@keyframes vfxAirStripMid {
+    0%   { transform: translate(0, 0) skewX(0deg); opacity: 1; }
+    24%  { transform: translate(9%, 0) skewX(12deg); filter: brightness(1.7); opacity: 1; }
+    100% { transform: translate(72%, 2%) skewX(24deg) scale(0.76); filter: brightness(2) blur(3px); opacity: 0; }
+}
+
+@keyframes vfxAirStripBot {
+    0%   { transform: translate(0, 0) skewX(0deg); opacity: 1; }
+    24%  { transform: translate(-7%, 4%) skewX(9deg); filter: brightness(1.5); opacity: 1; }
+    100% { transform: translate(-62%, 18%) skewX(20deg) scale(0.76); filter: brightness(1.8) blur(3px); opacity: 0; }
+}
+
+@keyframes vfxAirCutLine {
+    0%   { opacity: 0; transform: scaleX(0.15); }
+    30%  { opacity: 1; transform: scaleX(1.1); }
+    100% { opacity: 0; transform: scaleX(1.3); }
+}
+
+/* ⚡ ELETRICIDADE — Relâmpago Fulminante */
+.vfx-destroy-electric {
+    animation: vfxElectricVaporize var(--vfx-dur, 740ms) ease-out forwards;
+}
+
+.vfx-el-electric-bolt {
+    position: absolute;
+    left: 50%;
+    top: -22%;
+    width: 24%;
+    height: 82%;
+    transform: translateX(-50%);
+    background: linear-gradient(180deg, rgba(254, 240, 138, 0.96), #facc15 55%, rgba(56, 189, 248, 0.9));
+    clip-path: polygon(52% 0%, 72% 0%, 48% 42%, 82% 44%, 36% 100%, 48% 55%, 18% 53%);
+    filter: drop-shadow(0 0 12px #fef08a) drop-shadow(0 0 22px #facc15);
+    animation: vfxElectricBoltStrike calc(var(--vfx-dur, 740ms) * 0.78) ease-out forwards;
+    z-index: 3;
+}
+
+.vfx-el-electric-shock {
+    position: absolute;
+    inset: -14%;
+    border-radius: 50%;
+    border: 3px solid #fef08a;
+    box-shadow: 0 0 22px #facc15, inset 0 0 16px #38bdf8;
+    animation: vfxElectricShockwave calc(var(--vfx-dur, 740ms) * 0.82) ease-out forwards;
+    z-index: 2;
+}
+
+@keyframes vfxElectricBoltStrike {
+    0%   { opacity: 0; transform: translateX(-50%) translateY(-42%) scaleY(0.5); }
+    18%  { opacity: 1; transform: translateX(-50%) translateY(0%) scaleY(1.1); }
+    45%  { opacity: 0.95; transform: translateX(-48%) translateY(2%) scaleX(1.24); }
+    100% { opacity: 0; transform: translateX(-50%) translateY(8%) scaleX(0.3); }
+}
+
+@keyframes vfxElectricShockwave {
+    0%   { opacity: 0; transform: scale(0.35); }
+    22%  { opacity: 1; transform: scale(0.95); }
+    100% { opacity: 0; transform: scale(1.65); }
+}
+
+@keyframes vfxElectricVaporize {
+    0%   { transform: scale(1) translate(0, 0); filter: brightness(1); opacity: 1; }
+    18%  { transform: scale(1.04) translate(-2px, 3px); filter: brightness(3.1) contrast(1.55); opacity: 1; }
+    34%  { transform: scale(0.98) translate(3px, -2px); filter: brightness(2.5) drop-shadow(0 0 16px #fef08a); opacity: 0.94; }
+    68%  { transform: scale(0.84) translate(0, -10%); filter: brightness(2.2) blur(1.5px); opacity: 0.48; }
+    100% { transform: scale(0.54) translate(0, -22%); filter: brightness(3.4) blur(5px); opacity: 0; }
+}
+
+/* ✨ LUZ — Prisma Radiante */
+.vfx-el-prism-echo {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    animation-duration: var(--vfx-dur, 780ms);
+    animation-timing-function: cubic-bezier(0.22, 0.85, 0.36, 1);
+    animation-fill-mode: forwards;
+}
+
+.vfx-el-prism-echo.p-left {
+    filter: hue-rotate(155deg) brightness(1.65) saturate(1.75);
+    animation-name: vfxPrismLeft;
+}
+
+.vfx-el-prism-echo.p-right {
+    filter: hue-rotate(-55deg) brightness(1.65) saturate(1.85);
+    animation-name: vfxPrismRight;
+}
+
+.vfx-el-prism-echo.p-center {
+    filter: brightness(2.1);
+    animation-name: vfxPrismCenter;
+}
+
+@keyframes vfxPrismLeft {
+    0%   { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 0.9; }
+    45%  { transform: translate(-22%, -8%) scale(0.95) rotate(-7deg); opacity: 0.85; }
+    100% { transform: translate(-54%, -18%) scale(0.66) rotate(-14deg); filter: hue-rotate(155deg) brightness(2.8) blur(3px); opacity: 0; }
+}
+
+@keyframes vfxPrismRight {
+    0%   { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 0.9; }
+    45%  { transform: translate(22%, 8%) scale(0.95) rotate(7deg); opacity: 0.85; }
+    100% { transform: translate(54%, 18%) scale(0.66) rotate(14deg); filter: hue-rotate(-55deg) brightness(2.8) blur(3px); opacity: 0; }
+}
+
+@keyframes vfxPrismCenter {
+    0%   { transform: scale(1); opacity: 1; }
+    35%  { transform: scale(1.06); filter: brightness(2.7); opacity: 0.92; }
+    100% { transform: scale(0.74) translateY(-10%); filter: brightness(3.6) blur(3px); opacity: 0; }
+}
+
+/* 🌑 SOMBRA — Fenda do Abismo */
+.vfx-destroy-shadow {
+    position: relative;
+    z-index: 2;
+    animation: vfxShadowAbyssPull calc(var(--vfx-dur, 840ms) * 0.94) cubic-bezier(0.55, 0.05, 0.85, 0.35) forwards;
+}
+
+.vfx-el-shadow-portal {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 124%;
+    aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    background: radial-gradient(circle, #030108 32%, #581c87 62%, #a855f7 82%, transparent 100%);
+    box-shadow: 0 0 24px rgba(168, 85, 247, 0.75), inset 0 0 18px #000000;
+    transform: translate(-50%, -50%) scale(0.1);
+    animation: vfxShadowPortalOpen var(--vfx-dur, 840ms) cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
+}
+
+.vfx-el-shadow-ring {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 134%;
+    aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    border: 2px dashed #c084fc;
+    transform: translate(-50%, -50%) scale(0.2);
+    animation: vfxShadowPortalSpin var(--vfx-dur, 840ms) linear forwards;
+}
+
+@keyframes vfxShadowPortalOpen {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.1); }
+    32%  { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+    72%  { opacity: 0.95; transform: translate(-50%, -50%) scale(0.88); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(0.05); }
+}
+
+@keyframes vfxShadowPortalSpin {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(0deg); }
+    35%  { opacity: 0.9; transform: translate(-50%, -50%) scale(1.1) rotate(120deg); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(0.15) rotate(320deg); }
+}
+
+@keyframes vfxShadowAbyssPull {
+    0%   { transform: scale(1) rotate(0deg); filter: brightness(1); opacity: 1; }
+    35%  { transform: scale(0.82) rotate(-18deg); filter: brightness(0.85) hue-rotate(-10deg) drop-shadow(0 0 12px #a855f7); opacity: 0.95; }
+    72%  { transform: scale(0.34) rotate(-85deg) skew(12deg, 8deg); filter: brightness(0.55) blur(1px); opacity: 0.7; }
+    100% { transform: scale(0.02) rotate(-180deg) skew(22deg, 16deg); filter: brightness(0.2) blur(3px); opacity: 0; }
+}
+
+/* ⚪ NEUTRO — Colapso Holográfico */
+.vfx-destroy-neutral {
+    animation: vfxNeutralHoloCollapse calc(var(--vfx-dur, 740ms) * 0.94) cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
+}
+
+.vfx-el-neutral-beam {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 132%;
+    height: 10px;
+    border-radius: 999px;
+    background: radial-gradient(circle, #ffffff 10%, #38bdf8 55%, transparent 100%);
+    box-shadow: 0 0 18px #38bdf8, 0 0 28px #ffffff;
+    transform: translate(-50%, -50%) scaleX(0);
+    opacity: 0;
+    animation: vfxNeutralHoloBeam var(--vfx-dur, 740ms) ease-in-out forwards;
+}
+
+@keyframes vfxNeutralHoloCollapse {
+    0%   { transform: scale(1, 1); filter: brightness(1); opacity: 1; }
+    22%  { transform: scale(1.03, 0.95); filter: brightness(2) contrast(1.4) drop-shadow(0 0 14px #38bdf8); opacity: 1; }
+    52%  { transform: scale(1.16, 0.06); filter: brightness(3.2); opacity: 0.95; }
+    80%  { transform: scale(0.08, 0.04); filter: brightness(4); opacity: 0.85; }
+    100% { transform: scale(0, 0); filter: brightness(4.2); opacity: 0; }
+}
+
+@keyframes vfxNeutralHoloBeam {
+    0%, 35% { opacity: 0; transform: translate(-50%, -50%) scaleX(0.2) scaleY(0.5); }
+    56%     { opacity: 1; transform: translate(-50%, -50%) scaleX(1.18) scaleY(1); }
+    82%     { opacity: 0.95; transform: translate(-50%, -50%) scaleX(0.14) scaleY(1.4); }
+    100%    { opacity: 0; transform: translate(-50%, -50%) scaleX(0) scaleY(0); }
+}
+
 .vfx-screen-flash {
     position: fixed;
     inset: 0;

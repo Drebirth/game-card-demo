@@ -494,6 +494,19 @@
             await showTwistDiceResultModal(result, rollerKey, isStale);
             if (isStale()) return;
 
+            if (
+                result.effectData &&
+                result.effectData.destroyedOwner &&
+                result.effectData.destroyedSlot !== null &&
+                VFX.cacheDestroySnapshot
+            ) {
+                VFX.cacheDestroySnapshot(
+                    result.effectData.destroyedOwner,
+                    result.effectData.destroyedSlot,
+                    result.effectData.destroyedCard
+                );
+            }
+
             Renderer.render(state);
             syncBattleMusicState();
             VFX.playTwistEffect(result, state);
@@ -777,14 +790,14 @@
         Renderer.render(state);
 
         try {
-            await VFX.playSpellBefore('player', card, targetSlot, isStale);
+            await VFX.playSpellBefore('player', card, targetSlot, isStale, state);
             if (isStale()) return;
 
             const res = Rules.activateSpell(state, 'player', source, index, targetSlot);
             Renderer.render(state);
             syncBattleMusicState();
             if (res.ok) {
-                VFX.playSpellAfter('player', card, targetSlot);
+                VFX.playSpellAfter('player', card, targetSlot, state);
                 if (res.specialEvents && res.specialEvents.length > 0) {
                     await playSpecialEventsSequence(res.specialEvents, isStale);
                     if (isStale()) return;
@@ -1105,9 +1118,9 @@
                     if (!isStale()) VFX.playSetEffect('npc', slot);
                 },
                 onBeforeSpell: (spellCard, targetSlot) =>
-                    VFX.playSpellBefore('npc', spellCard, targetSlot, isStale),
+                    VFX.playSpellBefore('npc', spellCard, targetSlot, isStale, state),
                 onAfterSpell: (spellCard, targetSlot) => {
-                    if (!isStale()) VFX.playSpellAfter('npc', spellCard, targetSlot);
+                    if (!isStale()) VFX.playSpellAfter('npc', spellCard, targetSlot, state);
                 },
                 onBeforeAttack: (attackerSlot, targetSlot, trapCard, trapSlot) =>
                     VFX.playAttackBefore('npc', attackerSlot, targetSlot, trapCard, trapSlot, isStale, state),
@@ -1265,9 +1278,9 @@
             } else if (event.kind === 'SET') {
                 VFX.playSetEffect(event.ownerKey, event.slot);
             } else if (event.kind === 'SPELL') {
-                await VFX.playSpellBefore(event.casterKey, event.card, event.targetSlot, isStale);
+                await VFX.playSpellBefore(event.casterKey, event.card, event.targetSlot, isStale, state);
                 if (isStale()) return;
-                VFX.playSpellAfter(event.casterKey, event.card, event.targetSlot);
+                VFX.playSpellAfter(event.casterKey, event.card, event.targetSlot, state);
                 if (event.specialEvents && event.specialEvents.length > 0) {
                     await playSpecialEventsSequence(event.specialEvents, isStale);
                 }
