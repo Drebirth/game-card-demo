@@ -33,3 +33,12 @@ jobs:
           virtual-machine: ${{ vars.HOSTINGER_VM_ID }}
           project-name: card-game-demo
           docker-compose-path: docker-compose.yml
+          environment-variables: |
+            PORT=${{ vars.PORT || '3000' }}
+            DATABASE_URL=${{ secrets.DATABASE_URL }}
+            JWT_SECRET=${{ secrets.JWT_SECRET }}
+            DEFAULT_ADMIN_PASSWORD=${{ secrets.DEFAULT_ADMIN_PASSWORD }}
+            APP_DOMAIN=${{ vars.APP_DOMAIN }}
+            TRAEFIK_NETWORK=${{ vars.TRAEFIK_NETWORK || 'traefik' }}
+            TRAEFIK_ENTRYPOINT=${{ vars.TRAEFIK_ENTRYPOINT || 'websecure' }}
+            TRAEFIK_CERT_RESOLVER=${{ vars.TRAEFIK_CERT_RESOLVER || 'letsencrypt' }}
