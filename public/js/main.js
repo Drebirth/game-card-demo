@@ -178,14 +178,54 @@
         }
     }
 
-    function closeActionModal() {
-        document.getElementById('action-modal').classList.add('hidden');
+    function closeCardSpotlight() {
+        const overlay = document.getElementById('card-spotlight');
+        if (overlay) {
+            overlay.classList.add('hidden');
+        }
     }
 
-    function openActionModal(title, subtitle, buttons) {
+    function openCardSpotlight(card, options = {}) {
+        if (!card) return;
+        const overlay = document.getElementById('card-spotlight');
+        const body = document.getElementById('card-spotlight-body');
+        const { Renderer } = getApis();
+        if (!overlay || !body || !Renderer || !Renderer.buildCardSpotlightContent) return;
+
+        body.innerHTML = '';
+        body.appendChild(Renderer.buildCardSpotlightContent(card, state, options));
+        overlay.classList.remove('hidden');
+    }
+
+    function closeActionModal() {
+        document.getElementById('action-modal').classList.add('hidden');
+        const preview = document.getElementById('action-modal-card-preview');
+        if (preview) {
+            preview.innerHTML = '';
+            preview.classList.add('hidden');
+        }
+    }
+
+    function openActionModal(title, subtitle, buttons, cardForPreview = null) {
+        closeCardSpotlight();
         const modal = document.getElementById('action-modal');
         document.getElementById('action-modal-title').textContent = title;
         document.getElementById('action-modal-subtitle').textContent = subtitle || '';
+
+        const preview = document.getElementById('action-modal-card-preview');
+        const { Renderer } = getApis();
+        if (preview) {
+            preview.innerHTML = '';
+            if (cardForPreview && Renderer && Renderer.buildCardSpotlightContent) {
+                preview.appendChild(Renderer.buildCardSpotlightContent(cardForPreview, state, {
+                    compact: true,
+                    hideDesc: true
+                }));
+                preview.classList.remove('hidden');
+            } else {
+                preview.classList.add('hidden');
+            }
+        }
 
         const actionsBox = document.getElementById('action-modal-buttons');
         actionsBox.innerHTML = '';
@@ -601,7 +641,8 @@
                             if (res.ok) VFX.playSummonEffect('player', res.slot);
                         }
                     }
-                ]
+                ],
+                card
             );
             return;
         }
@@ -639,7 +680,7 @@
                         if (res.ok) VFX.playSetEffect('player', res.slot);
                     }
                 }
-            ]);
+            ], card);
             return;
         }
 
@@ -659,7 +700,8 @@
                         disabled: !fieldCheck.ok,
                         onClick: () => executePlayerFieldSpell(handIndex)
                     }
-                ]
+                ],
+                card
             );
             return;
         }
@@ -685,7 +727,8 @@
                             if (res.ok) VFX.playSetEffect('player', res.slot);
                         }
                     }
-                ]
+                ],
+                card
             );
         }
     }
@@ -735,7 +778,8 @@
                             }
                         }
                     }
-                ]
+                ],
+                monster
             );
             return;
         }
@@ -784,7 +828,7 @@
             const readyText = card.setTurn < state.turnNumber
                 ? 'Armadilha pronta! Será oferecida automaticamente se o NPC atacar.'
                 : 'Baixada neste turno. Ficará pronta a partir do próximo turno.';
-            openActionModal(card.name, card.desc + ' — ' + readyText, []);
+            openActionModal(card.name, card.desc + ' — ' + readyText, [], card);
             return;
         }
 
@@ -806,7 +850,8 @@
                         }
                     }
                 }
-            ]
+            ],
+            card
         );
     }
 
@@ -1593,10 +1638,69 @@
         const arena = document.querySelector('.arena-column');
         arena.addEventListener('click', event => {
             inspectCardFromTap(event);
+            const beforeActionHidden = document.getElementById('action-modal').classList.contains('hidden');
+            const clickedBattleTarget =
+                state &&
+                state.phase === 'BATTLE' &&
+                state.activePlayer === 'player' &&
+                state.selectedAttackerSlot !== null &&
+                event.target.closest('#npc-monster-zone');
+            const resolved = getCardFromNode(
+                event.target.closest('.card') ||
+                event.target.closest('#arena-field-slot.is-active') ||
+                event.target.closest('.zone-slot.is-occupied')
+            );
+
             handleArenaClick(event);
+
+            const afterActionHidden = document.getElementById('action-modal').classList.contains('hidden');
+            if (resolved && beforeActionHidden && afterActionHidden && !clickedBattleTarget && !state.pendingSpellAction) {
+                const { owner, location, card } = resolved;
+                const isBattleOwnSelection =
+                    state.phase === 'BATTLE' &&
+                    state.activePlayer === 'player' &&
+                    owner === 'player' &&
+                    location === 'monster';
+                const canRevealNpc =
+                    owner !== 'npc' ||
+                    (!card.faceDown && (location !== 'hand' || getApis().Rules.isHandRevealed(state, 'npc')));
+
+                if (canRevealNpc && !isBattleOwnSelection) {
+                    const contextLabel = location === 'field'
+                        ? (owner === 'player' ? 'Seu Campo' : 'Campo do Oponente')
+                        : (owner === 'player' ? 'Sua Carta' : 'Oponente');
+                    openCardSpotlight(card, { contextLabel });
+                }
+            }
         });
         arena.addEventListener('mouseover', handleHover);
         arena.addEventListener('mouseout', handleMouseOut);
+
+        const inspectorBox = document.getElementById('card-inspector');
+        if (inspectorBox) {
+            inspectorBox.addEventListener('click', event => {
+                if (!event.target.closest('.inspector-banner')) return;
+                if (state && state.inspectedCard) {
+                    openCardSpotlight(state.inspectedCard);
+                }
+            });
+        }
+
+        const spotlight = document.getElementById('card-spotlight');
+        if (spotlight) {
+            spotlight.addEventListener('click', event => {
+                if (event.target === spotlight) closeCardSpotlight();
+            });
+        }
+        const closeSpotlightBtn = document.getElementById('btn-close-spotlight');
+        if (closeSpotlightBtn) {
+            closeSpotlightBtn.addEventListener('click', closeCardSpotlight);
+        }
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                closeCardSpotlight();
+            }
+        });
 
         const mobileTabs = document.getElementById('arena-mobile-tabs');
         if (mobileTabs) {

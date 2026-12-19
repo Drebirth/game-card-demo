@@ -131,3 +131,33 @@
 .pvp-code-value {
     font-size: 1.45rem;
 }
+
+/* Hover / Spotlight da Carta no Mobile */
+.card-spotlight-backdrop {
+    padding: 14px;
+    align-items: center;
+}
+
+.card-spotlight-frame {
+    width: 92vw;
+    max-width: 390px;
+    max-height: 86dvh;
+    padding: 12px;
+    border-radius: 18px;
+}
+
+.spotlight-art-wrap {
+    height: 215px;
+}
+
+.spotlight-card.is-compact .spotlight-art-wrap {
+    height: 138px;
+}
+
+.spotlight-name {
+    font-size: 1.12rem;
+}
+
+.spotlight-desc {
+    font-size: 0.84rem;
+}

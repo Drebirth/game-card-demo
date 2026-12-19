@@ -823,6 +823,125 @@
         fieldEl.appendChild(el('span', 'field-slot-badge', 'ATIVA'));
     }
 
+    const RARITY_LABELS = {
+        common: 'Comum',
+        rare: 'Rara',
+        epic: 'Épica',
+        legendary: 'Lendária'
+    };
+
+    function buildCardSpotlightContent(card, state = null, options = {}) {
+        const opts = options || {};
+        const wrap = el('div', 'spotlight-card is-type-' + card.type + (opts.compact ? ' is-compact' : ''));
+        const cardsApi = root.CardDuel.Cards;
+        const Rules = root.CardDuel.Rules;
+
+        const elemMeta = (card.type === 'monster' || card.type === 'field') && cardsApi && cardsApi.getElementMeta
+            ? cardsApi.getElementMeta(card.element)
+            : null;
+        if (elemMeta) {
+            wrap.classList.add('element-' + elemMeta.code);
+        }
+
+        const topRow = el('div', 'spotlight-top-row');
+        topRow.appendChild(el('span', 'spotlight-type-pill type-' + card.type, formatInspectorTypeLabel(card)));
+
+        if (card.rarity && RARITY_LABELS[card.rarity]) {
+            topRow.appendChild(el('span', 'spotlight-rarity-pill rarity-' + card.rarity, RARITY_LABELS[card.rarity]));
+        }
+        if (opts.contextLabel) {
+            topRow.appendChild(el('span', 'spotlight-context-pill', opts.contextLabel));
+        }
+        wrap.appendChild(topRow);
+
+        const artWrap = el('div', 'spotlight-art-wrap');
+        if (card.imageUrl) {
+            const art = el('img', 'spotlight-art');
+            art.src = card.imageUrl;
+            art.alt = card.name;
+            artWrap.appendChild(art);
+        } else {
+            artWrap.appendChild(el('div', 'spotlight-icon', card.icon || '✦'));
+        }
+
+        const artOverlay = el('div', 'spotlight-art-overlay');
+        const titleRow = el('div', 'spotlight-title-row');
+        titleRow.appendChild(el('h3', 'spotlight-name', card.name));
+
+        const seals = [];
+        if (elemMeta) seals.push(elemMeta.icon);
+        if (card.type === 'monster' && card.specialEffect) {
+            seals.push(card.specialEffect.action === 'shield_once' && !card.shieldUsed ? '🛡️' : '⚡');
+        }
+        if (seals.length > 0) {
+            titleRow.appendChild(el('span', 'spotlight-seals', seals.join(' ')));
+        }
+        artOverlay.appendChild(titleRow);
+        artWrap.appendChild(artOverlay);
+        wrap.appendChild(artWrap);
+
+        if (card.type === 'monster') {
+            const eff = (state && Rules && Rules.getEffectiveMonsterStats)
+                ? Rules.getEffectiveMonsterStats(state, card)
+                : { atk: card.atk, def: card.def, fieldMod: { status: 'neutral', atkDelta: 0, defDelta: 0 } };
+            const mod = eff.fieldMod || { status: 'neutral', atkDelta: 0, defDelta: 0 };
+            const arrow = mod.status === 'buff' ? ' ▲' : (mod.status === 'debuff' ? ' ▼' : '');
+
+            const stats = el('div', 'spotlight-stats');
+            const atkBox = el('div', 'spotlight-stat-box');
+            atkBox.appendChild(el('span', 'spotlight-stat-label', 'ATK'));
+            atkBox.appendChild(el(
+                'strong',
+                'stat-atk' + (mod.status !== 'neutral' ? ' is-field-' + mod.status : ''),
+                mod.atkDelta ? `${eff.atk}${arrow} (${mod.atkDelta > 0 ? '+' : ''}${mod.atkDelta})` : String(card.atk)
+            ));
+
+            const defBox = el('div', 'spotlight-stat-box');
+            defBox.appendChild(el('span', 'spotlight-stat-label', 'DEF'));
+            defBox.appendChild(el(
+                'strong',
+                'stat-def' + (mod.status !== 'neutral' ? ' is-field-' + mod.status : ''),
+                mod.defDelta ? `${eff.def}${arrow} (${mod.defDelta > 0 ? '+' : ''}${mod.defDelta})` : String(card.def)
+            ));
+
+            stats.appendChild(atkBox);
+            stats.appendChild(defBox);
+            wrap.appendChild(stats);
+        }
+
+        if (card.type === 'monster' && elemMeta) {
+            let elemText = `${elemMeta.icon} Elemento: ${elemMeta.label}`;
+            if (elemMeta.strongAgainst && elemMeta.strongAgainst.length > 0) {
+                if (elemMeta.weakAgainst && elemMeta.weakAgainst.length > 0 && elemMeta.strongAgainst[0] === elemMeta.weakAgainst[0]) {
+                    const oppMeta = cardsApi.getElementMeta(elemMeta.strongAgainst[0]);
+                    elemText += ` • Forte/Fraco vs ${oppMeta.icon} ${oppMeta.label}`;
+                } else {
+                    const strongMeta = cardsApi.getElementMeta(elemMeta.strongAgainst[0]);
+                    const weakMeta = cardsApi.getElementMeta(elemMeta.weakAgainst[0]);
+                    elemText += ` • Forte vs ${strongMeta.icon} ${strongMeta.label} • Fraco vs ${weakMeta.icon} ${weakMeta.label}`;
+                }
+            }
+            wrap.appendChild(el('div', 'spotlight-element-box element-' + elemMeta.code, elemText));
+        } else if (card.type === 'field' && elemMeta) {
+            const summary = cardsApi.formatFieldEffect ? cardsApi.formatFieldEffect(card) : card.desc;
+            wrap.appendChild(el('div', 'spotlight-element-box element-' + elemMeta.code, `${elemMeta.icon} ${elemMeta.label} • ${summary}`));
+        }
+
+        if (card.type === 'monster' && card.specialEffect && cardsApi && cardsApi.formatSpecialEffect) {
+            const spText = cardsApi.formatSpecialEffect(card.specialEffect, card);
+            if (spText) {
+                const isShieldUsed = card.specialEffect.action === 'shield_once' && card.shieldUsed;
+                wrap.appendChild(el('div', 'spotlight-special-box', `✨ ${spText}${isShieldUsed ? ' (consumido)' : ''}`));
+            }
+        }
+
+        if (!opts.hideDesc && card.desc) {
+            wrap.appendChild(el('p', 'spotlight-desc', card.desc));
+        }
+
+        return wrap;
+    }
+
     function render(state) {
         renderHuds(state);
         renderHands(state);
@@ -839,6 +958,7 @@
 
     root.CardDuel.Renderer = {
         render,
-        renderInspector
+        renderInspector,
+        buildCardSpotlightContent
     };
 })();

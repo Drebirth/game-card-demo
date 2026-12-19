@@ -7,14 +7,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Chivo+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="css/styles.css?v=20261218d" />
+    <link rel="stylesheet" href="css/styles.css?v=20261219a" />
     <link rel="stylesheet" href="css/arena-stitch.css?v=20261218e" />
     <link rel="stylesheet" href="css/mobile/base.css?v=20261218" media="(max-width: 900px)" />
     <link rel="stylesheet" href="css/mobile/auth.css?v=20261218" media="(max-width: 900px)" />
     <link rel="stylesheet" href="css/mobile/lobby.css?v=20261218" media="(max-width: 900px)" />
     <link rel="stylesheet" href="css/mobile/card-studio.css?v=20261218" media="(max-width: 900px)" />
     <link rel="stylesheet" href="css/mobile/arena.css?v=20261218e" media="(max-width: 900px)" />
-    <link rel="stylesheet" href="css/mobile/modals.css?v=20261218" media="(max-width: 900px)" />
+    <link rel="stylesheet" href="css/mobile/modals.css?v=20261219a" media="(max-width: 900px)" />
     <script defer src="js/data/cards.js?v=20261218c"></script>
     <script defer src="js/api.js?v=20261218"></script>
     <script defer src="js/engine/gameState.js?v=20261218c"></script>
@@ -24,11 +24,11 @@
     <script defer src="js/ui/bgm.js?v=20261218"></script>
     <script defer src="js/ui/elementalDestroyVfx.js?v=20261218b"></script>
     <script defer src="js/ui/vfx.js?v=20261218c"></script>
-    <script defer src="js/ui/renderer.js?v=20261218e"></script>
+    <script defer src="js/ui/renderer.js?v=20261219a"></script>
     <script defer src="js/ui/lobby.js?v=20261218c"></script>
     <script defer src="js/ui/cardStudio.js?v=20261218c"></script>
     <script defer src="js/net/pvpClient.js?v=20261218"></script>
-    <script defer src="js/main.js?v=20261218c"></script>
+    <script defer src="js/main.js?v=20261219a"></script>
 </head>
 <body>
     <!-- Tela 1: Login / Cadastro -->
@@ -530,9 +530,19 @@
     <div id="action-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="action-modal-title">
         <div class="modal-card">
             <h3 id="action-modal-title" class="modal-title">Ação da Carta</h3>
+            <div id="action-modal-card-preview" class="action-modal-card-preview hidden"></div>
             <p id="action-modal-subtitle" class="modal-subtitle"></p>
             <div id="action-modal-buttons" class="modal-actions"></div>
             <button id="btn-close-action-modal" class="btn btn-ghost modal-close-btn" type="button">Fechar</button>
+        </div>
+    </div>
+
+    <!-- Hover / Spotlight da Carta Selecionada -->
+    <div id="card-spotlight" class="card-spotlight-backdrop hidden" role="dialog" aria-modal="true" aria-label="Detalhes da carta selecionada">
+        <div class="card-spotlight-frame">
+            <button id="btn-close-spotlight" class="card-spotlight-close" type="button" aria-label="Fechar prévia da carta">×</button>
+            <div id="card-spotlight-body" class="card-spotlight-body"></div>
+            <div class="card-spotlight-hint">Toque fora ou pressione Esc para fechar</div>
         </div>
     </div>
 
