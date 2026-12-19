@@ -4,12 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Card Duel // Arena Neon</title>
-    <link rel="stylesheet" href="css/styles.css?v=20261218c" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Chivo+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/styles.css?v=20261218d" />
+    <link rel="stylesheet" href="css/arena-stitch.css?v=20261218e" />
     <link rel="stylesheet" href="css/mobile/base.css?v=20261218" media="(max-width: 900px)" />
     <link rel="stylesheet" href="css/mobile/auth.css?v=20261218" media="(max-width: 900px)" />
     <link rel="stylesheet" href="css/mobile/lobby.css?v=20261218" media="(max-width: 900px)" />
     <link rel="stylesheet" href="css/mobile/card-studio.css?v=20261218" media="(max-width: 900px)" />
-    <link rel="stylesheet" href="css/mobile/arena.css?v=20261218c" media="(max-width: 900px)" />
+    <link rel="stylesheet" href="css/mobile/arena.css?v=20261218e" media="(max-width: 900px)" />
     <link rel="stylesheet" href="css/mobile/modals.css?v=20261218" media="(max-width: 900px)" />
     <script defer src="js/data/cards.js?v=20261218c"></script>
     <script defer src="js/api.js?v=20261218"></script>
@@ -20,7 +24,7 @@
     <script defer src="js/ui/bgm.js?v=20261218"></script>
     <script defer src="js/ui/elementalDestroyVfx.js?v=20261218b"></script>
     <script defer src="js/ui/vfx.js?v=20261218c"></script>
-    <script defer src="js/ui/renderer.js?v=20261218c"></script>
+    <script defer src="js/ui/renderer.js?v=20261218e"></script>
     <script defer src="js/ui/lobby.js?v=20261218c"></script>
     <script defer src="js/ui/cardStudio.js?v=20261218c"></script>
     <script defer src="js/net/pvpClient.js?v=20261218"></script>
@@ -316,6 +320,7 @@
                     <span id="twist-badge" class="badge badge-twist">🎲 Reviravolta em 4T</span>
                     <span id="pvp-room-badge" class="badge badge-pvp hidden">🌐 Sala</span>
                 </div>
+                <span class="topbar-divider" aria-hidden="true"></span>
                 <div class="topbar-controls">
                     <button id="btn-toggle-speed" class="btn btn-outline btn-compact" type="button" title="Alternar velocidade das animações">⚡ 1x</button>
                     <button id="btn-toggle-sound" class="btn btn-outline btn-compact" type="button" title="Ativar/silenciar efeitos sonoros">🔊</button>
@@ -323,6 +328,7 @@
                         <button id="btn-toggle-bgm" class="btn btn-outline btn-compact" type="button" title="Ativar/silenciar música de fundo">🎵</button>
                         <input id="bgm-volume-slider" class="bgm-volume-slider" type="range" min="0" max="100" step="5" value="35" aria-label="Volume da música" title="Volume da música" />
                     </div>
+                    <span class="topbar-divider" aria-hidden="true"></span>
                     <button id="btn-new-duel" class="btn btn-outline" type="button">Novo Duelo</button>
                     <button id="btn-concede-duel" class="btn btn-danger hidden" type="button">🏳️ Render-se</button>
                     <button id="btn-back-lobby" class="btn btn-ghost" type="button">Voltar ao Lobby</button>
@@ -398,10 +404,11 @@
                         </div>
                     </div>
 
-                    <!-- Divisor Central Mobile (COMBATE) -->
+                    <!-- Divisor Central (ZONA DE COMBATE no Desktop / COMBATE no Mobile) -->
                     <div class="mobile-combat-divider" aria-hidden="true">
                         <span class="combat-divider-line"></span>
-                        <span class="combat-divider-label">COMBATE</span>
+                        <span class="combat-divider-label combat-label-desktop">ZONA DE COMBATE</span>
+                        <span class="combat-divider-label combat-label-mobile">COMBATE</span>
                         <span class="combat-divider-line"></span>
                     </div>
 
@@ -496,14 +503,20 @@
                 </div>
 
                 <section class="panel inspector-panel is-mobile-tab-active">
-                    <h2 class="panel-title">Inspetor de Carta</h2>
+                    <div class="sidebar-panel-header">
+                        <h2 class="panel-title">Inspetor de Carta</h2>
+                        <span id="inspector-type-badge" class="inspector-type-pill hidden"></span>
+                    </div>
                     <div id="card-inspector" class="inspector-body">
                         <p class="inspector-empty">Passe o mouse ou toque em uma carta revelada para ver seus atributos e efeito.</p>
                     </div>
                 </section>
 
                 <section class="panel log-panel">
-                    <h2 class="panel-title">Histórico do Duelo</h2>
+                    <div class="sidebar-panel-header">
+                        <h2 class="panel-title">Histórico do Duelo</h2>
+                        <span class="log-live-badge">Ao vivo</span>
+                    </div>
                     <ul id="duel-log" class="duel-log"></ul>
                 </section>
             </aside>

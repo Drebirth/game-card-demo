@@ -561,45 +561,74 @@
         btnEndTurn.disabled = !isPlayerTurn || state.isBusy || Boolean(state.winner);
     }
 
-    function renderInspector(state) {
-        const box = document.getElementById('card-inspector');
-        if (!box) return;
-
-        const card = state.inspectedCard;
-        if (!card) {
-            box.innerHTML = '<p class="inspector-empty">Passe o mouse em uma carta revelada (ou em suas cartas em Defesa) para ver seus atributos e efeito.</p>';
-            return;
-        }
-
-        box.innerHTML = '';
-        const wrap = el('div', 'inspector-card-box');
-
-        const header = el('div', 'inspector-header');
-        if (card.imageUrl) {
-            const art = el('img', 'inspector-art');
-            art.src = card.imageUrl;
-            art.alt = card.name;
-            header.appendChild(art);
-        } else {
-            header.appendChild(el('div', 'inspector-icon', card.icon));
-        }
-
-        const titleWrap = el('div', 'inspector-header-info');
-        const titleTop = el('div', 'inspector-title-row');
-        titleTop.appendChild(el('div', 'inspector-name', card.name));
-        titleTop.appendChild(el('span', 'inspector-type-pill type-' + card.type, TYPE_LABELS[card.type] || card.type));
-        titleWrap.appendChild(titleTop);
-
+    function formatInspectorTypeLabel(card) {
         let typeText = TYPE_LABELS[card.type] || card.type;
         if (card.type === 'monster' && card.position) {
-            typeText += ' • Modo ' + (card.position === 'ATK' ? 'Ataque' : 'Defesa');
+            typeText += ' • ' + (card.position === 'ATK' ? 'Ataque' : 'Defesa');
             if (card.position === 'DEF' && card.faceDown) {
                 typeText += ' (Oculta)';
             }
         } else if (card.faceDown) {
             typeText += ' • Baixada';
         }
-        titleWrap.appendChild(el('div', 'inspector-type', typeText));
+        return typeText;
+    }
+
+    function renderInspector(state) {
+        const box = document.getElementById('card-inspector');
+        const headerTypeBadge = document.getElementById('inspector-type-badge');
+        if (!box) return;
+
+        const card = state.inspectedCard;
+        if (!card) {
+            if (headerTypeBadge) {
+                headerTypeBadge.className = 'inspector-type-pill hidden';
+                headerTypeBadge.textContent = '';
+            }
+            box.innerHTML = '<p class="inspector-empty">Passe o mouse ou toque em uma carta revelada (ou em suas cartas em Defesa) para ver seus atributos e efeito.</p>';
+            return;
+        }
+
+        const typeText = formatInspectorTypeLabel(card);
+        if (headerTypeBadge) {
+            headerTypeBadge.className = 'inspector-type-pill type-' + card.type;
+            headerTypeBadge.textContent = typeText;
+        }
+
+        box.innerHTML = '';
+        const wrap = el('div', 'inspector-card-box');
+        const cardsApi = root.CardDuel.Cards;
+
+        const banner = el('div', 'inspector-banner is-type-' + card.type);
+        if (card.imageUrl) {
+            const art = el('img', 'inspector-art');
+            art.src = card.imageUrl;
+            art.alt = card.name;
+            banner.appendChild(art);
+        } else {
+            banner.appendChild(el('div', 'inspector-icon', card.icon));
+        }
+
+        const overlay = el('div', 'inspector-banner-overlay');
+        const titleTop = el('div', 'inspector-title-row');
+        titleTop.appendChild(el('div', 'inspector-name', card.name));
+        titleTop.appendChild(el('span', 'inspector-type-pill type-' + card.type, TYPE_LABELS[card.type] || card.type));
+
+        const sealParts = [];
+        if ((card.type === 'monster' || card.type === 'field') && cardsApi && cardsApi.getElementMeta) {
+            sealParts.push(cardsApi.getElementMeta(card.element).icon);
+        }
+        if (card.type === 'monster' && card.specialEffect) {
+            sealParts.push(card.specialEffect.action === 'shield_once' && !card.shieldUsed ? '🛡️' : '⚡');
+        }
+        if (sealParts.length > 0) {
+            titleTop.appendChild(el('span', 'inspector-seals', sealParts.join(' ')));
+        }
+
+        overlay.appendChild(titleTop);
+        overlay.appendChild(el('div', 'inspector-type', typeText));
+        banner.appendChild(overlay);
+        wrap.appendChild(banner);
 
         if (card.type === 'monster') {
             const Rules = root.CardDuel.Rules;
@@ -613,26 +642,28 @@
             const mod = eff.fieldMod || { status: 'neutral', atkDelta: 0, defDelta: 0 };
 
             const stats = el('div', 'inspector-stats');
-            const atkStat = el(
-                'span',
+            const atkBox = el('div', 'inspector-stat-box');
+            atkBox.appendChild(el('span', 'inspector-stat-label', 'ATK'));
+            atkBox.appendChild(el(
+                'strong',
                 'stat-atk' + (mod.status !== 'neutral' ? ' is-field-' + mod.status : ''),
-                mod.atkDelta ? `ATK ${eff.atk} (${mod.atkDelta > 0 ? '+' : ''}${mod.atkDelta})` : `ATK ${card.atk}`
-            );
-            const defStat = el(
-                'span',
+                mod.atkDelta ? `${eff.atk} (${mod.atkDelta > 0 ? '+' : ''}${mod.atkDelta})` : String(card.atk)
+            ));
+
+            const defBox = el('div', 'inspector-stat-box');
+            defBox.appendChild(el('span', 'inspector-stat-label', 'DEF'));
+            defBox.appendChild(el(
+                'strong',
                 'stat-def' + (mod.status !== 'neutral' ? ' is-field-' + mod.status : ''),
-                mod.defDelta ? `DEF ${eff.def} (${mod.defDelta > 0 ? '+' : ''}${mod.defDelta})` : `DEF ${card.def}`
-            );
-            stats.appendChild(atkStat);
-            stats.appendChild(defStat);
-            titleWrap.appendChild(stats);
+                mod.defDelta ? `${eff.def} (${mod.defDelta > 0 ? '+' : ''}${mod.defDelta})` : String(card.def)
+            ));
+
+            stats.appendChild(atkBox);
+            stats.appendChild(defBox);
+            wrap.appendChild(stats);
         }
 
-        header.appendChild(titleWrap);
-        wrap.appendChild(header);
-
         if (card.type === 'monster') {
-            const cardsApi = root.CardDuel.Cards;
             if (cardsApi && cardsApi.getElementMeta) {
                 const elemMeta = cardsApi.getElementMeta(card.element);
                 let elemDesc = `${elemMeta.icon} Elemento: ${elemMeta.label}`;
@@ -655,7 +686,6 @@
                 }
             }
         } else if (card.type === 'field') {
-            const cardsApi = root.CardDuel.Cards;
             if (cardsApi && cardsApi.getElementMeta) {
                 const elemMeta = cardsApi.getElementMeta(card.element);
                 const summary = cardsApi.formatFieldEffect ? cardsApi.formatFieldEffect(card) : card.desc;
@@ -754,6 +784,7 @@
         if (!active) {
             fieldEl.className = 'arena-field-slot is-empty';
             fieldEl.dataset.location = 'field';
+            fieldEl.dataset.fieldOwner = 'player';
             fieldEl.appendChild(el('span', 'field-slot-empty-text', '🌐 Terreno Neutro • Nenhuma Magia de Campo ativa'));
             return;
         }
@@ -773,6 +804,7 @@
 
         fieldEl.className = `arena-field-slot is-active element-${elemMeta.code}`;
         fieldEl.dataset.location = 'field';
+        fieldEl.dataset.fieldOwner = active.ownerKey === 'npc' ? 'npc' : 'player';
 
         if (card.imageUrl) {
             const art = el('img', 'field-slot-art');
@@ -788,7 +820,7 @@
         info.appendChild(el('div', 'field-slot-meta', `${elemMeta.icon} ${elemMeta.label} • ${ownerLabel} • ${summary}`));
         fieldEl.appendChild(info);
 
-        fieldEl.appendChild(el('span', 'field-slot-badge', 'CAMPO'));
+        fieldEl.appendChild(el('span', 'field-slot-badge', 'ATIVA'));
     }
 
     function render(state) {

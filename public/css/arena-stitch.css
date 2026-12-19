@@ -1,0 +1,1047 @@
+/* =========================================================
+   ARENA NEON — ADAPTACAO DESKTOP STITCH (1440x900)
+   Escopado em #view-arena para nao afetar Login/Lobby/Estudio.
+   Coexiste com public/css/mobile/arena.css (max-width: 900px).
+   ========================================================= */
+
+#view-arena.app-shell {
+    max-width: 1440px;
+    min-height: 100vh;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* Superficies padrao Stitch (neon-panel) */
+#view-arena .topbar,
+#view-arena .arena-opponent-card,
+#view-arena .arena-board-surface,
+#view-arena .control-bar,
+#view-arena .arena-player-card,
+#view-arena .sidebar-column .panel {
+    background: var(--bg-panel);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 14px;
+    box-shadow: 0 14px 34px rgba(2, 6, 23, 0.65);
+}
+
+/* Preserva temas elementais da Magia de Campo na superficie do tabuleiro */
+#view-arena .arena-board-surface.field-theme-fire {
+    border-color: rgba(249, 115, 22, 0.65);
+    background: radial-gradient(circle at 50% 50%, rgba(249, 115, 22, 0.16), transparent 72%), rgba(18, 16, 26, 0.94);
+    box-shadow: 0 0 28px rgba(249, 115, 22, 0.22), inset 0 0 24px rgba(239, 68, 68, 0.12);
+}
+
+#view-arena .arena-board-surface.field-theme-water {
+    border-color: rgba(14, 165, 233, 0.65);
+    background: radial-gradient(circle at 50% 50%, rgba(14, 165, 233, 0.18), transparent 72%), rgba(10, 20, 36, 0.94);
+    box-shadow: 0 0 28px rgba(14, 165, 233, 0.22), inset 0 0 24px rgba(56, 189, 248, 0.12);
+}
+
+#view-arena .arena-board-surface.field-theme-ice {
+    border-color: rgba(103, 232, 249, 0.65);
+    background: radial-gradient(circle at 50% 50%, rgba(103, 232, 249, 0.16), transparent 72%), rgba(12, 24, 38, 0.94);
+    box-shadow: 0 0 28px rgba(103, 232, 249, 0.22), inset 0 0 24px rgba(186, 230, 253, 0.12);
+}
+
+#view-arena .arena-board-surface.field-theme-air {
+    border-color: rgba(52, 211, 153, 0.65);
+    background: radial-gradient(circle at 50% 50%, rgba(52, 211, 153, 0.16), transparent 72%), rgba(10, 26, 24, 0.94);
+    box-shadow: 0 0 28px rgba(52, 211, 153, 0.22), inset 0 0 24px rgba(74, 222, 128, 0.12);
+}
+
+#view-arena .arena-board-surface.field-theme-electric {
+    border-color: rgba(250, 204, 21, 0.65);
+    background: radial-gradient(circle at 50% 50%, rgba(250, 204, 21, 0.15), transparent 72%), rgba(18, 22, 32, 0.94);
+    box-shadow: 0 0 28px rgba(250, 204, 21, 0.22), inset 0 0 24px rgba(56, 189, 248, 0.1);
+}
+
+#view-arena .arena-board-surface.field-theme-light {
+    border-color: rgba(253, 230, 138, 0.7);
+    background: radial-gradient(circle at 50% 50%, rgba(253, 230, 138, 0.16), transparent 72%), rgba(22, 22, 32, 0.94);
+    box-shadow: 0 0 28px rgba(251, 191, 36, 0.24), inset 0 0 24px rgba(255, 255, 255, 0.1);
+}
+
+#view-arena .arena-board-surface.field-theme-shadow {
+    border-color: rgba(168, 85, 247, 0.68);
+    background: radial-gradient(circle at 50% 50%, rgba(168, 85, 247, 0.18), transparent 72%), rgba(14, 10, 26, 0.95);
+    box-shadow: 0 0 28px rgba(168, 85, 247, 0.26), inset 0 0 24px rgba(88, 28, 135, 0.22);
+}
+
+#view-arena .arena-board-surface.field-theme-neutral {
+    border-color: rgba(148, 163, 184, 0.6);
+    background: radial-gradient(circle at 50% 50%, rgba(148, 163, 184, 0.14), transparent 72%), rgba(15, 23, 42, 0.94);
+    box-shadow: 0 0 24px rgba(148, 163, 184, 0.2), inset 0 0 20px rgba(56, 189, 248, 0.08);
+}
+
+/* =========================================================
+   1. TOPBAR HORIZONTAL ARREDONDADA
+   ========================================================= */
+#view-arena .topbar {
+    padding: 8px 16px;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+#view-arena .brand {
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+#view-arena .brand-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background: #38bdf8;
+    box-shadow: 0 0 10px #38bdf8;
+    flex-shrink: 0;
+}
+
+#view-arena .brand h1 {
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#view-arena .brand-tag {
+    padding: 2px 9px;
+    border-radius: 9999px;
+    background: var(--primary-container);
+    color: #38bdf8;
+    border: 1px solid rgba(6, 182, 212, 0.4);
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+#view-arena .topbar-meta {
+    gap: 8px;
+    align-items: center;
+}
+
+#view-arena .topbar-badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+}
+
+#view-arena .topbar-badges .badge {
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: var(--bg-slot);
+    border: 1px solid var(--outline);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+}
+
+#view-arena .topbar-badges .badge-phase {
+    background: rgba(8, 47, 73, 0.72);
+    border-color: rgba(6, 182, 212, 0.42);
+    color: #e0f2fe;
+    font-family: var(--font-sans);
+}
+
+#view-arena .topbar-badges .badge-twist.is-ready {
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.25) 0%, rgba(245, 158, 11, 0.22) 100%);
+    border-color: rgba(251, 191, 36, 0.55);
+    color: #fbbf24;
+    box-shadow: 0 0 14px rgba(168, 85, 247, 0.28);
+}
+
+#view-arena .topbar-badges .badge-pvp {
+    color: var(--text-muted);
+}
+
+#view-arena .topbar-divider {
+    width: 1px;
+    height: 20px;
+    background: var(--outline);
+    margin: 0 2px;
+    flex-shrink: 0;
+}
+
+#view-arena .topbar-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#view-arena .topbar-controls .btn {
+    padding: 4px 11px;
+    border-radius: 9999px;
+    background: var(--bg-slot);
+    border: 1px solid var(--outline);
+    color: var(--text-primary);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+#view-arena .topbar-controls .btn:hover {
+    border-color: var(--spell);
+    transform: none;
+}
+
+#view-arena #btn-toggle-speed {
+    font-family: var(--font-mono);
+}
+
+#view-arena #btn-toggle-sound {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: inline-grid;
+    place-items: center;
+}
+
+#view-arena .bgm-control-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    background: var(--bg-slot);
+    border: 1px solid var(--outline);
+}
+
+#view-arena .bgm-control-group #btn-toggle-bgm {
+    padding: 0;
+    border: none;
+    background: transparent;
+    font-size: 0.78rem;
+}
+
+#view-arena .bgm-volume-slider {
+    width: 56px;
+    height: 4px;
+    accent-color: #06b6d4;
+    cursor: pointer;
+}
+
+#view-arena #btn-concede-duel {
+    border-color: rgba(239, 68, 68, 0.45);
+    color: #fca5a5;
+    background: rgba(127, 29, 29, 0.18);
+}
+
+#view-arena #btn-concede-duel:hover {
+    background: rgba(239, 68, 68, 0.18);
+    border-color: rgba(239, 68, 68, 0.72);
+}
+
+/* =========================================================
+   2. GRID PRINCIPAL (MESA + PAINEL LATERAL 320px)
+   ========================================================= */
+#view-arena .main-layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 12px;
+    align-items: stretch;
+    min-height: 0;
+}
+
+#view-arena .arena-column {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* =========================================================
+   3. CARD UNIFICADO DO OPONENTE (HUD + MAO)
+   ========================================================= */
+#view-arena .arena-opponent-card {
+    order: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 8px 14px;
+    border-left: 3px solid var(--trap);
+    flex-shrink: 0;
+}
+
+#view-arena .hud-npc {
+    flex: 1 1 auto;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+#view-arena .hud-npc .avatar {
+    border-color: rgba(217, 70, 239, 0.65);
+    border-radius: 10px;
+}
+
+#view-arena .hud-npc .lp-bar-fill {
+    background: linear-gradient(90deg, #a855f7 0%, #d946ef 70%, #f0abfc 100%);
+    box-shadow: 0 0 12px rgba(217, 70, 239, 0.55);
+}
+
+#view-arena .hud-npc .lp-bar-trail {
+    background: rgba(217, 70, 239, 0.28);
+}
+
+#view-arena .hud-npc .lp-number {
+    font-family: var(--font-mono);
+    font-size: 1.05rem;
+    color: #f0abfc;
+}
+
+#view-arena .duelist-hud .lp-readout {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    font-family: var(--font-mono);
+    white-space: nowrap;
+}
+
+#view-arena .duelist-hud .stat-label {
+    display: inline;
+    font-size: 0.62rem;
+}
+
+#view-arena .duelist-hud .lp-max-readout {
+    display: inline;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+
+#view-arena .duelist-hud .mini-counters {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+}
+
+#view-arena .duelist-hud .counter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--bg-slot);
+    border: 1px solid var(--outline);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    white-space: nowrap;
+}
+
+#view-arena .duelist-hud .counter-pill strong {
+    color: var(--text-primary);
+}
+
+#view-arena .duelist-hud .counter-text {
+    display: inline;
+}
+
+#view-arena .duelist-hud .counter-icon {
+    display: none;
+}
+
+#view-arena .npc-hand {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 32px;
+    flex-shrink: 0;
+}
+
+#view-arena .npc-mini-back {
+    width: 24px;
+    height: 32px;
+    border-radius: 6px;
+    background: var(--bg-slot);
+    border: 1px solid rgba(217, 70, 239, 0.5);
+    box-shadow: none;
+    position: relative;
+    color: transparent;
+    font-size: 0;
+}
+
+#view-arena .npc-mini-back::after {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    border: 1px solid rgba(217, 70, 239, 0.65);
+}
+
+#view-arena .hand-reveal-badge {
+    flex-basis: 100%;
+    order: 2;
+}
+
+#view-arena .npc-hand.is-revealed {
+    flex-basis: 100%;
+    order: 3;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-top: 8px;
+    border-top: 1px solid var(--outline-subtle);
+}
+
+/* =========================================================
+   4. BARRA DE ACAO CENTRAL
+   ========================================================= */
+#view-arena .control-bar {
+    order: 3;
+    padding: 8px 14px;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+#view-arena .status-pill {
+    border-radius: 9999px;
+    padding: 4px 12px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+}
+
+#view-arena .status-pill.is-player {
+    background: linear-gradient(135deg, #0284c7 0%, #06b6d4 100%);
+    color: #070b14;
+    border: none;
+}
+
+#view-arena .status-pill.is-npc {
+    background: linear-gradient(135deg, #a855f7 0%, #d946ef 100%);
+    color: #070b14;
+    border: none;
+}
+
+#view-arena .action-hint {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+#view-arena .control-actions .btn {
+    border-radius: 10px;
+    padding: 7px 13px;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+#view-arena #btn-open-twist {
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.28) 0%, rgba(245, 158, 11, 0.25) 100%);
+    border: 1px solid rgba(251, 191, 36, 0.55);
+    color: #fbbf24;
+    box-shadow: 0 0 14px rgba(168, 85, 247, 0.26);
+}
+
+#view-arena #btn-battle-phase {
+    background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
+    border-color: rgba(251, 191, 36, 0.4);
+    color: #070b14;
+}
+
+#view-arena #btn-end-turn {
+    background: linear-gradient(135deg, #0284c7 0%, #06b6d4 100%);
+    border-color: rgba(56, 189, 248, 0.4);
+    color: #070b14;
+}
+
+/* =========================================================
+   5. DESKTOP (> 900px): TABULEIRO 3 COLUNAS + CAMPO POR DONO
+      E CARD HORIZONTAL DO JOGADOR
+   ========================================================= */
+@media (min-width: 901px) {
+    #view-arena .brand-sub {
+        display: none;
+    }
+
+    /* Tabuleiro 3 colunas: Lateral Esq | 2x5 Slots | Lateral Dir */
+    #view-arena .arena-board-surface {
+        order: 2;
+        flex: 1;
+        display: grid;
+        grid-template-columns: 92px minmax(0, 1fr) 92px;
+        grid-template-rows: auto auto auto;
+        column-gap: 12px;
+        row-gap: 8px;
+        align-items: center;
+        padding: 10px 14px;
+        min-height: 0;
+    }
+
+    #view-arena .board-npc,
+    #view-arena .board-player {
+        display: contents;
+    }
+
+    /* Linha 1: Oponente (Deck Esq | Zonas Centro) */
+    #view-arena .board-deck-npc {
+        grid-column: 1;
+        grid-row: 1;
+        justify-content: center;
+    }
+
+    #view-arena .board-npc .board-zones-col {
+        grid-column: 2;
+        grid-row: 1;
+        gap: 6px;
+    }
+
+    /* Linha 2: Divisor Central (ZONA DE COMBATE) */
+    #view-arena .mobile-combat-divider {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 2px 8px;
+    }
+
+    #view-arena .combat-divider-line {
+        flex: 1;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(6, 182, 212, 0.45), transparent);
+    }
+
+    #view-arena .combat-divider-line:last-child {
+        background: linear-gradient(90deg, transparent, rgba(217, 70, 239, 0.45), transparent);
+    }
+
+    #view-arena .combat-label-desktop {
+        display: inline;
+    }
+
+    #view-arena .combat-label-mobile {
+        display: none;
+    }
+
+    #view-arena .combat-divider-label {
+        font-family: var(--font-mono);
+        font-size: 0.625rem;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    /* Linha 3: Jogador (Zonas Centro | Deck Dir) */
+    #view-arena .board-player .board-zones-col {
+        grid-column: 2;
+        grid-row: 3;
+        gap: 6px;
+    }
+
+    #view-arena .board-deck-player {
+        grid-column: 3;
+        grid-row: 3;
+        justify-content: center;
+    }
+
+    /* Magia de Campo lateral posicionada por dono (data-field-owner) */
+    #view-arena #arena-field-slot {
+        width: 86px;
+        min-height: 124px;
+        margin: 0 auto;
+        padding: 7px 6px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        gap: 5px;
+        text-align: center;
+        border-radius: 10px;
+        background: var(--bg-slot);
+    }
+
+    #view-arena #arena-field-slot[data-field-owner="player"] {
+        grid-column: 1;
+        grid-row: 3;
+    }
+
+    #view-arena #arena-field-slot[data-field-owner="npc"] {
+        grid-column: 3;
+        grid-row: 1;
+    }
+
+    #view-arena #arena-field-slot.is-empty {
+        justify-content: center;
+        border: 1px dashed rgba(6, 182, 212, 0.42);
+        box-shadow: none;
+    }
+
+    #view-arena #arena-field-slot.is-empty .field-slot-empty-text {
+        white-space: normal;
+        font-family: var(--font-mono);
+        font-size: 0.6rem;
+        line-height: 1.25;
+        color: var(--text-muted);
+    }
+
+    #view-arena #arena-field-slot.is-active[data-field-owner="player"] {
+        box-shadow: 0 0 16px rgba(6, 182, 212, 0.28);
+    }
+
+    #view-arena #arena-field-slot.is-active[data-field-owner="npc"] {
+        box-shadow: 0 0 16px rgba(217, 70, 239, 0.3);
+    }
+
+    #view-arena #arena-field-slot .field-slot-art {
+        width: 100%;
+        height: 48px;
+        object-fit: cover;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    #view-arena #arena-field-slot .field-slot-icon {
+        font-size: 1.65rem;
+        line-height: 1.1;
+    }
+
+    #view-arena #arena-field-slot .field-slot-info {
+        width: 100%;
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    #view-arena #arena-field-slot .field-slot-title {
+        font-size: 0.68rem;
+        font-weight: 700;
+        line-height: 1.15;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    #view-arena #arena-field-slot .field-slot-meta {
+        font-size: 0.56rem;
+        line-height: 1.15;
+        color: var(--text-muted);
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    #view-arena #arena-field-slot .field-slot-badge {
+        font-family: var(--font-mono);
+        font-size: 0.58rem;
+        padding: 1px 7px;
+        border-radius: 9999px;
+        background: var(--primary-container);
+        color: #38bdf8;
+        border: 1px solid rgba(6, 182, 212, 0.5);
+    }
+
+    #view-arena #arena-field-slot[data-field-owner="npc"] .field-slot-badge {
+        background: var(--tertiary-container);
+        color: #f0abfc;
+        border-color: rgba(217, 70, 239, 0.55);
+    }
+
+    /* Compactacao dos labels, baralhos e slots no Desktop */
+    #view-arena .arena-board-surface .zone-label {
+        display: none;
+    }
+
+    #view-arena .deck-pile {
+        width: 72px;
+        height: 102px;
+    }
+
+    #view-arena .deck-pile-count {
+        font-family: var(--font-mono);
+        font-size: 1.2rem;
+    }
+
+    #view-arena .monster-zone .zone-slot {
+        height: 104px;
+    }
+
+    #view-arena .spell-zone .zone-slot {
+        height: 64px;
+    }
+
+    #view-arena .card-defense-wrap {
+        width: 90px;
+        height: 96px;
+        transform: rotate(90deg) scale(0.84);
+    }
+
+    #view-arena .card-zone .card-stats {
+        justify-content: center;
+        font-family: var(--font-mono);
+        font-size: 0.64rem;
+    }
+
+    #view-arena .card-zone .card-stats .stat-atk::after {
+        content: ' / ';
+        color: var(--text-muted);
+        font-weight: 500;
+    }
+
+    #view-arena .card-zone .stat-prefix {
+        display: none;
+    }
+
+    #view-arena .spell-zone .card-facedown {
+        flex-direction: row;
+        gap: 6px;
+        padding: 4px 8px;
+    }
+
+    #view-arena .spell-zone .card-facedown-emblem {
+        font-size: 0.95rem;
+    }
+
+    /* Card unificado horizontal do Jogador (HUD Esq + Mao Dir) */
+    #view-arena .arena-player-card {
+        order: 4;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 10px 14px;
+        border-left: 3px solid var(--spell);
+        flex-shrink: 0;
+    }
+
+    #view-arena .hud-player {
+        flex: 0 0 245px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        padding: 0;
+    }
+
+    #view-arena .hud-player .avatar-player {
+        border-color: rgba(6, 182, 212, 0.7);
+        border-radius: 10px;
+    }
+
+    #view-arena .hud-player .lp-bar-track {
+        max-width: none;
+    }
+
+    #view-arena .hud-player .lp-bar-fill {
+        background: linear-gradient(90deg, #0284c7 0%, #06b6d4 70%, #38bdf8 100%);
+        box-shadow: 0 0 12px rgba(6, 182, 212, 0.55);
+    }
+
+    #view-arena .hud-player .duelist-stats {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 5px;
+    }
+
+    #view-arena .hud-player .lp-readout {
+        justify-content: space-between;
+    }
+
+    #view-arena .hud-player .lp-number {
+        font-family: var(--font-mono);
+        font-size: 1rem;
+        color: #38bdf8;
+    }
+
+    #view-arena .hud-player .mini-counters {
+        justify-content: space-between;
+        gap: 4px;
+    }
+
+    #view-arena .hud-player .counter-pill {
+        padding: 2px 6px;
+        font-size: 0.62rem;
+    }
+
+    #view-arena .player-hand-wrapper {
+        flex: 1;
+        min-width: 0;
+        padding-top: 0;
+        gap: 5px;
+    }
+
+    #view-arena .player-hand-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    #view-arena .player-hand-header .zone-label {
+        font-size: 0.64rem;
+        letter-spacing: 0.06em;
+    }
+
+    #view-arena .player-hand {
+        min-height: 108px;
+        gap: 8px;
+    }
+
+    #view-arena .player-hand .card {
+        height: 106px;
+        padding: 7px;
+    }
+
+    #view-arena .player-hand .card-name {
+        font-size: 0.72rem;
+    }
+
+    #view-arena .player-hand .card-icon {
+        font-size: 1.45rem;
+    }
+}
+
+/* =========================================================
+   6. PAINEL LATERAL DIREITO (INSPETOR + HISTORICO)
+   ========================================================= */
+#view-arena .sidebar-column {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+}
+
+#view-arena .sidebar-column .panel {
+    padding: 14px;
+}
+
+#view-arena .sidebar-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--outline-subtle);
+}
+
+#view-arena .sidebar-panel-header .panel-title {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--text-primary);
+}
+
+#view-arena #inspector-type-badge:not(.hidden) {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+#view-arena #inspector-type-badge.type-field {
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+    border: 1px solid rgba(16, 185, 129, 0.45);
+}
+
+#view-arena .log-live-badge {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+/* Inspetor Banner + Stats */
+#view-arena .inspector-body {
+    min-height: 150px;
+}
+
+#view-arena .inspector-banner {
+    position: relative;
+    height: 132px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    background: var(--bg-slot);
+}
+
+#view-arena .inspector-banner.is-type-spell {
+    border-color: rgba(6, 182, 212, 0.55);
+}
+
+#view-arena .inspector-banner.is-type-trap {
+    border-color: rgba(217, 70, 239, 0.55);
+}
+
+#view-arena .inspector-banner.is-type-field {
+    border-color: rgba(16, 185, 129, 0.55);
+}
+
+#view-arena .inspector-art {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border: none;
+    border-radius: 0;
+}
+
+#view-arena .inspector-banner .inspector-icon {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    font-size: 2.8rem;
+    border: none;
+    border-radius: 0;
+    background: radial-gradient(circle at 50% 40%, rgba(22, 32, 54, 0.9), #0b1120);
+}
+
+#view-arena .inspector-banner-overlay {
+    position: absolute;
+    inset: auto 0 0 0;
+    padding: 20px 10px 8px;
+    background: linear-gradient(to top, #070b14 0%, rgba(7, 11, 20, 0.82) 60%, transparent 100%);
+}
+
+#view-arena .inspector-banner-overlay .inspector-name {
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text-primary);
+}
+
+#view-arena .inspector-banner-overlay .inspector-type-pill,
+#view-arena .inspector-banner-overlay .inspector-type {
+    display: none;
+}
+
+#view-arena .inspector-seals {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: #fbbf24;
+    flex-shrink: 0;
+}
+
+#view-arena .inspector-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0;
+    background: transparent;
+}
+
+#view-arena .inspector-stat-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--bg-slot);
+    border: 1px solid var(--outline);
+}
+
+#view-arena .inspector-stat-label {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+}
+
+#view-arena .inspector-stat-box strong {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+}
+
+#view-arena .inspector-element-box {
+    border-radius: 6px;
+    font-size: 0.74rem;
+    padding: 6px 10px;
+}
+
+#view-arena .inspector-special-box {
+    border-radius: 6px;
+    background: rgba(69, 26, 3, 0.7);
+    border: 1px solid rgba(251, 191, 36, 0.5);
+    color: #fbbf24;
+    font-size: 0.75rem;
+    padding: 7px 10px;
+}
+
+#view-arena .inspector-desc {
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+}
+
+/* Historico do Duelo */
+#view-arena .log-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+#view-arena .duel-log {
+    flex: 1;
+    max-height: 360px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+#view-arena .duel-log::-webkit-scrollbar {
+    width: 5px;
+}
+
+#view-arena .duel-log::-webkit-scrollbar-track {
+    background: var(--bg-slot);
+    border-radius: 9999px;
+}
+
+#view-arena .duel-log::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.28);
+    border-radius: 9999px;
+}
+
+#view-arena .log-item {
+    border-radius: 6px;
+    background: var(--bg-slot);
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
+/* Responsivo intermediario (tablets / janelas estreitas) */
+@media (max-width: 1040px) {
+    #view-arena .main-layout {
+        grid-template-columns: 1fr;
+    }
+
+    #view-arena .duel-log {
+        max-height: 220px;
+    }
+}
