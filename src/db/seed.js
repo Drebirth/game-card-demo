@@ -668,49 +668,60 @@ export async function seedDatabase(prisma) {
             });
         }
 
+        const existingCards = await tx.card.findMany({
+            select: { id: true, code: true, imageUrl: true, element: true }
+        });
+        const existingCardMap = new Map(existingCards.map(row => [row.code, row]));
+        const missingCards = [];
+        const backfillUpdates = [];
+
         for (const c of SEED_CARDS) {
             const defaultImageUrl = c.image_url || null;
             const supportsElement = c.type === 'monster' || c.type === 'field';
             const defaultElement = supportsElement ? (c.element || 'neutral') : null;
-            const cardData = {
-                name: c.name,
-                type: c.type,
-                rarity: c.rarity || 'common',
-                atk: c.atk || 0,
-                def: c.def || 0,
-                effectType: c.effect_type || null,
-                effectValue: c.effect_value || 0,
-                needsTarget: c.needs_target || null,
-                triggerType: c.trigger_type || null,
-                specialEffect: c.specialEffect ? JSON.stringify(c.specialEffect) : null,
-                icon: c.icon || '✦',
-                description: c.description
-            };
+            const existing = existingCardMap.get(c.code);
 
-            const upserted = await tx.card.upsert({
-                where: { code: c.code },
-                create: {
+            if (!existing) {
+                missingCards.push({
                     code: c.code,
+                    name: c.name,
+                    type: c.type,
+                    rarity: c.rarity || 'common',
+                    atk: c.atk || 0,
+                    def: c.def || 0,
                     element: defaultElement,
+                    effectType: c.effect_type || null,
+                    effectValue: c.effect_value || 0,
+                    needsTarget: c.needs_target || null,
+                    triggerType: c.trigger_type || null,
+                    specialEffect: c.specialEffect ? JSON.stringify(c.specialEffect) : null,
+                    icon: c.icon || '✦',
                     imageUrl: defaultImageUrl,
-                    ...cardData
-                },
-                update: {}
-            });
+                    description: c.description
+                });
+                continue;
+            }
 
             const patch = {};
-            if (defaultImageUrl && (!upserted.imageUrl || !String(upserted.imageUrl).trim())) {
+            if (defaultImageUrl && (!existing.imageUrl || !String(existing.imageUrl).trim())) {
                 patch.imageUrl = defaultImageUrl;
             }
-            if (supportsElement && (upserted.element === null || upserted.element === undefined)) {
+            if (supportsElement && (existing.element === null || existing.element === undefined)) {
                 patch.element = defaultElement;
             }
             if (Object.keys(patch).length > 0) {
-                await tx.card.update({
-                    where: { id: upserted.id },
-                    data: patch
-                });
+                backfillUpdates.push({ id: existing.id, data: patch });
             }
+        }
+
+        if (missingCards.length > 0) {
+            await tx.card.createMany({ data: missingCards, skipDuplicates: true });
+        }
+        for (const update of backfillUpdates) {
+            await tx.card.update({
+                where: { id: update.id },
+                data: update.data
+            });
         }
 
         const cardMap = await getCardMapByCode(tx);
@@ -787,16 +798,16 @@ export async function seedDatabase(prisma) {
 
         // Concede 1 cópia das 9 novas cartas (Magias de Campo + Dissipador) aos usuários existentes
         const existingUsers = await tx.user.findMany({ select: { id: true } });
+        const expansionRows = [];
         for (const u of existingUsers) {
             for (const expCode of FIELD_EXPANSION_CODES) {
                 const expCardId = cardMap.get(expCode);
                 if (!expCardId) continue;
-                await tx.playerCard.upsert({
-                    where: { userId_cardId: { userId: u.id, cardId: expCardId } },
-                    create: { userId: u.id, cardId: expCardId, quantity: 1 },
-                    update: {}
-                });
+                expansionRows.push({ userId: u.id, cardId: expCardId, quantity: 1 });
             }
+        }
+        if (expansionRows.length > 0) {
+            await tx.playerCard.createMany({ data: expansionRows, skipDuplicates: true });
         }
 
         if (adminPasswordHash) {
@@ -818,40 +829,56 @@ export async function seedDatabase(prisma) {
                 await grantStarterPack(tx, createdAdmin.id);
             }
         }
-    });
+    }, { maxWait: 10000, timeout: 60000 });
 }
 
 export async function grantStarterPack(tx, userId) {
     const cardMap = await getCardMapByCode(tx);
+    const [existingOwnedCount, existingDeckCount] = await Promise.all([
+        tx.playerCard.count({ where: { userId } }),
+        tx.playerDeckCard.count({ where: { userId } })
+    ]);
 
-    for (const item of STARTER_INVENTORY_RECIPE) {
-        const cardId = cardMap.get(item.code);
-        if (!cardId) continue;
-        await tx.playerCard.upsert({
-            where: { userId_cardId: { userId, cardId } },
-            create: { userId, cardId, quantity: item.qty },
-            update: { quantity: { increment: item.qty } }
-        });
+    const starterInventoryRows = STARTER_INVENTORY_RECIPE
+        .map(item => {
+            const cardId = cardMap.get(item.code);
+            return cardId ? { userId, cardId, quantity: item.qty } : null;
+        })
+        .filter(Boolean);
+
+    if (existingOwnedCount === 0) {
+        if (starterInventoryRows.length > 0) {
+            await tx.playerCard.createMany({ data: starterInventoryRows, skipDuplicates: true });
+        }
+    } else {
+        for (const row of starterInventoryRows) {
+            await tx.playerCard.upsert({
+                where: { userId_cardId: { userId, cardId: row.cardId } },
+                create: row,
+                update: { quantity: { increment: row.quantity } }
+            });
+        }
     }
 
-    for (const item of STARTER_DECK_RECIPE) {
-        const cardId = cardMap.get(item.code);
-        if (!cardId) continue;
-        await tx.playerDeckCard.upsert({
-            where: { userId_cardId: { userId, cardId } },
-            create: { userId, cardId, quantity: item.qty },
-            update: { quantity: item.qty }
-        });
-    }
+    const starterDeckRows = STARTER_DECK_RECIPE
+        .map(item => {
+            const cardId = cardMap.get(item.code);
+            return cardId ? { userId, cardId, quantity: item.qty } : null;
+        })
+        .filter(Boolean);
 
-    for (const expCode of FIELD_EXPANSION_CODES) {
-        const cardId = cardMap.get(expCode);
-        if (!cardId) continue;
-        await tx.playerCard.upsert({
-            where: { userId_cardId: { userId, cardId } },
-            create: { userId, cardId, quantity: 1 },
-            update: {}
-        });
+    if (existingDeckCount === 0) {
+        if (starterDeckRows.length > 0) {
+            await tx.playerDeckCard.createMany({ data: starterDeckRows, skipDuplicates: true });
+        }
+    } else {
+        for (const row of starterDeckRows) {
+            await tx.playerDeckCard.upsert({
+                where: { userId_cardId: { userId, cardId: row.cardId } },
+                create: row,
+                update: { quantity: row.quantity }
+            });
+        }
     }
 
     const customCards = await tx.card.findMany({
@@ -859,12 +886,16 @@ export async function grantStarterPack(tx, userId) {
         select: { id: true }
     });
 
+    const extraCards = [];
+    for (const expCode of FIELD_EXPANSION_CODES) {
+        const cardId = cardMap.get(expCode);
+        if (cardId) extraCards.push({ userId, cardId, quantity: 1 });
+    }
     for (const custom of customCards) {
-        await tx.playerCard.upsert({
-            where: { userId_cardId: { userId, cardId: custom.id } },
-            create: { userId, cardId: custom.id, quantity: 1 },
-            update: {}
-        });
+        extraCards.push({ userId, cardId: custom.id, quantity: 1 });
+    }
+    if (extraCards.length > 0) {
+        await tx.playerCard.createMany({ data: extraCards, skipDuplicates: true });
     }
 }
 

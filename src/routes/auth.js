@@ -52,7 +52,7 @@ export function createAuthRouter(prisma) {
                 });
                 await grantStarterPack(tx, created.id);
                 return created;
-            });
+            }, { maxWait: 10000, timeout: 30000 });
         } catch (err) {
             if (err?.code === 'P2002') {
                 return res.status(409).json({ error: 'Este username já está em uso.' });
