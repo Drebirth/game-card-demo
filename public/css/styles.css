@@ -4037,3 +4037,213 @@ body {
     transform: translateY(-1px);
     box-shadow: 0 0 14px rgba(56, 189, 248, 0.32);
 }
+
+/* =========================================================
+   HOLOGRAMA 3D DE ATAQUE (CSS 3D PURO / ARENA NEON)
+   ========================================================= */
+.vfx-holo-source-active {
+    opacity: 0.45 !important;
+    filter: brightness(1.35) saturate(1.2);
+    transition: opacity 0.14s ease, filter 0.14s ease;
+}
+
+.vfx-holo-stage {
+    --holo-color: #94a3b8;
+    --holo-rgb: 148, 163, 184;
+    --holo-boot-dur: 160ms;
+    position: fixed;
+    pointer-events: none;
+    z-index: 95;
+    perspective: 760px;
+    transform-style: preserve-3d;
+}
+
+/* 1. Base emissora (anel neon giratório) */
+.vfx-holo-emitter {
+    position: absolute;
+    left: 50%;
+    bottom: 6%;
+    width: 82%;
+    height: 36%;
+    border-radius: 50%;
+    border: 2px solid rgba(var(--holo-rgb), 0.92);
+    background: radial-gradient(
+        ellipse at center,
+        rgba(var(--holo-rgb), 0.48) 0%,
+        rgba(var(--holo-rgb), 0.16) 52%,
+        transparent 76%
+    );
+    box-shadow:
+        0 0 18px rgba(var(--holo-rgb), 0.8),
+        inset 0 0 12px rgba(var(--holo-rgb), 0.65);
+    transform: translate(-50%, 50%) rotateX(72deg);
+    animation: vfxHoloEmitterSpin 1.4s linear infinite;
+}
+
+/* 2. Feixe de projeção translúcido */
+.vfx-holo-beam {
+    position: absolute;
+    left: 50%;
+    bottom: 10%;
+    width: 96%;
+    height: 82%;
+    transform: translateX(-50%);
+    clip-path: polygon(16% 100%, 84% 100%, 100% 0%, 0% 0%);
+    background: linear-gradient(
+        to top,
+        rgba(var(--holo-rgb), 0.5) 0%,
+        rgba(var(--holo-rgb), 0.2) 55%,
+        rgba(var(--holo-rgb), 0.02) 100%
+    );
+    filter: blur(0.6px);
+    animation: vfxHoloBeamPulse 320ms ease-in-out infinite alternate;
+    transition: opacity 160ms ease;
+}
+
+/* 3. Plano principal em perspectiva 3D */
+.vfx-holo-projector {
+    position: absolute;
+    inset: 4% 8% 18% 8%;
+    transform-style: preserve-3d;
+    transform-origin: center bottom;
+    animation: vfxHoloBoot var(--holo-boot-dur) cubic-bezier(0.2, 0.9, 0.25, 1) both;
+    will-change: transform, opacity;
+}
+
+/* Camada traseira: aura hexagonal com blur leve */
+.vfx-holo-aura {
+    position: absolute;
+    inset: -6%;
+    clip-path: polygon(50% 0%, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%);
+    background: radial-gradient(
+        circle at center,
+        rgba(var(--holo-rgb), 0.65) 0%,
+        rgba(var(--holo-rgb), 0.24) 55%,
+        transparent 80%
+    );
+    filter: blur(8px);
+    transform: translateZ(-10px);
+}
+
+/* Camada central: arte oficial ou ícone fallback */
+.vfx-holo-art-layer {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1.5px solid rgba(var(--holo-rgb), 0.85);
+    background: radial-gradient(
+        circle at 50% 35%,
+        rgba(var(--holo-rgb), 0.28) 0%,
+        rgba(7, 11, 20, 0.82) 85%
+    );
+    box-shadow:
+        0 0 22px rgba(var(--holo-rgb), 0.58),
+        inset 0 0 18px rgba(var(--holo-rgb), 0.35);
+    transform: translateZ(14px);
+    animation: vfxHoloFloat 1.5s ease-in-out infinite alternate;
+    display: grid;
+    place-items: center;
+}
+
+.vfx-holo-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    filter: drop-shadow(0 0 10px rgba(var(--holo-rgb), 0.72)) contrast(1.08) saturate(1.18);
+    opacity: 0.94;
+}
+
+.vfx-holo-fallback-icon {
+    font-size: 2.6rem;
+    line-height: 1;
+    filter: drop-shadow(0 0 14px rgba(var(--holo-rgb), 0.95));
+}
+
+/* Camada de scanlines animadas com máscara radial */
+.vfx-holo-scanlines {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.08) 0px,
+        rgba(255, 255, 255, 0.08) 1px,
+        rgba(var(--holo-rgb), 0.14) 2px,
+        transparent 4px
+    );
+    mask-image: radial-gradient(ellipse at center, #000 58%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse at center, #000 58%, transparent 100%);
+    transform: translateZ(20px);
+    opacity: 0.65;
+    animation: vfxHoloScanScroll 720ms linear infinite;
+}
+
+/* Camada frontal: etiqueta minimalista de ATK efetivo */
+.vfx-holo-atk-badge {
+    position: absolute;
+    left: 50%;
+    bottom: -10px;
+    padding: 2px 9px;
+    border-radius: 9999px;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+    color: #f8fafc;
+    background: rgba(7, 11, 20, 0.92);
+    border: 1.5px solid var(--holo-color);
+    box-shadow:
+        0 0 14px rgba(var(--holo-rgb), 0.72),
+        0 4px 10px rgba(0, 0, 0, 0.65);
+    transform: translateX(-50%) translateZ(26px);
+}
+
+@keyframes vfxHoloEmitterSpin {
+    0%   { transform: translate(-50%, 50%) rotateX(72deg) rotateZ(0deg); }
+    100% { transform: translate(-50%, 50%) rotateX(72deg) rotateZ(360deg); }
+}
+
+@keyframes vfxHoloBoot {
+    0%   { opacity: 0.15; transform: scaleY(0.05); filter: brightness(2.2); }
+    35%  { opacity: 0.9; transform: scaleY(0.86); filter: brightness(1.55); }
+    52%  { opacity: 0.45; transform: scaleY(0.92); filter: brightness(1.85); }
+    72%  { opacity: 1; transform: scaleY(1.04); filter: brightness(1.25); }
+    100% { opacity: 1; transform: scaleY(1); filter: brightness(1); }
+}
+
+@keyframes vfxHoloFloat {
+    0%   { transform: translateZ(14px) translateY(0px); }
+    100% { transform: translateZ(14px) translateY(-5px); }
+}
+
+@keyframes vfxHoloScanScroll {
+    0%   { background-position: 0 0; }
+    100% { background-position: 0 16px; }
+}
+
+@keyframes vfxHoloBeamPulse {
+    0%   { opacity: 0.72; }
+    100% { opacity: 1; }
+}
+
+/* Acessibilidade: reduz flicker, rotação e flutuação contínua */
+.vfx-holo-stage.is-reduced-motion .vfx-holo-emitter,
+.vfx-holo-stage.is-reduced-motion .vfx-holo-beam,
+.vfx-holo-stage.is-reduced-motion .vfx-holo-projector,
+.vfx-holo-stage.is-reduced-motion .vfx-holo-art-layer,
+.vfx-holo-stage.is-reduced-motion .vfx-holo-scanlines {
+    animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vfx-holo-emitter,
+    .vfx-holo-beam,
+    .vfx-holo-projector,
+    .vfx-holo-art-layer,
+    .vfx-holo-scanlines {
+        animation: none !important;
+    }
+}

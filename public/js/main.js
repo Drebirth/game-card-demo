@@ -1417,7 +1417,8 @@
                     event.trapCard,
                     event.trapSlot,
                     isStale,
-                    state
+                    state,
+                    event.preSnapshot && event.preSnapshot.attackerCard ? event.preSnapshot.attackerCard : null
                 );
                 if (isStale()) return;
                 await VFX.playAttackAfter(

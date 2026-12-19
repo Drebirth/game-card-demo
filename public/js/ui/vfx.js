@@ -499,7 +499,8 @@
             'vfx-slot-summon',
             'vfx-slot-set',
             'vfx-slot-trap-flash',
-            'vfx-slot-buff'
+            'vfx-slot-buff',
+            'vfx-holo-source-active'
         ];
         document.querySelectorAll(transientClasses.map(c => '.' + c).join(',')).forEach(node => {
             node.classList.remove(...transientClasses);
@@ -1117,7 +1118,247 @@
         flipWrap.remove();
     }
 
-    async function playAttackBefore(attackerKey, attackerSlot, targetSlot, trapCard, trapSlot, isStale, state) {
+    function hexToRgbString(hex) {
+        if (typeof hex !== 'string') return '148, 163, 184';
+        const clean = hex.replace('#', '').trim();
+        const full = clean.length === 3
+            ? clean.split('').map(ch => ch + ch).join('')
+            : clean;
+        if (!/^[0-9a-fA-F]{6}$/.test(full)) return '148, 163, 184';
+        const r = parseInt(full.slice(0, 2), 16);
+        const g = parseInt(full.slice(2, 4), 16);
+        const b = parseInt(full.slice(4, 6), 16);
+        return `${r}, ${g}, ${b}`;
+    }
+
+    function resolveElementPalette(element) {
+        const raw = typeof element === 'string' ? element.trim().toLowerCase() : '';
+        const code = Object.prototype.hasOwnProperty.call(ELEMENT_COLORS, raw) ? raw : 'neutral';
+        const hex = ELEMENT_COLORS[code];
+        return {
+            code,
+            hex,
+            rgb: hexToRgbString(hex)
+        };
+    }
+
+    function isReducedMotionPreferred() {
+        try {
+            if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+                return Boolean(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+            }
+        } catch {
+            // Ignora indisponibilidade de matchMedia
+        }
+        return false;
+    }
+
+    function resolveEffectiveAtk(state, card) {
+        if (!card) return 0;
+        const rulesApi = root.CardDuel.Rules;
+        if (state && rulesApi && typeof rulesApi.getEffectiveMonsterStats === 'function') {
+            try {
+                const eff = rulesApi.getEffectiveMonsterStats(state, card);
+                if (eff && typeof eff.atk === 'number' && Number.isFinite(eff.atk)) {
+                    return eff.atk;
+                }
+            } catch {
+                // Usa fallback para ATK base
+            }
+        }
+        return typeof card.atk === 'number' && Number.isFinite(card.atk) ? card.atk : 0;
+    }
+
+    function mountHologramStage(ownerKey, attackerSlot, attackerVis, card, state) {
+        const layer = getLayer();
+        if (!layer || !attackerVis || !attackerVis.rect || !card) return null;
+
+        const rect = attackerVis.rect;
+        const palette = resolveElementPalette(card.element);
+        const reducedMotion = isReducedMotionPreferred();
+        const atkValue = resolveEffectiveAtk(state, card);
+
+        const holoW = Math.max(96, Math.min(148, Math.round((rect.width || 92) * 1.25)));
+        const holoH = Math.round(holoW * 1.12);
+        const cx = rect.left + (rect.width || 0) / 2;
+        const cy = rect.top + (rect.height || 0) / 2;
+        const stageLeft = Math.round(cx - holoW / 2);
+        const stageTop = Math.round(cy - holoH * 0.72);
+
+        const stage = document.createElement('div');
+        stage.className = `vfx-holo-stage element-${palette.code}${reducedMotion ? ' is-reduced-motion' : ''}`;
+        stage.dataset.holoOwner = ownerKey || '';
+        stage.dataset.holoSlot = String(attackerSlot !== null && attackerSlot !== undefined ? attackerSlot : '');
+        stage.style.left = `${stageLeft}px`;
+        stage.style.top = `${stageTop}px`;
+        stage.style.width = `${holoW}px`;
+        stage.style.height = `${holoH}px`;
+        stage.style.setProperty('--holo-color', palette.hex);
+        stage.style.setProperty('--holo-rgb', palette.rgb);
+        stage.style.setProperty('--holo-boot-dur', `${scaleMs(160)}ms`);
+
+        const emitter = document.createElement('div');
+        emitter.className = 'vfx-holo-emitter';
+        stage.appendChild(emitter);
+
+        const beam = document.createElement('div');
+        beam.className = 'vfx-holo-beam';
+        stage.appendChild(beam);
+
+        const projector = document.createElement('div');
+        projector.className = 'vfx-holo-projector';
+
+        const aura = document.createElement('div');
+        aura.className = 'vfx-holo-aura';
+        projector.appendChild(aura);
+
+        const artLayer = document.createElement('div');
+        artLayer.className = 'vfx-holo-art-layer';
+
+        const appendFallbackIcon = () => {
+            artLayer.innerHTML = '';
+            const fallback = document.createElement('div');
+            fallback.className = 'vfx-holo-fallback-icon';
+            fallback.textContent = card.icon || '⚔️';
+            artLayer.appendChild(fallback);
+        };
+
+        if (card.imageUrl) {
+            const img = document.createElement('img');
+            img.className = 'vfx-holo-img';
+            img.src = card.imageUrl;
+            img.alt = card.name || 'Holograma de ataque';
+            img.onerror = appendFallbackIcon;
+            artLayer.appendChild(img);
+        } else {
+            appendFallbackIcon();
+        }
+        projector.appendChild(artLayer);
+
+        const scanlines = document.createElement('div');
+        scanlines.className = 'vfx-holo-scanlines';
+        projector.appendChild(scanlines);
+
+        const atkBadge = document.createElement('div');
+        atkBadge.className = 'vfx-holo-atk-badge';
+        atkBadge.textContent = `ATK ${atkValue}`;
+        projector.appendChild(atkBadge);
+
+        stage.appendChild(projector);
+        layer.appendChild(stage);
+
+        return { stage, emitter, beam, projector, palette, reducedMotion };
+    }
+
+    function spawnHologramBaseParticles(x, y, hexColor) {
+        if (typeof requestAnimationFrame !== 'function') return;
+        const particles = [];
+        for (let i = 0; i < 12; i++) {
+            const ang = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.3;
+            const spd = 45 + Math.random() * 65;
+            const maxLife = 0.28 + Math.random() * 0.18;
+            particles.push({
+                x,
+                y,
+                vx: Math.cos(ang) * spd,
+                vy: -Math.abs(Math.sin(ang) * spd) - 30,
+                drag: 0.94,
+                gravity: -40,
+                size: 1.8 + Math.random() * 1.8,
+                rot: 0,
+                vRot: 0,
+                life: maxLife,
+                maxLife,
+                color: hexColor,
+                shard: false
+            });
+        }
+        addCanvasParticles(particles);
+    }
+
+    function applyHoloDissipate(holo, durationMs) {
+        if (!holo) return;
+        const dur = scaleMs(durationMs);
+        holo.projector.style.transition = `transform ${dur}ms ease-in, opacity ${dur}ms ease-in`;
+        holo.projector.style.transform = 'translate3d(0px, 0px, 0px) scaleY(0.08)';
+        holo.projector.style.opacity = '0';
+        holo.beam.style.transition = `opacity ${dur}ms ease-in`;
+        holo.beam.style.opacity = '0';
+        holo.emitter.style.transition = `transform ${dur}ms ease-in, opacity ${dur}ms ease-in`;
+        holo.emitter.style.opacity = '0';
+        holo.emitter.style.transform = 'translate(-50%, 50%) rotateX(72deg) scale(0.5)';
+    }
+
+    async function playHologramAttack(ownerKey, attackerSlot, targetSlot, card, isStale, state) {
+        const staleCheck = isStale || function () { return false; };
+        if (!hasDom() || !card || card.faceDown) return;
+
+        const layer = getLayer();
+        const sfx = getSfx();
+        const defenderKey = getOpponentKey(ownerKey);
+        const attackerSlotEl = getMonsterSlotEl(ownerKey, attackerSlot);
+        const targetEl = targetSlot !== null
+            ? getMonsterSlotEl(defenderKey, targetSlot)
+            : (getLpEl(defenderKey) || getHudEl(defenderKey));
+        const attackerVis = captureCardVisual(attackerSlotEl);
+        const targetVis = targetSlot !== null ? captureCardVisual(targetEl) : null;
+        if (!layer || !attackerVis) return;
+
+        const p1 = getRectCenter(attackerVis.rect);
+        const p2 = targetVis ? getRectCenter(targetVis.rect) : getCenter(targetEl);
+        const attackerDomCard = attackerSlotEl ? attackerSlotEl.querySelector('.card') : null;
+        let holo = null;
+
+        try {
+            holo = mountHologramStage(ownerKey, attackerSlot, attackerVis, card, state);
+            if (!holo) return;
+
+            if (attackerDomCard) attackerDomCard.classList.add('vfx-holo-source-active');
+            if (!holo.reducedMotion) {
+                spawnHologramBaseParticles(p1.x, p1.y, holo.palette.hex);
+            }
+
+            // 1. Ignição (~160ms)
+            await wait(160);
+            if (staleCheck()) return;
+
+            const dx = p2.x - p1.x;
+            const dy = p2.y - p1.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            const ux = dx / dist;
+            const uy = dy / dist;
+            const tiltY = Math.max(-14, Math.min(14, Math.round(ux * -14)));
+            const tiltX = Math.max(-10, Math.min(10, Math.round(uy * 10)));
+
+            // 2. Recuo (~110ms)
+            holo.projector.style.transition = `transform ${scaleMs(110)}ms ease-out`;
+            holo.projector.style.transform = `translate3d(${Math.round(-ux * 16)}px, ${Math.round(-uy * 12)}px, 0px) rotateY(${tiltY}deg) rotateX(${tiltX}deg) scale(0.95)`;
+            await wait(110);
+            if (staleCheck()) return;
+
+            // 3. Avanço (~190ms)
+            if (sfx) sfx.playDash();
+            const travelRatio = targetSlot === null ? 0.68 : 0.72;
+            const moveX = Math.round(dx * travelRatio);
+            const moveY = Math.round(dy * travelRatio);
+
+            spawnCanvasBolt(p1.x, p1.y, p2.x, p2.y, targetSlot === null ? 'direct' : 'attack', scaleMs(240));
+            holo.beam.style.opacity = '0.35';
+            holo.projector.style.transition = `transform ${scaleMs(190)}ms cubic-bezier(0.2, 0.9, 0.25, 1)`;
+            holo.projector.style.transform = `translate3d(${moveX}px, ${moveY}px, 28px) rotateY(${-tiltY * 0.5}deg) rotateX(${-tiltX * 0.4}deg) scale(1.18)`;
+            await wait(190);
+            if (staleCheck()) return;
+
+            // 4. Dissipação (~160ms)
+            applyHoloDissipate(holo, 160);
+            await wait(160);
+        } finally {
+            if (holo && holo.stage) holo.stage.remove();
+            if (attackerDomCard) attackerDomCard.classList.remove('vfx-holo-source-active');
+        }
+    }
+
+    async function playAttackBefore(attackerKey, attackerSlot, targetSlot, trapCard, trapSlot, isStale, state, attackerCardOverride = null) {
         const staleCheck = isStale || function () { return false; };
         if (!hasDom()) return;
 
@@ -1132,7 +1373,7 @@
         const attackerVis = captureCardVisual(attackerSlotEl);
         const targetVis = targetSlot !== null ? captureCardVisual(targetEl) : null;
         const targetCard = state && targetSlot !== null ? state.players[defenderKey].monsterZone[targetSlot] : null;
-        const attackerCard = state ? state.players[attackerKey].monsterZone[attackerSlot] : null;
+        const attackerCard = (state && state.players[attackerKey].monsterZone[attackerSlot]) || attackerCardOverride || null;
 
         pendingAttackCache.set(`${attackerKey}:${attackerSlot}`, {
             attackerVis,
@@ -1146,10 +1387,51 @@
         const p2 = targetVis ? getRectCenter(targetVis.rect) : getCenter(targetEl);
 
         const attackerDomCard = attackerSlotEl ? attackerSlotEl.querySelector('.card') : null;
+        const useHologram = Boolean(layer && attackerVis && attackerCard && !attackerCard.faceDown);
         let dashClone = null;
+        let holo = null;
 
         try {
-            if (layer && attackerVis) {
+            if (useHologram) {
+                holo = mountHologramStage(attackerKey, attackerSlot, attackerVis, attackerCard, state);
+                if (holo) {
+                    if (attackerDomCard) attackerDomCard.classList.add('vfx-holo-source-active');
+                    if (!holo.reducedMotion) {
+                        spawnHologramBaseParticles(p1.x, p1.y, holo.palette.hex);
+                    }
+
+                    // Etapa 1: Ignição (~160ms)
+                    await wait(160);
+                    if (staleCheck()) return;
+
+                    const dx = p2.x - p1.x;
+                    const dy = p2.y - p1.y;
+                    const dist = Math.hypot(dx, dy) || 1;
+                    const ux = dx / dist;
+                    const uy = dy / dist;
+                    const tiltY = Math.max(-14, Math.min(14, Math.round(ux * -14)));
+                    const tiltX = Math.max(-10, Math.min(10, Math.round(uy * 10)));
+
+                    // Etapa 2: Recuo (~110ms)
+                    holo.projector.style.transition = `transform ${scaleMs(110)}ms ease-out`;
+                    holo.projector.style.transform = `translate3d(${Math.round(-ux * 16)}px, ${Math.round(-uy * 12)}px, 0px) rotateY(${tiltY}deg) rotateX(${tiltX}deg) scale(0.95)`;
+                    await wait(110);
+                    if (staleCheck()) return;
+
+                    // Etapa 3: Avanço (~190ms) até próximo ao alvo + raio elétrico
+                    if (sfx) sfx.playDash();
+                    const travelRatio = targetSlot === null ? 0.68 : 0.72;
+                    const moveX = Math.round(dx * travelRatio);
+                    const moveY = Math.round(dy * travelRatio);
+
+                    spawnCanvasBolt(p1.x, p1.y, p2.x, p2.y, targetSlot === null ? 'direct' : 'attack', scaleMs(240));
+                    holo.beam.style.opacity = '0.35';
+                    holo.projector.style.transition = `transform ${scaleMs(190)}ms cubic-bezier(0.2, 0.9, 0.25, 1)`;
+                    holo.projector.style.transform = `translate3d(${moveX}px, ${moveY}px, 28px) rotateY(${-tiltY * 0.5}deg) rotateX(${-tiltX * 0.4}deg) scale(1.18)`;
+                    await wait(190);
+                    if (staleCheck()) return;
+                }
+            } else if (layer && attackerVis) {
                 dashClone = document.createElement('div');
                 dashClone.className = 'vfx-dash-clone ' + (attackerVis.className || 'card card-monster');
                 dashClone.style.left = `${attackerVis.rect.left}px`;
@@ -1208,6 +1490,7 @@
                     );
                     if (!attackerShielded) {
                         if (dashClone) dashClone.style.opacity = '0';
+                        if (holo && holo.stage) holo.stage.style.opacity = '0';
                         if (sfx) sfx.playShatter();
                         playElementalDestroy(attackerVis, attackerCard && attackerCard.element, p1);
                         spawnImpactBurst(p1.x, p1.y, 'trap');
@@ -1239,14 +1522,21 @@
                 }
             }
 
-            // Fase 4: Flip 3D em Defesa Oculta (se ataque não foi anulado)
+            // Fase 4: Flip 3D em Defesa Oculta (se ataque não foi anulado) — nunca projeta holograma do defensor
             if (!attackNegated && targetCard && targetCard.faceDown && targetVis) {
                 await playFlipReveal3D(targetVis.rect, targetCard);
                 if (staleCheck()) return;
             }
 
-            // Fase 5: Hitstop curto no ponto de choque + retorno do atacante
-            if (dashClone) {
+            // Fase 5: Hitstop curto no ponto de choque + dissipação/retorno
+            if (holo) {
+                if (!attackNegated) {
+                    await wait(75);
+                    if (staleCheck()) return;
+                }
+                applyHoloDissipate(holo, 160);
+                await wait(160);
+            } else if (dashClone) {
                 if (!attackNegated) {
                     await wait(75);
                     if (staleCheck()) return;
@@ -1258,7 +1548,11 @@
             }
         } finally {
             if (dashClone) dashClone.remove();
-            if (attackerDomCard) attackerDomCard.classList.remove('vfx-card-hidden');
+            if (holo && holo.stage) holo.stage.remove();
+            if (attackerDomCard) {
+                attackerDomCard.classList.remove('vfx-card-hidden');
+                attackerDomCard.classList.remove('vfx-holo-source-active');
+            }
         }
     }
 
@@ -1737,6 +2031,7 @@
         playSpellAfter,
         playAttackBefore,
         playAttackAfter,
+        playHologramAttack,
         playDrawAnimation,
         playOpeningDeal,
         playBanner,
