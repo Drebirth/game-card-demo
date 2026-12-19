@@ -452,6 +452,7 @@ export const SEED_CARDS = [
         effect_value: 300,
         needs_target: null,
         icon: '⛈️',
+        image_url: '/img/cards/f_voltaic_storm.jpg',
         description: 'Campo ⚡: +300 ATK/DEF em Eletricidade e -200 ATK/DEF em Água.'
     },
     {
@@ -464,6 +465,7 @@ export const SEED_CARDS = [
         effect_value: 300,
         needs_target: null,
         icon: '🏛️',
+        image_url: '/img/cards/f_photon_sanctuary.jpg',
         description: 'Campo ✨: +300 ATK/DEF em Luz e -200 ATK/DEF em Sombra.'
     },
     {
@@ -476,6 +478,7 @@ export const SEED_CARDS = [
         effect_value: 300,
         needs_target: null,
         icon: '🌘',
+        image_url: '/img/cards/f_umbral_domain.jpg',
         description: 'Campo 🌑: +300 ATK/DEF em Sombra e -200 ATK/DEF em Luz.'
     },
     {
