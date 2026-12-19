@@ -491,6 +491,7 @@ export const SEED_CARDS = [
         effect_value: 200,
         needs_target: null,
         icon: '🏟️',
+        image_url: '/img/cards/f_titanium_coliseum.jpg',
         description: 'Campo ⚪: +200 ATK/DEF em monstros Neutros (sem penalidades).'
     },
     {

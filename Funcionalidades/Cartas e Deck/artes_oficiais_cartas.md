@@ -22,16 +22,15 @@ Fornecer ilustrações oficiais no estilo **TCG Cyberpunk / Arena Neon** geradas
   - Cartas oficiais **já existentes no banco** recebem o `imageUrl` padrão **apenas se estiverem com `imageUrl` nulo ou vazio** (`!upserted.imageUrl || !String(upserted.imageUrl).trim()`).
   - Cartas cuja imagem foi alterada manualmente via **Estúdio de Cartas** (`PUT /api/cards/:id`) são **preservadas** intactas em execuções futuras de `npm run seed` ou reinicializações do servidor.
 
-### 3. Cobertura Atual do Catálogo Oficial (34 / 39)
-- **Cartas já ilustradas (34)**:
+### 3. Cobertura Atual do Catálogo Oficial (35 / 39)
+- **Cartas já ilustradas (35)**:
   - **Monstros (17/17 — 100%)**: `m_cyber_dragon`, `m_alpha_predator`, `m_digital_phoenix`, `m_plasma_knight`, `m_shadow_blade`, `m_photon_mage`, `m_optic_sentinel`, `m_swift_drone`, `m_titanium_golem`, `m_neon_guardian`, `m_quantum_titan`, `m_omega_dragon`, `m_voltaic_specter`, `m_crystal_colossus`, `m_prism_valkyrie`, `m_aegis_sentinel`, `m_nova_emperor`.
   - **Magias (7/8)**: `s_overload`, `s_heal_pulse`, `s_plasma_bolt`, `s_short_circuit`, `s_max_overload`, `s_nano_repair`, `s_solar_flare`.
   - **Armadilhas (3/6)**: `t_mirror_shield`, `t_static_barrier`, `t_counter_shock`.
-  - **Magias de Campo (7/8)**: `f_volcanic_caldera`, `f_ocean_abyss`, `f_cryo_tundra`, `f_strato_cyclone`, `f_voltaic_storm`, `f_photon_sanctuary`, `f_umbral_domain`.
+  - **Magias de Campo (8/8 — 100%)**: `f_volcanic_caldera`, `f_ocean_abyss`, `f_cryo_tundra`, `f_strato_cyclone`, `f_voltaic_storm`, `f_photon_sanctuary`, `f_umbral_domain`, `f_titanium_coliseum`.
 - **Cartas aguardando lote final de armadilhas (3)** *(mantêm fallback para `icon` até geração complementar)*:
   - **Armadilhas (3)**: `t_gravity_field`, `t_reflect_pulse`, `t_emp_collapse`.
-- **Expansão Magia de Campo pendente de geração (2)** *(aguardando reset de cota do Nano Banana; ver [pendencia_artes_magia_de_campo.md](file:///c:/Users/Danie/Estudos/JS/Projetos/Card-Game-Demo/Funcionalidades/Cartas%20e%20Deck/pendencia_artes_magia_de_campo.md))*:
-  - **Campo Elemental (1 pendente)**: `f_titanium_coliseum`.
+- **Expansão Magia de Campo pendente de geração (1)** *(aguardando reset de cota do Nano Banana; ver [pendencia_artes_magia_de_campo.md](file:///c:/Users/Danie/Estudos/JS/Projetos/Card-Game-Demo/Funcionalidades/Cartas%20e%20Deck/pendencia_artes_magia_de_campo.md))*:
   - **Magia de Remoção de Campo (1 pendente)**: `s_field_dispeller`.
 
 ---
@@ -43,13 +42,13 @@ Fornecer ilustrações oficiais no estilo **TCG Cyberpunk / Arena Neon** geradas
 ---
 
 ## Arquivos Impactados
-- `public/img/cards/*.jpg` — 34 arquivos JPG `512×512` das artes oficiais já geradas (14 no 1º lote + 13 no 2º lote + 7 da expansão Magia de Campo).
-- `src/db/seed.js` — propriedade `image_url` nas 34 cartas e lógica de backfill condicional em `seedDatabase`.
+- `public/img/cards/*.jpg` — 35 arquivos JPG `512×512` das artes oficiais já geradas (14 no 1º lote + 13 no 2º lote + 8 da expansão Magia de Campo).
+- `src/db/seed.js` — propriedade `image_url` nas 35 cartas e lógica de backfill condicional em `seedDatabase`.
 
 ---
 
 ## Critérios de Verificação
 1. `node --check src/db/seed.js` sem erros.
-2. Todos os `image_url` declarados em `SEED_CARDS` (34 cartas) apontam para arquivos existentes `512×512` em `public/img/cards/`.
-3. `npm run seed` preenche `imageUrl` nas 34 cartas oficiais do banco local sem alterar usuários, decks ou histórico.
+2. Todos os `image_url` declarados em `SEED_CARDS` (35 cartas) apontam para arquivos existentes `512×512` em `public/img/cards/`.
+3. `npm run seed` preenche `imageUrl` nas 35 cartas oficiais do banco local sem alterar usuários, decks ou histórico.
 4. Teste em banco SQLite temporário confirma: (a) carta com `imageUrl: null` recebe `/img/cards/<code>.jpg` ao rodar `seedDatabase`; (b) carta com `imageUrl` customizado mantém a URL customizada após novo `seedDatabase`.
