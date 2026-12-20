@@ -12,7 +12,9 @@
     "prisma:push": "prisma db push",
     "prisma:studio": "prisma studio",
     "admin:dev": "npm --prefix admin run dev",
-    "admin:build": "npm --prefix admin run build"
+    "admin:build": "npm --prefix admin run build",
+    "client:dev": "npm --prefix client run dev",
+    "client:build": "npm --prefix client run build"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

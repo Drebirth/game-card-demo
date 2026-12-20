@@ -40,6 +40,13 @@
         return Boolean(state && state.mode === 'p2p');
     }
 
+    function isArenaBridgeMode() {
+        return (
+            typeof window !== 'undefined' &&
+            (window.location.pathname === '/arena' || window.location.pathname === '/arena.html')
+        );
+    }
+
     function setPvpActiveFlag(active) {
         try {
             if (typeof sessionStorage !== 'undefined') {
@@ -1523,6 +1530,12 @@
         }
         state = null;
 
+        if (isArenaBridgeMode()) {
+            syncDuelNavigationLock();
+            window.location.assign('/lobby');
+            return;
+        }
+
         showView('view-lobby');
         await Lobby.loadLobbyData();
     }
@@ -1810,6 +1823,48 @@
             return;
         }
         closeChangePasswordModal();
+
+        if (isArenaBridgeMode()) {
+            const params = new URLSearchParams(window.location.search);
+            const viewParam = params.get('view');
+            const npcIdParam = Number(params.get('npcId'));
+            const modeParam = params.get('mode');
+
+            if (viewParam === 'studio' && user && user.role === 'admin') {
+                showView('view-cards-studio');
+                await getApis().CardStudio.open();
+                return;
+            }
+
+            if (Number.isInteger(npcIdParam) && npcIdParam > 0) {
+                try {
+                    await startDuelFromServer(npcIdParam);
+                    return;
+                } catch (err) {
+                    console.error('Falha ao iniciar duelo direto via /arena:', err);
+                    window.location.assign('/lobby');
+                    return;
+                }
+            }
+
+            if (modeParam === 'pvp') {
+                showView('view-lobby');
+                await Lobby.loadLobbyData();
+                if (hasPvpActiveFlag()) {
+                    const { PvpClient } = getApis();
+                    if (PvpClient) {
+                        bindPvpClientEvents();
+                        PvpClient.connect().catch(() => {
+                            setPvpActiveFlag(false);
+                        });
+                    }
+                    return;
+                }
+                await openPvpModal();
+                return;
+            }
+        }
+
         showView('view-lobby');
         await Lobby.loadLobbyData();
 
@@ -2043,10 +2098,21 @@
                 getApis().PvpClient.send('QUEUE_LEAVE');
             }
             closePvpModal();
+            if (
+                !isP2pMode() &&
+                isArenaBridgeMode() &&
+                new URLSearchParams(window.location.search).get('mode') === 'pvp'
+            ) {
+                window.location.assign('/lobby');
+            }
         });
 
         CardStudio.init({
             onBackToLobby: async () => {
+                if (isArenaBridgeMode()) {
+                    window.location.assign('/lobby');
+                    return;
+                }
                 showView('view-lobby');
                 await Lobby.loadLobbyData();
             }
@@ -2139,6 +2205,10 @@
             }
         }
 
+        if (isArenaBridgeMode()) {
+            window.location.replace('/login');
+            return;
+        }
         showView('view-auth');
     }
 

@@ -1,0 +1,82 @@
+# Migração Incremental para React + Vite (`client/`) — Fase 1A
+
+> **Status:** Fase 1A implementada (`Login`, `Lobby` e `Deck` dedicados em React + Vite + TypeScript + Tailwind CSS).
+
+## Objetivo
+Modernizar progressivamente a interface do **Card Duel — Arena Neon** para uma arquitetura SPA modular baseada em **React 18 + Vite 6 + TypeScript + Tailwind CSS** (alinhada ao Design System Arena Neon do Google Stitch), permitindo crescer para novas telas com rotas reais e código tipado **sem reescrever de uma só vez** a Arena de Duelo (VFX, Hologramas 3D, Cenário Dinâmico e PvP WebSocket) nem alterar o Painel Admin (`admin/`).
+
+---
+
+## Estratégia Strangler Fig (Roadmap)
+
+| Fase | Escopo | Status |
+| :--- | :--- | :--- |
+| **Fase 1A** | Projeto `client/` independente com rotas `/login`, `/lobby` e `/deck`, Bottom Navigation mobile, Topbar desktop, barra fixa de salvamento no Deck e ponte `/arena` para a Arena/Estúdio atuais. | **Concluída** |
+| **Fase 1B** | Portar **Estúdio de Cartas (`/studio`)** para React, mantendo `/arena` apenas para duelos PvE e PvP. | Planejada |
+| **Fase 2** | Portar a **Arena de Duelo (`/duel`)** reaproveitando a engine pura (`gameState.js`, `rules.js`, `npcAI.js`) e os módulos de VFX/Canvas. | Planejada |
+
+---
+
+## Regras de Negócio e Rotas
+
+- **Autenticação unificada (SSO local)**:
+  - `client/` e a Arena legada (`/arena`) compartilham exatamente a mesma chave `card_duel_token` no `localStorage` e os mesmos endpoints REST (`/api/auth/*`).
+  - Se `user.mustChangePassword === true`, o modal obrigatório `<ChangePasswordModal />` bloqueia o uso até que a senha seja redefinida.
+- **Roteamento no Express (`src/app.js`)**:
+  - `GET /app/*` → assets estáticos compilados em `public/app/`.
+  - `GET /admin/*` → Painel Admin independente em `public/admin/`.
+  - `GET /arena` e `GET /arena.html` → serve `public/index.html` (Arena de Duelo, PvP WebSocket e Estúdio de Cartas legado).
+  - `GET /`, `/login`, `/lobby`, `/deck` (fallback SPA) → serve `public/app/index.html` (com fallback automático para `public/index.html` caso `public/app/index.html` ainda não tenha sido buildado).
+  - `express.static(PUBLIC_DIR, { index: false })` impede que `/` sirva o `public/index.html` legado por cima da SPA React.
+- **Ponte de parâmetros em `/arena` (`public/js/main.js`)**:
+  - `/arena?npcId=<id>` → inicia imediatamente o duelo PvE contra o NPC selecionado.
+  - `/arena?mode=pvp` → abre o modal de matchmaking/sala PvP Online (ou reconecta se já houver partida ativa).
+  - `/arena?view=studio` → abre o Estúdio de Cartas para usuários com `role === 'admin'`.
+  - Ao sair do duelo (*Voltar ao Lobby*), sair do Estúdio ou fechar o modal PvP sem partida ativa em modo ponte, o navegador retorna para `/lobby`.
+  - Se não houver token válido ao acessar `/arena`, redireciona para `/login`.
+- **Regras de montagem de deck (`/deck`)**:
+  - Consome `rules` de `GET /api/me/collection` (padrão: `15–20` cartas, máx. `3` cópias por carta, limitado pela quantidade possuída).
+  - Botão **Salvar Deck** habilita apenas quando o tamanho é válido e há alterações não salvas (`isDirty`).
+
+---
+
+## Fluxo / UX
+
+- **Desktop (`>= md` / `>= lg`)**:
+  - Topbar fixa com marca `CARD DUEL NEON`, links (`Quartel General`, `Meu Deck`, `Estúdio de Cartas` e `Admin` para admins), chip de perfil com `V/D` e botão **Sair**.
+  - Em `/deck`, painel lateral **Meu Deck Ativo** fixo (`sticky top-20`) ao lado da grade da coleção.
+- **Mobile (`< md`)**:
+  - Cabeçalho enxuto + **Bottom Navigation fixa no rodapé** (`Lobby`, `Deck`, e `Estúdio` para admins) respeitando `safe-area-inset-bottom`.
+  - Em `/deck`, busca por nome, filtros em pílulas deslizáveis, grade de 2 colunas e **barra fixa inferior** acima da Bottom Navigation com contador `X / 15-20`, indicador `Não salvo`, botão **Lista** (sheet modal para remover cópias) e botão **Salvar**.
+
+---
+
+## Arquivos Impactados
+
+- **Novo app `client/`**:
+  - `client/package.json`, `client/tsconfig.json`, `client/vite.config.ts`, `client/postcss.config.js`, `client/tailwind.config.js`, `client/index.html`
+  - `client/src/index.css`, `client/src/main.tsx`, `client/src/App.tsx`
+  - `client/src/types/game.ts`, `client/src/constants/cardsMeta.ts`, `client/src/services/api.ts`, `client/src/context/AuthContext.tsx`
+  - `client/src/components/Auth/ChangePasswordModal.tsx`, `client/src/components/Layout/AppShell.tsx`, `client/src/components/Cards/CardTile.tsx`
+  - `client/src/pages/LoginPage.tsx`, `client/src/pages/LobbyPage.tsx`, `client/src/pages/DeckBuilderPage.tsx`
+- **Ponte e infraestrutura**:
+  - `src/app.js` — rotas `/app`, `/arena`, `index: false` no static e fallback SPA.
+  - `public/js/main.js` — `isArenaBridgeMode()` e suporte a `?npcId`, `?mode=pvp`, `?view=studio`.
+  - `public/index.html` — cache-busting `?v=20261220f` em `main.js`.
+  - `package.json` — scripts `client:dev` e `client:build`.
+  - `Dockerfile` — stage `client-builder` copiando `public/app` para o runtime.
+  - `.gitignore` — ignora `client/node_modules/`.
+- **Artefato compilado**:
+  - `public/app/` (gerado por `npm run client:build`).
+
+---
+
+## Critérios de Verificação
+
+- `npm run client:build` (`tsc --noEmit && vite build`) concluído sem erros de tipo ou build.
+- `node --check src/app.js` e `node --check public/js/main.js` sem erros.
+- Verificação HTTP em Express (`createApp`):
+  - `GET /`, `GET /lobby`, `GET /deck` retornam `200` com `public/app/index.html`.
+  - `GET /arena` retorna `200` com `public/index.html` (contendo `view-arena`).
+  - `GET /admin` retorna `200` com `public/admin/index.html`.
+  - `GET /img/cards/f_volcanic_caldera.jpg` retorna `200`.

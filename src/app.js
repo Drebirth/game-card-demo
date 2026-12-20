@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -11,6 +12,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
 const ADMIN_DIR = path.resolve(PUBLIC_DIR, 'admin');
+const APP_DIR = path.resolve(PUBLIC_DIR, 'app');
+const APP_INDEX = path.join(APP_DIR, 'index.html');
 
 export function createApp(prisma) {
     const app = express();
@@ -40,7 +43,15 @@ export function createApp(prisma) {
         res.sendFile(path.join(ADMIN_DIR, 'index.html'));
     });
 
+    app.use('/app', express.static(APP_DIR));
+
+    app.get(['/arena', '/arena.html'], (_req, res) => {
+        res.setHeader('Cache-Control', 'no-cache');
+        res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+    });
+
     app.use(express.static(PUBLIC_DIR, {
+        index: false,
         setHeaders: (res, filePath) => {
             if (filePath.endsWith('.html')) {
                 res.setHeader('Cache-Control', 'no-cache');
@@ -50,7 +61,10 @@ export function createApp(prisma) {
 
     app.use((req, res) => {
         res.setHeader('Cache-Control', 'no-cache');
-        res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+        if (fs.existsSync(APP_INDEX)) {
+            return res.sendFile(APP_INDEX);
+        }
+        return res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
     });
 
     app.use((err, req, res, _next) => {

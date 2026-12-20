@@ -8,7 +8,17 @@ RUN npm ci || npm install
 COPY admin/ ./
 RUN npm run build
 
-# Stage 2: Runtime do Servidor (Express + WebSocket + Prisma/PostgreSQL)
+# Stage 2: Build do Cliente React + Vite (Login, Lobby, Deck)
+FROM node:22-bookworm-slim AS client-builder
+
+WORKDIR /app/client
+COPY client/package*.json ./
+RUN npm ci || npm install
+
+COPY client/ ./
+RUN npm run build
+
+# Stage 3: Runtime do Servidor (Express + WebSocket + Prisma/PostgreSQL)
 FROM node:22-bookworm-slim AS runtime
 
 WORKDIR /app
@@ -26,6 +36,7 @@ RUN npx prisma generate
 COPY src ./src
 COPY public ./public
 COPY --from=admin-builder /app/public/admin ./public/admin
+COPY --from=client-builder /app/public/app ./public/app
 COPY docker/entrypoint.sh /app/docker/entrypoint.sh
 
 RUN sed -i 's/\r$//' /app/docker/entrypoint.sh \
