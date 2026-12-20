@@ -63,7 +63,10 @@ export function createApp(prisma) {
     app.use(express.static(PUBLIC_DIR, {
         index: false,
         setHeaders: (res, filePath) => {
-            if (filePath.endsWith('.html')) {
+            if (filePath.endsWith('.html') || path.basename(filePath) === 'sw.js') {
+                res.setHeader('Cache-Control', 'no-cache');
+            } else if (filePath.endsWith('.webmanifest')) {
+                res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
                 res.setHeader('Cache-Control', 'no-cache');
             }
         }

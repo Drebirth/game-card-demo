@@ -16,6 +16,10 @@ export default defineConfig({
             '/css': 'http://localhost:3000',
             '/js': 'http://localhost:3000',
             '/audio': 'http://localhost:3000',
+            '/icons': 'http://localhost:3000',
+            '/manifest.webmanifest': 'http://localhost:3000',
+            '/sw.js': 'http://localhost:3000',
+            '/offline.html': 'http://localhost:3000',
             '/ws': {
                 target: 'ws://localhost:3000',
                 ws: true

@@ -2,7 +2,9 @@ import { Suspense, lazy } from 'react';
 import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { PwaProvider } from './context/PwaContext';
 import { ChangePasswordModal } from './components/Auth/ChangePasswordModal';
+import { PwaOverlay } from './components/Pwa/PwaOverlay';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const LobbyPage = lazy(() => import('./pages/LobbyPage'));
@@ -49,10 +51,12 @@ function RootRedirect() {
 
 export default function App() {
     return (
-        <AuthProvider>
-            <BrowserRouter>
-                <ChangePasswordModal />
-                <Suspense fallback={<FullScreenLoader />}>
+        <PwaProvider>
+            <AuthProvider>
+                <BrowserRouter>
+                    <ChangePasswordModal />
+                    <PwaOverlay />
+                    <Suspense fallback={<FullScreenLoader />}>
                     <Routes>
                         <Route path="/" element={<RootRedirect />} />
                         <Route
@@ -97,8 +101,9 @@ export default function App() {
                         />
                         <Route path="*" element={<RootRedirect />} />
                     </Routes>
-                </Suspense>
-            </BrowserRouter>
-        </AuthProvider>
+                    </Suspense>
+                </BrowserRouter>
+            </AuthProvider>
+        </PwaProvider>
     );
 }

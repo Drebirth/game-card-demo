@@ -92,3 +92,45 @@ test('Arquivos legados removidos não existem e não servem JavaScript', async (
         assert.ok(!contentType.includes('javascript'), `${jsRoute} não deve mais servir JS (content-type: ${contentType})`);
     }
 });
+
+test('Recursos PWA (manifest, service worker, offline e ícones) respondem corretamente', async () => {
+    const manifestRes = await fetch(`${baseUrl}/manifest.webmanifest`);
+    assert.strictEqual(manifestRes.status, 200);
+    assert.match(manifestRes.headers.get('content-type') || '', /manifest\+json/i);
+    assert.match(manifestRes.headers.get('cache-control') || '', /no-cache/i);
+    const manifest = await manifestRes.json();
+    assert.strictEqual(manifest.display, 'standalone');
+    assert.strictEqual(manifest.start_url, '/lobby');
+    assert.ok(Array.isArray(manifest.icons) && manifest.icons.length === 3);
+    assert.ok(Array.isArray(manifest.shortcuts) && manifest.shortcuts.length === 2);
+
+    const swRes = await fetch(`${baseUrl}/sw.js`);
+    assert.strictEqual(swRes.status, 200);
+    assert.match(swRes.headers.get('cache-control') || '', /no-cache/i);
+    const swText = await swRes.text();
+    assert.ok(swText.includes('SKIP_WAITING'));
+    assert.ok(swText.includes('/api/'));
+
+    const offlineRes = await fetch(`${baseUrl}/offline.html`);
+    assert.strictEqual(offlineRes.status, 200);
+    const offlineText = await offlineRes.text();
+    assert.match(offlineText, /Sem conexão/i);
+
+    const iconChecks = [
+        ['/icons/icon.svg', /svg/i],
+        ['/icons/apple-touch-icon.png', /image\/png/i],
+        ['/icons/icon-192.png', /image\/png/i],
+        ['/icons/icon-512.png', /image\/png/i],
+        ['/icons/icon-maskable-512.png', /image\/png/i]
+    ];
+    for (const [iconPath, mimeRe] of iconChecks) {
+        const res = await fetch(`${baseUrl}${iconPath}`);
+        assert.strictEqual(res.status, 200, `${iconPath} retornou ${res.status}`);
+        assert.match(res.headers.get('content-type') || '', mimeRe, `MIME inesperado em ${iconPath}`);
+    }
+
+    const spaRes = await fetch(`${baseUrl}/lobby`);
+    const spaHtml = await spaRes.text();
+    assert.ok(spaHtml.includes('/manifest.webmanifest'), 'HTML da SPA deve referenciar /manifest.webmanifest');
+    assert.ok(spaHtml.includes('viewport-fit=cover'), 'HTML da SPA deve incluir viewport-fit=cover');
+});

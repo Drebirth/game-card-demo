@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Swords } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { PwaInstallButton } from '../components/Pwa/PwaInstallButton';
 
 export default function LoginPage() {
     const { login, register } = useAuth();
@@ -150,6 +151,8 @@ export default function LoginPage() {
                               : 'Criar Conta e Começar'}
                     </button>
                 </form>
+
+                <PwaInstallButton variant="card" />
             </div>
         </div>
     );

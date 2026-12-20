@@ -1,0 +1,6 @@
+import{c as i,e as o,j as r}from"./index-C_MY0Ha3.js";/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const t=i("Download",[["path",{d:"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",key:"ih7n3h"}],["polyline",{points:"7 10 12 15 17 10",key:"2ggqvy"}],["line",{x1:"12",x2:"12",y1:"15",y2:"3",key:"1vk2je"}]]);function l({variant:n="header"}){const{canInstall:a,promptInstall:e}=o();return a?n==="card"?r.jsxs("button",{type:"button",onClick:e,className:"mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary-container/50 px-4 py-2.5 text-xs font-semibold text-primary-bright transition hover:border-primary-bright hover:bg-primary-container/80",children:[r.jsx(t,{className:"h-3.5 w-3.5"}),"Instalar App na Tela Inicial"]}):r.jsxs("button",{type:"button",onClick:e,title:"Instalar Card Duel como aplicativo",className:"inline-flex items-center gap-1.5 rounded-lg border border-primary/45 bg-primary-container/60 px-2.5 py-1.5 text-xs font-semibold text-primary-bright transition hover:border-primary-bright hover:bg-primary-container",children:[r.jsx(t,{className:"h-3.5 w-3.5"}),r.jsx("span",{className:"hidden sm:inline",children:"Instalar"})]}):null}export{l as P};

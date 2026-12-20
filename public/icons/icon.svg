@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGlowCyan" cx="18%" cy="14%" r="60%">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#070b14" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="bgGlowMagenta" cx="84%" cy="86%" r="62%">
+      <stop offset="0%" stop-color="#d946ef" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#070b14" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="frameGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="50%" stop-color="#818cf8" />
+      <stop offset="100%" stop-color="#e879f9" />
+    </linearGradient>
+    <linearGradient id="cardLeftBorder" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f0abfc" />
+      <stop offset="100%" stop-color="#a855f7" />
+    </linearGradient>
+    <linearGradient id="cardRightBorder" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#67e8f9" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+    <linearGradient id="boltGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="40%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#e879f9" />
+    </linearGradient>
+    <filter id="neonGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <filter id="boltGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="14" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Fundo escuro Arena Neon -->
+  <rect x="0" y="0" width="512" height="512" rx="108" fill="#070b14" />
+  <rect x="0" y="0" width="512" height="512" rx="108" fill="url(#bgGlowCyan)" />
+  <rect x="0" y="0" width="512" height="512" rx="108" fill="url(#bgGlowMagenta)" />
+  <rect x="18" y="18" width="476" height="476" rx="92" fill="none" stroke="url(#frameGrad)" stroke-opacity="0.45" stroke-width="6" />
+
+  <!-- Grade cibernética sutil -->
+  <g stroke="#38bdf8" stroke-opacity="0.08" stroke-width="2">
+    <line x1="96" y1="64" x2="96" y2="448" />
+    <line x1="256" y1="64" x2="256" y2="448" />
+    <line x1="416" y1="64" x2="416" y2="448" />
+    <line x1="64" y1="128" x2="448" y2="128" />
+    <line x1="64" y1="256" x2="448" y2="256" />
+    <line x1="64" y1="384" x2="448" y2="384" />
+  </g>
+
+  <!-- Carta traseira esquerda (Magenta) -->
+  <g transform="translate(216 266) rotate(-14)">
+    <rect x="-86" y="-124" width="172" height="248" rx="22" fill="#131126" stroke="url(#cardLeftBorder)" stroke-width="11" filter="url(#neonGlow)" />
+    <rect x="-66" y="-104" width="132" height="208" rx="12" fill="#0b1120" stroke="#e879f9" stroke-opacity="0.4" stroke-width="3" />
+    <polygon points="0,-54 38,0 0,54 -38,0" fill="#d946ef" fill-opacity="0.24" stroke="#f0abfc" stroke-width="4" />
+  </g>
+
+  <!-- Carta frontal direita (Ciano) -->
+  <g transform="translate(292 252) rotate(11)">
+    <rect x="-86" y="-124" width="172" height="248" rx="22" fill="#0d1b2d" stroke="url(#cardRightBorder)" stroke-width="11" filter="url(#neonGlow)" />
+    <rect x="-66" y="-104" width="132" height="208" rx="12" fill="#071222" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="3" />
+    <circle cx="0" cy="-2" r="44" fill="#06b6d4" fill-opacity="0.16" stroke="#38bdf8" stroke-width="4" />
+  </g>
+
+  <!-- Raio Neon central de duelo -->
+  <path
+    d="M286 106 L190 264 H260 L226 408 L334 236 H262 Z"
+    fill="url(#boltGrad)"
+    stroke="#ffffff"
+    stroke-width="6"
+    stroke-linejoin="round"
+    filter="url(#boltGlow)"
+  />
+</svg>
