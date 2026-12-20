@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { WebSocketServer, WebSocket } from 'ws';
 import { getJwtSecret } from '../middleware/auth.js';
 import { mapCard, sanitizeUser } from '../db/database.js';
-import { DECK_RULES } from '../routes/deck.js';
+import { loadActiveDeckRows, validateDeckComposition } from '../services/deckRules.js';
 import { createDuelEngine } from './engineHost.js';
 import { createPvpSession } from './pvpSession.js';
 
@@ -31,10 +31,15 @@ function sendJson(ws, payload) {
 }
 
 async function loadValidatedDeck(prisma, userId) {
-    const rows = await prisma.playerDeckCard.findMany({
-        where: { userId },
-        include: { card: true }
-    });
+    const active = await loadActiveDeckRows(prisma, userId);
+    const rows = active.entries || [];
+    const validation = validateDeckComposition(rows);
+    if (!validation.ok) {
+        return {
+            ok: false,
+            error: `Seu deck ativo está inválido para duelar: ${validation.error}`
+        };
+    }
 
     const deck = [];
     for (const row of rows) {
@@ -42,13 +47,6 @@ async function loadValidatedDeck(prisma, userId) {
         for (let i = 0; i < row.quantity; i++) {
             deck.push({ ...mapped });
         }
-    }
-
-    if (deck.length < DECK_RULES.minDeckSize || deck.length > DECK_RULES.maxDeckSize) {
-        return {
-            ok: false,
-            error: `Seu deck precisa ter entre ${DECK_RULES.minDeckSize} e ${DECK_RULES.maxDeckSize} cartas salvas para duelar.`
-        };
     }
 
     return { ok: true, deck };

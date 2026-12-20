@@ -6,7 +6,9 @@ export const CARD_LIMITS = {
     minStat: 0,
     maxStat: 5000,
     minEffectValue: 0,
-    maxEffectValue: 3000
+    maxEffectValue: 3000,
+    minRewardWeight: 0,
+    maxRewardWeight: 1000
 };
 
 export const CARD_EFFECT_SPECS = {
@@ -209,6 +211,23 @@ export function validateCardPayload(body) {
     const vfxCheck = validateVfxPreset(body?.vfxPreset);
     if (!vfxCheck.ok) return vfxCheck;
 
+    const rewardEnabled = body?.rewardEnabled === undefined ? true : Boolean(body.rewardEnabled);
+    const rawRewardWeight = body?.rewardWeight;
+    let rewardWeight = 100;
+    if (rawRewardWeight !== undefined && rawRewardWeight !== null && rawRewardWeight !== '') {
+        rewardWeight = Number(rawRewardWeight);
+        if (
+            !Number.isInteger(rewardWeight) ||
+            rewardWeight < CARD_LIMITS.minRewardWeight ||
+            rewardWeight > CARD_LIMITS.maxRewardWeight
+        ) {
+            return {
+                ok: false,
+                error: `O peso de drop PvE deve ser um inteiro entre ${CARD_LIMITS.minRewardWeight} e ${CARD_LIMITS.maxRewardWeight}.`
+            };
+        }
+    }
+
     let code = null;
     if (body?.code !== undefined && body?.code !== null && String(body.code).trim() !== '') {
         code = String(body.code).trim().toLowerCase();
@@ -235,7 +254,9 @@ export function validateCardPayload(body) {
         vfxPreset: vfxCheck.value,
         icon,
         imageUrl: imgCheck.value,
-        description
+        description,
+        rewardEnabled,
+        rewardWeight
     };
 
     if (type === 'monster') {
@@ -436,6 +457,7 @@ export function createCardsRouter(prisma) {
             return res.status(400).json({ error: check.error });
         }
 
+        const grantToAllUsers = req.body?.grantToAllUsers !== false;
         const code = check.code || await generateUniqueCardCode(prisma, check.data.type, check.data.name);
 
         try {
@@ -447,18 +469,21 @@ export function createCardsRouter(prisma) {
                     }
                 });
 
-                const users = await tx.user.findMany({
-                    select: { id: true }
-                });
-
-                if (users.length > 0) {
-                    await tx.playerCard.createMany({
-                        data: users.map(u => ({
-                            userId: u.id,
-                            cardId: created.id,
-                            quantity: 1
-                        }))
+                let grantedUsersCount = 0;
+                if (grantToAllUsers) {
+                    const users = await tx.user.findMany({
+                        select: { id: true }
                     });
+                    grantedUsersCount = users.length;
+                    if (users.length > 0) {
+                        await tx.playerCard.createMany({
+                            data: users.map(u => ({
+                                userId: u.id,
+                                cardId: created.id,
+                                quantity: 1
+                            }))
+                        });
+                    }
                 }
 
                 const createdWithUsage = await tx.card.findUnique({
@@ -468,13 +493,13 @@ export function createCardsRouter(prisma) {
 
                 return {
                     card: createdWithUsage,
-                    grantedUsersCount: users.length
+                    grantedUsersCount
                 };
             });
 
             return res.status(201).json({
                 card: attachUsage(result.card),
-                grantedQuantity: 1,
+                grantedQuantity: grantToAllUsers ? 1 : 0,
                 grantedUsersCount: result.grantedUsersCount
             });
         } catch (err) {

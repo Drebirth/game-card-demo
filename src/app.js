@@ -7,6 +7,7 @@ import { createCardsRouter } from './routes/cards.js';
 import { createDeckRouter } from './routes/deck.js';
 import { createDuelsRouter } from './routes/duels.js';
 import { createAdminRouter } from './routes/admin.js';
+import { createPacksRouter } from './routes/packs.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -23,6 +24,7 @@ export function createApp(prisma) {
     app.use('/api', createCardsRouter(prisma));
     app.use('/api', createDeckRouter(prisma));
     app.use('/api', createDuelsRouter(prisma));
+    app.use('/api', createPacksRouter(prisma));
     app.use('/api/admin', createAdminRouter(prisma));
 
     app.get('/api/health', async (_req, res) => {

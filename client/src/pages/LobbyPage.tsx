@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Globe, Layers, Lock, Swords, Trophy } from 'lucide-react';
+import { ArrowRight, Globe, Layers, Lock, Package, Swords, Trophy } from 'lucide-react';
 import { AppShell } from '../components/Layout/AppShell';
+import { PackOpenModal } from '../components/Lobby/PackOpenModal';
 import { PvpModal } from '../components/Lobby/PvpModal';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
@@ -12,13 +13,36 @@ import {
     setPvpActiveFlag
 } from '../services/pvpSessionStore';
 import type { DuelState } from '../types/duel';
-import type { DeckEntry, DeckRules, NpcProfile } from '../types/game';
+import type {
+    DeckEntry,
+    DeckRules,
+    NpcProfile,
+    OpenPackResponse,
+    PlayerDeckSlot,
+    PlayerPackEntry
+} from '../types/game';
+
+const DEFAULT_RULES: DeckRules = {
+    minDeckSize: 20,
+    maxDeckSize: 30,
+    maxDecksPerUser: 3,
+    maxCopies: 3,
+    maxCopiesByRarity: { common: 3, rare: 2, epic: 1 },
+    minMonsters: 8,
+    maxFieldSpells: 2
+};
 
 export default function LobbyPage() {
     const navigate = useNavigate();
     const { user, setUser } = useAuth();
     const [deck, setDeck] = useState<DeckEntry[]>([]);
-    const [rules, setRules] = useState<DeckRules>({ minDeckSize: 15, maxDeckSize: 20, maxCopies: 3 });
+    const [decks, setDecks] = useState<PlayerDeckSlot[]>([]);
+    const [activeDeckId, setActiveDeckId] = useState<number | null>(null);
+    const [rules, setRules] = useState<DeckRules>(DEFAULT_RULES);
+    const [myPacks, setMyPacks] = useState<PlayerPackEntry[]>([]);
+    const [openingPackId, setOpeningPackId] = useState<number | null>(null);
+    const [openedPackResult, setOpenedPackResult] = useState<OpenPackResponse | null>(null);
+    const [switchingDeck, setSwitchingDeck] = useState(false);
     const [npcs, setNpcs] = useState<NpcProfile[]>([]);
     const [selectedNpcId, setSelectedNpcId] = useState<number | null>(null);
     const [pvpOpen, setPvpOpen] = useState(false);
@@ -29,10 +53,17 @@ export default function LobbyPage() {
         setLoading(true);
         setError('');
         try {
-            const [colRes, npcRes] = await Promise.all([api.getCollection(), api.getNpcs()]);
+            const [colRes, npcRes, packsRes] = await Promise.all([
+                api.getCollection(),
+                api.getNpcs(),
+                api.getMyPacks().catch(() => ({ packs: [] }))
+            ]);
             setUser(colRes.user);
             setDeck(colRes.deck || []);
-            setRules(colRes.rules || { minDeckSize: 15, maxDeckSize: 20, maxCopies: 3 });
+            setDecks(colRes.decks || []);
+            setActiveDeckId(colRes.activeDeckId ?? null);
+            setRules(colRes.rules || DEFAULT_RULES);
+            setMyPacks(packsRes.packs || []);
             const list = npcRes.npcs || [];
             setNpcs(list);
             setSelectedNpcId(prev => {
@@ -95,9 +126,47 @@ export default function LobbyPage() {
         return { total, monsters, spells, equips, fields, traps };
     }, [deck]);
 
-    const isDeckValid = summary.total >= rules.minDeckSize && summary.total <= rules.maxDeckSize;
+    const activeDeckSlot = decks.find(d => d.id === activeDeckId) || null;
+    const isDeckValid = activeDeckSlot
+        ? activeDeckSlot.validation.ok
+        : summary.total >= rules.minDeckSize &&
+          summary.total <= rules.maxDeckSize &&
+          summary.monsters >= rules.minMonsters &&
+          summary.fields <= rules.maxFieldSpells;
+    const deckErrors = activeDeckSlot?.validation.errors || [];
     const selectedNpc = npcs.find(n => n.id === selectedNpcId) || null;
     const canStartPve = Boolean(isDeckValid && selectedNpc && selectedNpc.unlocked !== false);
+
+    async function handleQuickSwitchDeck(deckId: number) {
+        if (switchingDeck || deckId === activeDeckId) return;
+        setSwitchingDeck(true);
+        setError('');
+        try {
+            const res = await api.activateDeck(deckId);
+            setDecks(res.decks || []);
+            setActiveDeckId(res.activeDeckId);
+            setDeck(res.deck?.cards || []);
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Erro ao trocar deck ativo.');
+        } finally {
+            setSwitchingDeck(false);
+        }
+    }
+
+    async function handleOpenPack(packId: number) {
+        if (openingPackId !== null) return;
+        setOpeningPackId(packId);
+        setError('');
+        try {
+            const res = await api.openPack(packId);
+            setOpenedPackResult(res);
+            await loadData();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Erro ao abrir pacote.');
+        } finally {
+            setOpeningPackId(null);
+        }
+    }
 
     function startPveDuel() {
         if (!canStartPve || !selectedNpc) return;
@@ -143,8 +212,8 @@ export default function LobbyPage() {
                 {!loading && !isDeckValid && (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/50 bg-secondary-container/40 px-4 py-3">
                         <p className="text-xs font-medium text-warning sm:text-sm">
-                            Seu deck salvo possui {summary.total} cartas. Monte entre{' '}
-                            {rules.minDeckSize} e {rules.maxDeckSize} para duelar.
+                            {deckErrors[0] ||
+                                `Seu deck salvo possui ${summary.total} cartas. Monte entre ${rules.minDeckSize} e ${rules.maxDeckSize} (${rules.minMonsters}+ monstros, máx. ${rules.maxFieldSpells} campos) para duelar.`}
                         </p>
                         <Link
                             to="/deck"
@@ -154,6 +223,50 @@ export default function LobbyPage() {
                             <ArrowRight className="h-3.5 w-3.5" />
                         </Link>
                     </div>
+                )}
+
+                {myPacks.length > 0 && (
+                    <section className="neon-panel border-secondary/40 p-4 shadow-[0_0_24px_rgba(245,158,11,0.08)]">
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                            <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-on-surface">
+                                <Package className="h-4 w-4 text-warning" />
+                                Pacotes Disponíveis
+                            </h2>
+                            <span className="rounded-full border border-secondary/40 bg-secondary-container/50 px-2.5 py-0.5 font-mono text-[10px] font-bold text-warning">
+                                {myPacks.reduce((s, p) => s + p.quantity, 0)} fechado(s)
+                            </span>
+                        </div>
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                            {myPacks.map(({ pack, quantity }) => (
+                                <div
+                                    key={pack.id}
+                                    className="flex items-center justify-between gap-3 rounded-xl border border-outline-subtle bg-surface-slot p-3"
+                                >
+                                    <div className="flex min-w-0 items-center gap-2.5">
+                                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-secondary/40 bg-ground text-xl">
+                                            {pack.icon}
+                                        </span>
+                                        <div className="min-w-0">
+                                            <strong className="block truncate text-xs text-on-surface sm:text-sm">
+                                                {pack.name}
+                                            </strong>
+                                            <span className="font-mono text-[10px] text-on-surface-muted">
+                                                x{quantity} • {pack.cardsPerPack} carta(s)/abertura
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        disabled={openingPackId !== null}
+                                        onClick={() => handleOpenPack(pack.id)}
+                                        className="shrink-0 rounded-lg bg-gradient-to-r from-secondary-deep to-secondary px-3 py-1.5 text-xs font-bold text-ground transition hover:brightness-110 disabled:opacity-45"
+                                    >
+                                        {openingPackId === pack.id ? '...' : 'Abrir'}
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    </section>
                 )}
 
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -186,12 +299,12 @@ export default function LobbyPage() {
 
                         <section className="neon-panel p-4 sm:p-5">
                             <div className="mb-3 flex items-center justify-between gap-2">
-                                <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-on-surface">
-                                    <Layers className="h-4 w-4 text-warning" />
-                                    Meu Deck Ativo
+                                <h2 className="flex items-center gap-2 truncate text-sm font-bold uppercase tracking-wider text-on-surface">
+                                    <Layers className="h-4 w-4 shrink-0 text-warning" />
+                                    <span className="truncate">{activeDeckSlot?.name || 'Meu Deck Ativo'}</span>
                                 </h2>
                                 <span
-                                    className={`rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${
+                                    className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${
                                         isDeckValid
                                             ? 'border-success/50 bg-emerald-950/60 text-success'
                                             : 'border-danger/50 bg-red-950/60 text-red-300'
@@ -200,6 +313,26 @@ export default function LobbyPage() {
                                     {summary.total} / {rules.minDeckSize}-{rules.maxDeckSize}
                                 </span>
                             </div>
+
+                            {decks.length > 1 && (
+                                <div className="mb-3 flex flex-wrap gap-1.5">
+                                    {decks.map(slot => (
+                                        <button
+                                            key={slot.id}
+                                            type="button"
+                                            disabled={switchingDeck}
+                                            onClick={() => handleQuickSwitchDeck(slot.id)}
+                                            className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                                                slot.id === activeDeckId
+                                                    ? 'border-primary bg-primary-container/80 text-primary-bright'
+                                                    : 'border-outline bg-surface-slot text-on-surface-muted hover:text-on-surface'
+                                            }`}
+                                        >
+                                            {slot.name} ({slot.totalCards})
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
 
                             <div className="mb-4 grid grid-cols-5 gap-1.5 text-center font-mono text-[10px] sm:text-[11px]">
                                 <div className="rounded-lg border border-outline-subtle bg-surface-slot py-2">
@@ -350,6 +483,7 @@ export default function LobbyPage() {
             </div>
 
             <PvpModal open={pvpOpen} onClose={() => setPvpOpen(false)} />
+            <PackOpenModal result={openedPackResult} onClose={() => setOpenedPackResult(null)} />
         </AppShell>
     );
 }

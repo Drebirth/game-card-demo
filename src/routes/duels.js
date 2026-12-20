@@ -1,7 +1,12 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { createRequireAuth } from '../middleware/auth.js';
 import { mapCard, sanitizeUser } from '../db/database.js';
-import { DECK_RULES } from './deck.js';
+import {
+    getMaxCopiesForCard,
+    loadActiveDeckRows,
+    validateDeckComposition
+} from '../services/deckRules.js';
 
 function expandDeckRows(rows) {
     const list = [];
@@ -24,14 +29,21 @@ async function pickRewardCard(tx, userId, npcLevel = 1) {
         }
     });
 
-    if (candidates.length === 0) return null;
+    const eligible = candidates.filter(card => {
+        if (card.rewardEnabled === false) return false;
+        const w = card.rewardWeight === undefined || card.rewardWeight === null ? 100 : Number(card.rewardWeight);
+        return Number.isFinite(w) && w > 0;
+    });
 
-    const withOwned = candidates.map(card => ({
+    if (eligible.length === 0) return null;
+
+    const withOwned = eligible.map(card => ({
         card,
-        ownedQty: card.playerCards[0]?.quantity ?? 0
+        ownedQty: card.playerCards[0]?.quantity ?? 0,
+        maxCopies: getMaxCopiesForCard(card)
     }));
 
-    const nonMaxed = withOwned.filter(item => item.ownedQty < DECK_RULES.maxCopies);
+    const nonMaxed = withOwned.filter(item => item.ownedQty < item.maxCopies);
     let pool = nonMaxed.length > 0 ? nonMaxed : withOwned;
 
     let rarityWeights = {
@@ -50,17 +62,25 @@ async function pickRewardCard(tx, userId, npcLevel = 1) {
         }
     }
 
-    const weighted = [];
-    for (const { card, ownedQty } of pool) {
-        const baseWeight = rarityWeights[card.rarity] || 2;
-        const bonus = ownedQty === 0 ? 2 : 1;
-        const totalWeight = baseWeight * bonus;
-        for (let i = 0; i < totalWeight; i++) {
-            weighted.push(card);
-        }
-    }
+    const weightedItems = pool.map(({ card, ownedQty }) => {
+        const rarityW = rarityWeights[card.rarity] || 2;
+        const customW = card.rewardWeight === undefined || card.rewardWeight === null ? 100 : Math.max(1, Number(card.rewardWeight));
+        const newCardBonus = ownedQty === 0 ? 2 : 1;
+        return {
+            card,
+            weight: Math.max(1, Math.round(rarityW * customW * newCardBonus))
+        };
+    });
 
-    return weighted[Math.floor(Math.random() * weighted.length)];
+    const totalWeight = weightedItems.reduce((sum, item) => sum + item.weight, 0);
+    if (totalWeight <= 0) return weightedItems[0].card;
+
+    let roll = crypto.randomInt(totalWeight);
+    for (const item of weightedItems) {
+        if (roll < item.weight) return item.card;
+        roll -= item.weight;
+    }
+    return weightedItems[weightedItems.length - 1].card;
 }
 
 async function getNpcProgressionForUser(prisma, userId) {
@@ -138,7 +158,7 @@ export function createDuelsRouter(prisma) {
             return res.status(400).json({ error: 'ID de NPC inválido.' });
         }
 
-        const [userRow, npcRow, playerDeckRows] = await Promise.all([
+        const [userRow, npcRow, activeDeckResult] = await Promise.all([
             prisma.user.findUnique({
                 where: { id: req.userId },
                 select: { id: true, displayName: true }
@@ -151,10 +171,7 @@ export function createDuelsRouter(prisma) {
                     }
                 }
             }),
-            prisma.playerDeckCard.findMany({
-                where: { userId: req.userId },
-                include: { card: true }
-            })
+            loadActiveDeckRows(prisma, req.userId)
         ]);
 
         if (!userRow) {
@@ -179,12 +196,14 @@ export function createDuelsRouter(prisma) {
             }
         }
 
-        const playerDeck = expandDeckRows(playerDeckRows);
-        if (playerDeck.length < DECK_RULES.minDeckSize || playerDeck.length > DECK_RULES.maxDeckSize) {
+        const playerDeckRows = activeDeckResult.entries || [];
+        const deckValidation = validateDeckComposition(playerDeckRows);
+        if (!deckValidation.ok) {
             return res.status(400).json({
-                error: `Seu deck precisa ter entre ${DECK_RULES.minDeckSize} e ${DECK_RULES.maxDeckSize} cartas antes de duelar.`
+                error: `Seu deck ativo está inválido para duelar: ${deckValidation.error}`
             });
         }
+        const playerDeck = expandDeckRows(playerDeckRows);
 
         const npcDeck = expandDeckRows(npcRow.deckCards);
         if (npcDeck.length === 0) {

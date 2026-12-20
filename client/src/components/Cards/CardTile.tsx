@@ -16,15 +16,26 @@ interface CardTileProps {
     inDeck: number;
     rules: DeckRules;
     totalDraft: number;
+    fieldsInDeck: number;
     onAdjust: (cardId: number, delta: number) => void;
 }
 
-export function CardTile({ card, owned, inDeck, rules, totalDraft, onAdjust }: CardTileProps) {
+export function CardTile({
+    card,
+    owned,
+    inDeck,
+    rules,
+    totalDraft,
+    fieldsInDeck,
+    onAdjust
+}: CardTileProps) {
     const [imgFailed, setImgFailed] = useState(false);
 
     const accent = CARD_ACCENTS[card.type] || CARD_ACCENTS.monster;
-    const maxUsable = Math.min(owned, rules.maxCopies);
-    const canAdd = inDeck < maxUsable && totalDraft < rules.maxDeckSize;
+    const rarityCap = rules.maxCopiesByRarity?.[card.rarity] ?? rules.maxCopies;
+    const maxUsable = Math.min(owned, rarityCap);
+    const fieldCapReached = card.type === 'field' && fieldsInDeck >= rules.maxFieldSpells;
+    const canAdd = inDeck < maxUsable && totalDraft < rules.maxDeckSize && !fieldCapReached;
     const showElement = card.type === 'monster' || card.type === 'field';
     const elemMeta = showElement ? getElementMeta(card.element) : null;
     const specialText = card.type === 'monster' ? formatSpecialEffect(card.specialEffect) : null;
@@ -99,10 +110,15 @@ export function CardTile({ card, owned, inDeck, rules, totalDraft, onAdjust }: C
             <div className="space-y-1.5 border-t border-outline-subtle pt-2">
                 <div className="flex items-center justify-between font-mono text-[10px] text-on-surface-muted tabular-nums">
                     <span>
-                        Deck: <strong className={inDeck > 0 ? 'text-primary-bright' : 'text-on-surface'}>{inDeck}</strong>/{maxUsable}
+                        Deck: <strong className={inDeck > 0 ? 'text-primary-bright' : 'text-on-surface'}>{inDeck}</strong>/{rarityCap}
                     </span>
                     <span>Possui {owned}</span>
                 </div>
+                {fieldCapReached && inDeck === 0 && (
+                    <p className="text-center font-mono text-[9px] text-warning">
+                        Limite de {rules.maxFieldSpells} campos no deck
+                    </p>
+                )}
 
                 <div className="grid grid-cols-2 gap-1.5">
                     <button

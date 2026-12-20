@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Lock, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Lock, Package, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { AppShell } from '../components/Layout/AppShell';
 import { CardPreview } from '../components/Studio/CardPreview';
 import { DeleteCardModal } from '../components/Studio/DeleteCardModal';
+import { PackManagerPanel } from '../components/Studio/PackManagerPanel';
 import {
     CARD_ACCENTS,
     ELEMENT_SELECT_OPTIONS,
@@ -46,6 +47,9 @@ interface CardFormState {
     imageUrl: string;
     vfxPreset: string;
     description: string;
+    rewardEnabled: boolean;
+    rewardWeight: number;
+    grantToAllUsers: boolean;
 }
 
 const DEFAULT_FORM: CardFormState = {
@@ -64,7 +68,10 @@ const DEFAULT_FORM: CardFormState = {
     effectValue: 500,
     imageUrl: '',
     vfxPreset: '',
-    description: ''
+    description: '',
+    rewardEnabled: true,
+    rewardWeight: 100,
+    grantToAllUsers: true
 };
 
 function clampInt(raw: number, min: number, max: number, fallback: number): number {
@@ -79,6 +86,7 @@ export default function CardStudioPage() {
     const editorRef = useRef<HTMLElement | null>(null);
 
     const [cards, setCards] = useState<Card[]>([]);
+    const [studioTab, setStudioTab] = useState<'cards' | 'packs'>('cards');
     const [loading, setLoading] = useState(true);
     const [typeFilter, setTypeFilter] = useState<'all' | CardType>('all');
     const [rarityFilter, setRarityFilter] = useState<'all' | CardRarity>('all');
@@ -213,7 +221,10 @@ export default function CardStudioPage() {
                     : 500,
             imageUrl: card.imageUrl || '',
             vfxPreset: card.vfxPreset || '',
-            description: card.desc || ''
+            description: card.desc || '',
+            rewardEnabled: card.rewardEnabled !== false,
+            rewardWeight: Number.isFinite(Number(card.rewardWeight)) ? Number(card.rewardWeight) : 100,
+            grantToAllUsers: false
         });
         scrollToEditorOnMobile();
     }
@@ -279,7 +290,10 @@ export default function CardStudioPage() {
             icon: form.icon.trim() || '✦',
             imageUrl: form.imageUrl.trim() || null,
             vfxPreset: form.vfxPreset.trim() || null,
-            description: form.description.trim()
+            description: form.description.trim(),
+            rewardEnabled: Boolean(form.rewardEnabled),
+            rewardWeight: clampInt(Number(form.rewardWeight), 0, 1000, 100),
+            ...(editingId === null ? { grantToAllUsers: Boolean(form.grantToAllUsers) } : {})
         };
 
         if (form.code.trim()) {
@@ -380,6 +394,16 @@ export default function CardStudioPage() {
         }
     }
 
+    const estimatedPvePct = useMemo(() => {
+        if (!form.rewardEnabled || form.rewardWeight <= 0) return '0.00';
+        const otherTotal = cards
+            .filter(c => c.id !== editingId && c.rewardEnabled !== false && (c.rewardWeight ?? 100) > 0)
+            .reduce((sum, c) => sum + (c.rewardWeight ?? 100), 0);
+        const total = otherTotal + Math.max(0, Number(form.rewardWeight) || 0);
+        if (total <= 0) return '0.00';
+        return ((Math.max(0, Number(form.rewardWeight) || 0) / total) * 100).toFixed(2);
+    }, [cards, editingId, form.rewardEnabled, form.rewardWeight]);
+
     return (
         <AppShell>
             <div className="space-y-4">
@@ -389,19 +413,52 @@ export default function CardStudioPage() {
                             Estúdio de Cartas
                         </h1>
                         <p className="text-xs text-on-surface-muted sm:text-sm">
-                            Crie novas cartas para o catálogo global ou edite as existentes.
+                            Gerencie cartas, probabilidades de drop PvE e pacotes (boosters).
                         </p>
                     </div>
-                    <button
-                        type="button"
-                        onClick={() => startCreate(true)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-primary-deep to-primary px-4 py-2 text-xs font-bold text-ground shadow-[0_0_16px_rgba(6,182,212,0.28)] transition hover:brightness-110 sm:text-sm"
-                    >
-                        <Plus className="h-4 w-4" />
-                        Nova Carta
-                    </button>
+                    <div className="flex items-center gap-2">
+                        <div className="flex rounded-xl border border-outline bg-surface-slot p-1">
+                            <button
+                                type="button"
+                                onClick={() => setStudioTab('cards')}
+                                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                                    studioTab === 'cards'
+                                        ? 'bg-primary text-ground'
+                                        : 'text-on-surface-muted hover:text-on-surface'
+                                }`}
+                            >
+                                Cartas ({cards.length})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setStudioTab('packs')}
+                                className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                                    studioTab === 'packs'
+                                        ? 'bg-primary text-ground'
+                                        : 'text-on-surface-muted hover:text-on-surface'
+                                }`}
+                            >
+                                <Package className="h-3.5 w-3.5" />
+                                Pacotes
+                            </button>
+                        </div>
+
+                        {studioTab === 'cards' && (
+                            <button
+                                type="button"
+                                onClick={() => startCreate(true)}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-primary-deep to-primary px-4 py-2 text-xs font-bold text-ground shadow-[0_0_16px_rgba(6,182,212,0.28)] transition hover:brightness-110 sm:text-sm"
+                            >
+                                <Plus className="h-4 w-4" />
+                                Nova Carta
+                            </button>
+                        )}
+                    </div>
                 </div>
 
+                {studioTab === 'packs' ? (
+                    <PackManagerPanel cards={cards} />
+                ) : (
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                     {/* Catálogo Global */}
                     <section className="neon-panel p-4 lg:col-span-7">
@@ -965,6 +1022,57 @@ export default function CardStudioPage() {
                                     />
                                 </label>
 
+                                <div className="space-y-2 rounded-xl border border-outline-subtle bg-ground/60 p-3">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-[11px] font-bold uppercase tracking-wider text-primary-bright">
+                                            Probabilidade em Prêmio PvE
+                                        </span>
+                                        <span className="font-mono text-[11px] text-on-surface-muted">
+                                            Base: <strong className="text-primary-bright">{estimatedPvePct}%</strong>
+                                        </span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        <label className="flex items-center gap-2 text-xs text-on-surface">
+                                            <input
+                                                type="checkbox"
+                                                checked={form.rewardEnabled}
+                                                onChange={e =>
+                                                    setForm(p => ({ ...p, rewardEnabled: e.target.checked }))
+                                                }
+                                                className="h-4 w-4 rounded accent-cyan-400"
+                                            />
+                                            Elegível para drop PvE
+                                        </label>
+                                        <label className="flex items-center gap-1.5 text-xs text-on-surface-muted">
+                                            Peso
+                                            <input
+                                                type="number"
+                                                min={0}
+                                                max={1000}
+                                                disabled={!form.rewardEnabled}
+                                                value={form.rewardWeight}
+                                                onChange={e =>
+                                                    setForm(p => ({ ...p, rewardWeight: Number(e.target.value) }))
+                                                }
+                                                className="w-20 rounded-lg border border-outline bg-surface-slot px-2 py-1 font-mono text-xs text-on-surface outline-none focus:border-primary-bright disabled:opacity-45"
+                                            />
+                                        </label>
+                                    </div>
+                                    {editingId === null && (
+                                        <label className="flex items-center gap-2 border-t border-outline-subtle pt-2 text-[11px] text-on-surface-muted">
+                                            <input
+                                                type="checkbox"
+                                                checked={form.grantToAllUsers}
+                                                onChange={e =>
+                                                    setForm(p => ({ ...p, grantToAllUsers: e.target.checked }))
+                                                }
+                                                className="h-3.5 w-3.5 rounded accent-cyan-400"
+                                            />
+                                            Conceder 1 cópia inicial a todos os jogadores existentes
+                                        </label>
+                                    )}
+                                </div>
+
                                 {feedback && (
                                     <div
                                         className={`rounded-lg border px-3 py-2 text-xs font-medium ${
@@ -992,6 +1100,7 @@ export default function CardStudioPage() {
                         </div>
                     </aside>
                 </div>
+                )}
             </div>
 
             <DeleteCardModal

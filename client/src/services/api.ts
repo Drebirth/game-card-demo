@@ -1,10 +1,15 @@
 import type {
     AuthResponse,
+    CardPack,
+    CardPackPayload,
     CardPayload,
     CardsResponse,
     CollectionResponse,
     CreateCardResponse,
+    DeckSlotResponse,
     NpcsResponse,
+    OpenPackResponse,
+    PlayerPackEntry,
     SaveDeckResponse,
     UpdateCardResponse,
     User
@@ -121,6 +126,90 @@ export const api = {
             method: 'PUT',
             body: JSON.stringify({ items })
         });
+    },
+
+    createDeck(payload: { name: string; cloneFromDeckId?: number | null }): Promise<DeckSlotResponse> {
+        return request<DeckSlotResponse>('/api/me/decks', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+    },
+
+    renameDeck(deckId: number, name: string): Promise<DeckSlotResponse> {
+        return request<DeckSlotResponse>(`/api/me/decks/${encodeURIComponent(String(deckId))}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ name })
+        });
+    },
+
+    activateDeck(deckId: number): Promise<DeckSlotResponse> {
+        return request<DeckSlotResponse>(`/api/me/decks/${encodeURIComponent(String(deckId))}/activate`, {
+            method: 'POST'
+        });
+    },
+
+    saveDeckCards(
+        deckId: number,
+        items: Array<{ cardId: number; quantity: number }>
+    ): Promise<SaveDeckResponse> {
+        return request<SaveDeckResponse>(`/api/me/decks/${encodeURIComponent(String(deckId))}/cards`, {
+            method: 'PUT',
+            body: JSON.stringify({ items })
+        });
+    },
+
+    deleteDeck(deckId: number): Promise<{ deletedId: number; activeDeckId: number | null; decks: DeckSlotResponse['decks'] }> {
+        return request(`/api/me/decks/${encodeURIComponent(String(deckId))}`, {
+            method: 'DELETE'
+        });
+    },
+
+    getMyPacks(): Promise<{ packs: PlayerPackEntry[] }> {
+        return request<{ packs: PlayerPackEntry[] }>('/api/me/packs');
+    },
+
+    openPack(packId: number): Promise<OpenPackResponse> {
+        return request<OpenPackResponse>(`/api/me/packs/${encodeURIComponent(String(packId))}/open`, {
+            method: 'POST'
+        });
+    },
+
+    getAdminPacks(): Promise<{ packs: CardPack[] }> {
+        return request<{ packs: CardPack[] }>('/api/admin/packs');
+    },
+
+    createPack(payload: CardPackPayload): Promise<{ pack: CardPack }> {
+        return request<{ pack: CardPack }>('/api/admin/packs', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+    },
+
+    updatePack(packId: number, payload: CardPackPayload): Promise<{ pack: CardPack }> {
+        return request<{ pack: CardPack }>(`/api/admin/packs/${encodeURIComponent(String(packId))}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload)
+        });
+    },
+
+    deletePack(packId: number): Promise<{ deletedId: number }> {
+        return request<{ deletedId: number }>(`/api/admin/packs/${encodeURIComponent(String(packId))}`, {
+            method: 'DELETE'
+        });
+    },
+
+    grantPack(
+        packId: number,
+        payload: { userId?: number | null; grantToAll?: boolean; quantity: number }
+    ): Promise<{ packId: number; quantity: number; grantedUsersCount: number }> {
+        return request(`/api/admin/packs/${encodeURIComponent(String(packId))}/grant`, {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+    },
+
+    getAdminUsers(): Promise<{ users: User[] }> {
+        return request<{ users: User[] }>('/api/admin/users');
     },
 
     getNpcs(): Promise<NpcsResponse> {

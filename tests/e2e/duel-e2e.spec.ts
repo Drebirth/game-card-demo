@@ -91,7 +91,7 @@ test('Desktop (1440×900): Login → Lobby → Deck → Arena PvE → Retorno se
 
     await page.getByRole('link', { name: 'Editar Coleção e Deck' }).click();
     await expect(page).toHaveURL(/\/deck$/);
-    await expect(page.getByText(/15\s*\/\s*15-20/).first()).toBeVisible();
+    await expect(page.getByText(/20\s*\/\s*20-30/).first()).toBeVisible();
 
     await page.getByRole('link', { name: 'Quartel General' }).click();
     await expect(page).toHaveURL(/\/lobby$/);

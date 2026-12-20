@@ -31,6 +31,8 @@ model User {
 
   playerCards     PlayerCard[]
   playerDeckCards PlayerDeckCard[]
+  playerDecks     PlayerDeck[]
+  playerPacks     PlayerPack[]
   duelHistory     DuelHistory[]
 
   @@map("users")
@@ -52,13 +54,17 @@ model Card {
   specialEffect String? @map("special_effect")
   vfxPreset     String? @map("vfx_preset")
   icon          String  @default("✦")
-  imageUrl    String? @map("image_url")
-  description String
+  imageUrl      String? @map("image_url")
+  description   String
+  rewardEnabled Boolean @default(true) @map("reward_enabled")
+  rewardWeight  Int     @default(100) @map("reward_weight")
 
-  playerCards     PlayerCard[]
-  playerDeckCards PlayerDeckCard[]
-  npcDeckCards    NpcDeckCard[]
-  rewardDuels     DuelHistory[] @relation("DuelRewardCard")
+  playerCards       PlayerCard[]
+  playerDeckCards   PlayerDeckCard[]
+  playerDeckEntries PlayerDeckEntry[]
+  packItems         CardPackItem[]
+  npcDeckCards      NpcDeckCard[]
+  rewardDuels       DuelHistory[] @relation("DuelRewardCard")
 
   @@map("cards")
 }
@@ -85,6 +91,74 @@ model PlayerDeckCard {
 
   @@id([userId, cardId])
   @@map("player_deck_cards")
+}
+
+model PlayerDeck {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  name      String
+  isActive  Boolean  @default(false) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entries PlayerDeckEntry[]
+
+  @@index([userId])
+  @@map("player_decks")
+}
+
+model PlayerDeckEntry {
+  deckId   Int @map("deck_id")
+  cardId   Int @map("card_id")
+  quantity Int
+
+  deck PlayerDeck @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  card Card       @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@id([deckId, cardId])
+  @@map("player_deck_entries")
+}
+
+model CardPack {
+  id           Int      @id @default(autoincrement())
+  code         String   @unique
+  name         String
+  description  String
+  icon         String   @default("📦")
+  cardsPerPack Int      @default(3) @map("cards_per_pack")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  items       CardPackItem[]
+  playerPacks PlayerPack[]
+
+  @@map("card_packs")
+}
+
+model CardPackItem {
+  packId Int @map("pack_id")
+  cardId Int @map("card_id")
+  weight Int @default(100)
+
+  pack CardPack @relation(fields: [packId], references: [id], onDelete: Cascade)
+  card Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@id([packId, cardId])
+  @@map("card_pack_items")
+}
+
+model PlayerPack {
+  userId   Int @map("user_id")
+  packId   Int @map("pack_id")
+  quantity Int @default(1)
+
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pack CardPack @relation(fields: [packId], references: [id], onDelete: Cascade)
+
+  @@id([userId, packId])
+  @@map("player_packs")
 }
 
 model Npc {

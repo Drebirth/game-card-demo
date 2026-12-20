@@ -86,7 +86,9 @@ export function mapCard(card) {
         vfxPreset: card.vfxPreset || null,
         icon: card.icon,
         imageUrl: card.imageUrl,
-        desc: card.description
+        desc: card.description,
+        rewardEnabled: card.rewardEnabled !== false,
+        rewardWeight: Number.isFinite(Number(card.rewardWeight)) ? Number(card.rewardWeight) : 100
     };
 }
 

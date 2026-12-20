@@ -44,6 +44,8 @@ export interface Card {
     icon: string;
     imageUrl: string | null;
     desc: string;
+    rewardEnabled?: boolean;
+    rewardWeight?: number;
     usage?: CardUsage;
 }
 
@@ -62,6 +64,9 @@ export interface CardPayload {
     specialEffect?: SpecialEffect | null;
     effectType?: string;
     effectValue?: number;
+    rewardEnabled?: boolean;
+    rewardWeight?: number;
+    grantToAllUsers?: boolean;
 }
 
 export interface CardsResponse {
@@ -85,6 +90,7 @@ export interface User {
     role: string;
     wins: number;
     losses: number;
+    isActive?: boolean;
     mustChangePassword?: boolean;
 }
 
@@ -98,10 +104,38 @@ export interface DeckEntry {
     quantity: number;
 }
 
+export interface DeckSummary {
+    total: number;
+    monsters: number;
+    spells: number;
+    equips: number;
+    fields: number;
+    traps: number;
+}
+
+export interface DeckValidation {
+    ok: boolean;
+    errors: string[];
+    summary: DeckSummary;
+}
+
+export interface PlayerDeckSlot {
+    id: number;
+    name: string;
+    isActive: boolean;
+    totalCards: number;
+    validation: DeckValidation;
+    cards: DeckEntry[];
+}
+
 export interface DeckRules {
     minDeckSize: number;
     maxDeckSize: number;
+    maxDecksPerUser: number;
     maxCopies: number;
+    maxCopiesByRarity: Record<CardRarity, number>;
+    minMonsters: number;
+    maxFieldSpells: number;
 }
 
 export interface NpcProfile {
@@ -123,12 +157,63 @@ export interface CollectionResponse {
     user: User;
     collection: CollectionEntry[];
     deck: DeckEntry[];
+    decks: PlayerDeckSlot[];
+    activeDeckId: number | null;
     rules: DeckRules;
 }
 
 export interface SaveDeckResponse {
     deck: DeckEntry[];
+    savedDeck?: PlayerDeckSlot;
+    decks: PlayerDeckSlot[];
+    activeDeckId: number | null;
     totalCards: number;
+}
+
+export interface DeckSlotResponse {
+    deck: PlayerDeckSlot | null;
+    decks: PlayerDeckSlot[];
+    activeDeckId: number | null;
+}
+
+export interface CardPackItem {
+    cardId: number;
+    weight: number;
+    chancePct: number;
+    card: Card | null;
+}
+
+export interface CardPack {
+    id: number;
+    code: string;
+    name: string;
+    description: string;
+    icon: string;
+    cardsPerPack: number;
+    isActive: boolean;
+    totalWeight: number;
+    items: CardPackItem[];
+}
+
+export interface CardPackPayload {
+    name: string;
+    code?: string;
+    description: string;
+    icon: string;
+    cardsPerPack: number;
+    isActive: boolean;
+    items: Array<{ cardId: number; weight: number }>;
+}
+
+export interface PlayerPackEntry {
+    pack: CardPack;
+    quantity: number;
+}
+
+export interface OpenPackResponse {
+    pack: CardPack;
+    remainingQuantity: number;
+    pulledCards: Card[];
 }
 
 export interface AuthResponse {

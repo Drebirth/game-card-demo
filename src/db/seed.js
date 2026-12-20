@@ -615,8 +615,25 @@ export const SEED_NPCS = [
 
 export const SEED_NPC = SEED_NPCS[0];
 
-// 18 cartas iniciais no inventário (15 vão direto para o deck inicial + 3 extras para edição)
+// 24 cartas iniciais no inventário (20 vão direto para o deck inicial + 4 extras para edição)
 const STARTER_INVENTORY_RECIPE = [
+    { code: 'm_plasma_knight', qty: 3 },
+    { code: 'm_shadow_blade', qty: 2 },
+    { code: 'm_photon_mage', qty: 2 },
+    { code: 'm_optic_sentinel', qty: 2 },
+    { code: 'm_swift_drone', qty: 2 },
+    { code: 'm_titanium_golem', qty: 2 },
+    { code: 'm_neon_guardian', qty: 2 },
+    { code: 's_overload', qty: 2 },
+    { code: 's_heal_pulse', qty: 2 },
+    { code: 's_plasma_bolt', qty: 2 },
+    { code: 't_static_barrier', qty: 1 },
+    { code: 't_counter_shock', qty: 1 },
+    { code: 't_gravity_field', qty: 1 }
+];
+
+// 20 cartas selecionadas automaticamente no deck inicial (12 monstros, 4 magias/equip, 1 campo, 3 armadilhas)
+const STARTER_DECK_RECIPE = [
     { code: 'm_plasma_knight', qty: 2 },
     { code: 'm_shadow_blade', qty: 2 },
     { code: 'm_photon_mage', qty: 2 },
@@ -627,24 +644,10 @@ const STARTER_INVENTORY_RECIPE = [
     { code: 's_overload', qty: 2 },
     { code: 's_heal_pulse', qty: 1 },
     { code: 's_plasma_bolt', qty: 1 },
+    { code: 'f_titanium_coliseum', qty: 1 },
     { code: 't_static_barrier', qty: 1 },
-    { code: 't_counter_shock', qty: 1 }
-];
-
-// 15 cartas selecionadas automaticamente no deck inicial (10 monstros, 3 magias, 2 armadilhas)
-const STARTER_DECK_RECIPE = [
-    { code: 'm_plasma_knight', qty: 2 },
-    { code: 'm_shadow_blade', qty: 2 },
-    { code: 'm_photon_mage', qty: 1 },
-    { code: 'm_optic_sentinel', qty: 1 },
-    { code: 'm_swift_drone', qty: 2 },
-    { code: 'm_titanium_golem', qty: 1 },
-    { code: 'm_neon_guardian', qty: 1 },
-    { code: 's_overload', qty: 1 },
-    { code: 's_heal_pulse', qty: 1 },
-    { code: 's_plasma_bolt', qty: 1 },
-    { code: 't_static_barrier', qty: 1 },
-    { code: 't_counter_shock', qty: 1 }
+    { code: 't_counter_shock', qty: 1 },
+    { code: 't_gravity_field', qty: 1 }
 ];
 
 async function getCardMapByCode(tx) {
@@ -885,6 +888,29 @@ export async function grantStarterPack(tx, userId) {
                 create: row,
                 update: { quantity: row.quantity }
             });
+        }
+    }
+
+    if (tx.playerDeck && tx.playerDeckEntry) {
+        const existingNamedDecks = await tx.playerDeck.count({ where: { userId } });
+        if (existingNamedDecks === 0) {
+            const primaryDeck = await tx.playerDeck.create({
+                data: {
+                    userId,
+                    name: 'Deck Principal',
+                    isActive: true
+                }
+            });
+            if (starterDeckRows.length > 0) {
+                await tx.playerDeckEntry.createMany({
+                    data: starterDeckRows.map(r => ({
+                        deckId: primaryDeck.id,
+                        cardId: r.cardId,
+                        quantity: r.quantity
+                    })),
+                    skipDuplicates: true
+                });
+            }
         }
     }
 
