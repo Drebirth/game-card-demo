@@ -670,6 +670,7 @@
         box.innerHTML = '';
         const wrap = el('div', 'inspector-card-box');
         const cardsApi = root.CardDuel.Cards;
+        const Rules = root.CardDuel.Rules;
 
         const banner = el('div', 'inspector-banner is-type-' + card.type);
         if (card.imageUrl) {
@@ -703,7 +704,6 @@
         wrap.appendChild(banner);
 
         if (card.type === 'monster') {
-            const Rules = root.CardDuel.Rules;
             const isOnField = Boolean(
                 state.players &&
                 (state.players.player.monsterZone.includes(card) || state.players.npc.monsterZone.includes(card))
@@ -859,6 +859,7 @@
         const boardEl = document.querySelector('.arena-board-surface');
         const fieldEl = document.getElementById('arena-field-slot');
         const cardsApi = root.CardDuel.Cards;
+        const Rules = root.CardDuel.Rules;
         const elemCodes = (cardsApi && cardsApi.ELEMENT_CODES) || ['neutral', 'fire', 'water', 'ice', 'air', 'electric', 'light', 'shadow'];
 
         if (boardEl) {

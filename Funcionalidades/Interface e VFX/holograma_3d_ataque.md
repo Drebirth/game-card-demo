@@ -11,8 +11,8 @@ Projetar **hologramas 3D estilizados** no tema **Arena Neon** (CSS 3D puro, sem 
 
 - **Modelo Híbrido (Holograma Contínuo em Campo + Projeção nas Ações)**:
   - **Monstros virados para cima (`faceDown === false`)** em `monsterZone`:
-    - **Modo ATK (`position === 'ATK'`)**: holograma 3D contínuo em pé sobre o slot, paleta do elemento, selo `ATK <efetivo>`.
-    - **Modo DEF revelado (`position === 'DEF'`)**: holograma 3D contínuo em pé sobre o slot (não rotaciona 90° junto com `.card-defense-wrap`), aura/borda reforçada em tom defensivo ciano-azulado (`.is-defense-holo`), selo `🛡️ DEF <efetivo>`.
+    - **Modo ATK (`position === 'ATK'`)**: holograma 3D contínuo em pé sobre o slot, paleta do elemento, selo `ATK <efetivo>` (somando base + campo + equipamentos, com destaque verde `.is-buffed-badge` ou vermelho `.is-debuffed-badge`). No holograma de **ataque**, também reflete o bônus/penalidade elemental contra alvo revelado (`+300` / `-300`) e `effectiveAtk`/`effectiveDef` salvos no snapshot PvP caso o atacante seja destruído.
+    - **Modo DEF revelado (`position === 'DEF'`)**: holograma 3D contínuo em pé sobre o slot (não rotaciona 90° junto com `.card-defense-wrap`), aura/borda reforçada em tom defensivo ciano-azulado (`.is-defense-holo`), selo `🛡️ DEF <efetivo>` (com `.is-buffed-badge` / `.is-debuffed-badge` quando modificado).
   - **Magia de Campo ativa (`state.activeField.card`, `type === 'field'`, `faceDown === false`)**:
     - Holograma 3D elemental contínuo sobre `#arena-field-slot` (`.is-field-holo`), selo `🌐 CAMPO`.
     - No mobile (barra horizontal onde `width > height * 1.8`), o holograma é ancorado no ícone/arte (`.field-slot-art, .field-slot-icon`) para não cobrir o título da carta.

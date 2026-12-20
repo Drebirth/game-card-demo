@@ -467,6 +467,9 @@
         pendingSpellDestroyCache.clear();
         pendingSlotDestroyCache.clear();
         clearFieldHolograms();
+        if (root.CardDuel.VFXEngine && typeof root.CardDuel.VFXEngine.clearAll === 'function') {
+            root.CardDuel.VFXEngine.clearAll();
+        }
         activeTimers.forEach(id => clearTimeout(id));
         activeTimers.clear();
         canvasParticles.length = 0;
@@ -1216,38 +1219,89 @@
     function resolveEffectiveStats(state, card) {
         const baseAtk = card && typeof card.atk === 'number' && Number.isFinite(card.atk) ? card.atk : 0;
         const baseDef = card && typeof card.def === 'number' && Number.isFinite(card.def) ? card.def : 0;
-        if (!card) return { atk: 0, def: 0 };
+        if (!card) return { atk: 0, def: 0, atkDelta: 0, defDelta: 0 };
+
         const rulesApi = root.CardDuel.Rules;
-        if (state && rulesApi && typeof rulesApi.getEffectiveMonsterStats === 'function') {
+        const onField = Boolean(
+            state &&
+            rulesApi &&
+            (typeof rulesApi.getMonsterSlotInfo !== 'function' || rulesApi.getMonsterSlotInfo(state, card))
+        );
+
+        if (onField && rulesApi && typeof rulesApi.getEffectiveMonsterStats === 'function') {
             try {
                 const eff = rulesApi.getEffectiveMonsterStats(state, card);
                 if (eff) {
+                    const atk = typeof eff.atk === 'number' && Number.isFinite(eff.atk) ? eff.atk : baseAtk;
+                    const def = typeof eff.def === 'number' && Number.isFinite(eff.def) ? eff.def : baseDef;
+                    const mod = eff.totalMod || eff.fieldMod || null;
                     return {
-                        atk: typeof eff.atk === 'number' && Number.isFinite(eff.atk) ? eff.atk : baseAtk,
-                        def: typeof eff.def === 'number' && Number.isFinite(eff.def) ? eff.def : baseDef
+                        atk,
+                        def,
+                        atkDelta: mod && typeof mod.atkDelta === 'number' ? mod.atkDelta : (atk - baseAtk),
+                        defDelta: mod && typeof mod.defDelta === 'number' ? mod.defDelta : (def - baseDef)
                     };
                 }
             } catch {
-                // Usa fallback para stats base
+                // Usa fallback para stats base/snapshot
             }
         }
-        return { atk: baseAtk, def: baseDef };
+
+        if (typeof card.effectiveAtk === 'number' && Number.isFinite(card.effectiveAtk)) {
+            const effDef = typeof card.effectiveDef === 'number' && Number.isFinite(card.effectiveDef)
+                ? card.effectiveDef
+                : baseDef;
+            return {
+                atk: card.effectiveAtk,
+                def: effDef,
+                atkDelta: card.effectiveAtk - baseAtk,
+                defDelta: effDef - baseDef
+            };
+        }
+
+        return { atk: baseAtk, def: baseDef, atkDelta: 0, defDelta: 0 };
     }
 
     function resolveEffectiveAtk(state, card) {
         return resolveEffectiveStats(state, card).atk;
     }
 
-    function resolveHologramBadge(card, state) {
-        if (!card) return '';
+    function resolveHologramBadgeInfo(card, state, combatAtkDelta = 0) {
+        if (!card) return { text: '', modStatus: 'neutral' };
         if (card.type === 'monster' || (!card.type && typeof card.atk === 'number')) {
             const stats = resolveEffectiveStats(state, card);
-            return card.position === 'DEF' ? `🛡️ DEF ${stats.def}` : `ATK ${stats.atk}`;
+            if (card.position === 'DEF') {
+                return {
+                    text: `🛡️ DEF ${stats.def}`,
+                    modStatus: stats.defDelta > 0 ? 'buff' : (stats.defDelta < 0 ? 'debuff' : 'neutral')
+                };
+            }
+            const delta = typeof combatAtkDelta === 'number' && Number.isFinite(combatAtkDelta) ? combatAtkDelta : 0;
+            const finalAtk = Math.max(0, stats.atk + delta);
+            const netDelta = stats.atkDelta + delta;
+            return {
+                text: `ATK ${finalAtk}`,
+                modStatus: netDelta > 0 ? 'buff' : (netDelta < 0 ? 'debuff' : 'neutral')
+            };
         }
-        if (card.type === 'field') return '🌐 CAMPO';
-        if (card.type === 'equip') return '🔗 EQUIP';
-        if (card.type === 'spell') return '✨ MAGIA';
-        return '';
+        if (card.type === 'field') return { text: '🌐 CAMPO', modStatus: 'neutral' };
+        if (card.type === 'equip') return { text: '🔗 EQUIP', modStatus: 'neutral' };
+        if (card.type === 'spell') return { text: '✨ MAGIA', modStatus: 'neutral' };
+        return { text: '', modStatus: 'neutral' };
+    }
+
+    function resolveHologramBadge(card, state, combatAtkDelta = 0) {
+        return resolveHologramBadgeInfo(card, state, combatAtkDelta).text;
+    }
+
+    function updateHologramBadge(badgeEl, card, state, combatAtkDelta = 0) {
+        if (!badgeEl) return;
+        const info = resolveHologramBadgeInfo(card, state, combatAtkDelta);
+        badgeEl.textContent = info.text;
+        if (badgeEl.classList && typeof badgeEl.classList.toggle === 'function') {
+            badgeEl.classList.toggle('is-buffed-badge', info.modStatus === 'buff');
+            badgeEl.classList.toggle('is-debuffed-badge', info.modStatus === 'debuff');
+        }
     }
 
     function computeHoloStageBox(rect, card, persistent, boardRect) {
@@ -1372,7 +1426,7 @@
 
         const badgeEl = document.createElement('div');
         badgeEl.className = badgeClasses.join(' ');
-        badgeEl.textContent = badgeText;
+        updateHologramBadge(badgeEl, card, state, opts.combatAtkDelta || 0);
         projector.appendChild(badgeEl);
 
         stage.appendChild(projector);
@@ -1564,7 +1618,7 @@
                 existing.card = card;
                 applyStageGeometry(existing.holo.stage, anchorRect, card, true, boardRect);
                 if (existing.holo.badgeEl) {
-                    existing.holo.badgeEl.textContent = resolveHologramBadge(card, state);
+                    updateHologramBadge(existing.holo.badgeEl, card, state, 0);
                 }
                 if (existing.holo.stage.classList) {
                     existing.holo.stage.classList.toggle('is-suppressed', isSuppressed);
@@ -1705,7 +1759,14 @@
 
         try {
             setPersistentHoloSuppressed(holoKey, true);
-            holo = mountHologramStage(ownerKey, attackerSlot, attackerVis, card, state);
+            const targetCard = state && targetSlot !== null && state.players && state.players[defenderKey]
+                ? state.players[defenderKey].monsterZone[targetSlot]
+                : null;
+            const rulesApi = root.CardDuel.Rules;
+            const combatAtkDelta = (targetCard && !targetCard.faceDown && rulesApi && rulesApi.getElementMatchup)
+                ? (rulesApi.getElementMatchup(card.element, targetCard.element).atkDelta || 0)
+                : 0;
+            holo = mountHologramStage(ownerKey, attackerSlot, attackerVis, card, state, { combatAtkDelta });
             if (!holo) return;
 
             if (attackerDomCard) attackerDomCard.classList.add('vfx-holo-source-active');
@@ -1791,7 +1852,11 @@
         try {
             if (useHologram) {
                 setPersistentHoloSuppressed(holoKey, true);
-                holo = mountHologramStage(attackerKey, attackerSlot, attackerVis, attackerCard, state);
+                const rulesApi = root.CardDuel.Rules;
+                const combatAtkDelta = (targetCard && !targetCard.faceDown && rulesApi && rulesApi.getElementMatchup)
+                    ? (rulesApi.getElementMatchup(attackerCard.element, targetCard.element).atkDelta || 0)
+                    : 0;
+                holo = mountHologramStage(attackerKey, attackerSlot, attackerVis, attackerCard, state, { combatAtkDelta });
                 if (holo) {
                     if (attackerDomCard) attackerDomCard.classList.add('vfx-holo-source-active');
                     if (!holo.reducedMotion) {
@@ -2419,12 +2484,27 @@
         }
     }
 
+    async function playPreset(presetOrId, options = {}) {
+        const engine = root.CardDuel.VFXEngine;
+        if (!engine || typeof engine.play !== 'function') {
+            return { ok: false, executedSteps: 0, reason: 'engine_unavailable' };
+        }
+        const ctx = {
+            ...options,
+            layer: options.layer || getLayer(),
+            scaleMs,
+            spawnParticles: options.spawnParticles || addCanvasParticles
+        };
+        return engine.play(presetOrId, ctx);
+    }
+
     root.CardDuel.VFX = {
         getSpeedMultiplier,
         toggleSpeed,
         scaleMs,
         wait,
         clearAll,
+        playPreset,
         playSummonEffect,
         playSetEffect,
         playFieldActivate,

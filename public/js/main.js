@@ -884,13 +884,18 @@
 
         const capturedGen = duelGeneration;
         const isStale = () => capturedGen !== duelGeneration;
-
-        state.isBusy = true;
-        state.pendingSpellAction = null;
-        Renderer.render(state);
+        const previewSlot = source === 'field'
+            ? index
+            : (card.type === 'equip' && Rules.findPreferredEquipSlot
+                ? Rules.findPreferredEquipSlot(state, 'player', targetSlot)
+                : null);
 
         try {
-            await VFX.playSpellBefore('player', card, targetSlot, isStale, state, source === 'field' ? index : null);
+            state.isBusy = true;
+            state.pendingSpellAction = null;
+            Renderer.render(state);
+
+            await VFX.playSpellBefore('player', card, targetSlot, isStale, state, previewSlot);
             if (isStale()) return;
 
             const res = Rules.activateSpell(state, 'player', source, index, targetSlot);
@@ -1276,8 +1281,8 @@
                 onAfterSet: slot => {
                     if (!isStale()) VFX.playSetEffect('npc', slot);
                 },
-                onBeforeSpell: (spellCard, targetSlot) =>
-                    VFX.playSpellBefore('npc', spellCard, targetSlot, isStale, state),
+                onBeforeSpell: (spellCard, targetSlot, sourceSlot = null) =>
+                    VFX.playSpellBefore('npc', spellCard, targetSlot, isStale, state, sourceSlot),
                 onAfterSpell: (spellCard, targetSlot, spellRes) => {
                     if (!isStale()) VFX.playSpellAfter('npc', spellCard, targetSlot, state, { destroyedField: spellRes && spellRes.destroyedField });
                 },

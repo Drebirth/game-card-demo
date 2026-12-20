@@ -730,6 +730,23 @@
         };
     }
 
+    function findPreferredEquipSlot(state, playerKey, targetSlot) {
+        const player = state && state.players && state.players[playerKey];
+        const zone = player && player.spellTrapZone;
+        if (!Array.isArray(zone)) return -1;
+
+        if (Number.isInteger(targetSlot) && targetSlot >= 0 && targetSlot < zone.length) {
+            if (zone[targetSlot] === null) return targetSlot;
+            for (let d = 1; d < zone.length; d++) {
+                const left = targetSlot - d;
+                if (left >= 0 && zone[left] === null) return left;
+                const right = targetSlot + d;
+                if (right < zone.length && zone[right] === null) return right;
+            }
+        }
+        return findEmptySlot(zone);
+    }
+
     function activateSpell(state, playerKey, source, index, targetSlot = null) {
         const check = canActivateSpell(state, playerKey, source, index);
         if (!check.ok) return check;
@@ -761,7 +778,7 @@
         if (isEquipCard(card)) {
             let equipSlot = index;
             if (source === 'hand') {
-                equipSlot = findEmptySlot(player.spellTrapZone);
+                equipSlot = findPreferredEquipSlot(state, playerKey, targetSlot);
                 if (equipSlot === -1) {
                     return { ok: false, error: 'Zona de Magias/Armadilhas cheia (máx. 5).' };
                 }
@@ -1720,6 +1737,7 @@
         destroyAttachedEquips,
         getEffectiveMonsterStats,
         findEmptySlot,
+        findPreferredEquipSlot,
         getFieldMonsters,
         hasPassiveEffect,
         hasActiveShield,

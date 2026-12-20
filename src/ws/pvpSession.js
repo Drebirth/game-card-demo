@@ -538,12 +538,20 @@ export function createPvpSession({
 
             const attackerCard = state.players[seatKey].monsterZone[attackerSlot];
             const targetCard = targetSlot !== null ? state.players[oppKey].monsterZone[targetSlot] : null;
+            const effAttacker = attackerCard && Rules.getEffectiveMonsterStats
+                ? Rules.getEffectiveMonsterStats(state, attackerCard)
+                : null;
+            const attackerSnapshot = cloneCard(attackerCard);
+            if (attackerSnapshot && effAttacker) {
+                attackerSnapshot.effectiveAtk = effAttacker.atk;
+                attackerSnapshot.effectiveDef = effAttacker.def;
+            }
             const preSnapshot = {
                 lp: {
                     player: state.players.player.lp,
                     npc: state.players.npc.lp
                 },
-                attackerCard: cloneCard(attackerCard),
+                attackerCard: attackerSnapshot,
                 targetCard: cloneCard(targetCard),
                 targetWasFaceDown: Boolean(targetCard && targetCard.faceDown),
                 attackerExisted: Boolean(attackerCard),

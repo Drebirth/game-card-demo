@@ -16,8 +16,9 @@ Criar a categoria oficial **Magia de Equipamento** (`type: 'equip'`) para cartas
     - `buff_atk` (`+X ATK`, inteiro `50–3000`, alvo `ally_monster`)
     - `buff_def` (`+X DEF`, inteiro `50–3000`, alvo `ally_monster`)
     - `extra_attack` (`+X ataque(s) extra por turno`, inteiro `1–2`, ex.: `1` permite atacar 2x/turno, alvo `ally_monster`)
-- **Formas de ativação e limites**:
-  - Pode ser **ativada direto da mão** (ocupa um espaço vazio na zona de Magias/Armadilhas virada para cima) ou **baixada virada para baixo** primeiro e ativada depois no mesmo espaço.
+- **Formas de ativação, posicionamento e limites**:
+  - Pode ser **ativada direto da mão**: posiciona-se preferencialmente **diretamente abaixo do monstro equipado** (`spellTrapZone[targetSlot]`, via `Rules.findPreferredEquipSlot`); se esse espaço já estiver ocupado, usa o slot vazio mais próximo por distância crescente.
+  - Pode ser **baixada virada para baixo** primeiro e ativada depois: neste caso, **permanece exatamente no local atual (`index`)** onde já estava baixada.
   - **Múltiplos equipamentos por monstro** são permitidos (acumulativos em ATK, DEF e ataques extras), limitados apenas pelos 5 espaços da zona de M/A.
   - Uma Magia de Equipamento já ativa (`faceDown === false`) **não pode ser reativada**.
 - **Cálculo dinâmico e ataques múltiplos**:

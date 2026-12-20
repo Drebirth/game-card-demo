@@ -4208,6 +4208,16 @@ body {
     color: #ccfbf1;
 }
 
+.vfx-holo-atk-badge.is-buffed-badge {
+    border-color: #4ade80;
+    color: #86efac;
+}
+
+.vfx-holo-atk-badge.is-debuffed-badge {
+    border-color: #fb7185;
+    color: #fecdd3;
+}
+
 .vfx-holo-stage.is-field-holo .vfx-holo-atk-badge {
     letter-spacing: 0.06em;
 }
@@ -4434,6 +4444,55 @@ body {
     .vfx-holo-projector,
     .vfx-holo-art-layer,
     .vfx-holo-scanlines {
+        animation: none !important;
+    }
+}
+
+/* ==================== MOTOR GRÁFICO VFX DECLARATIVO (PRIMITIVAS) ==================== */
+.vfx-prim-ring {
+    position: fixed;
+    border-radius: 50%;
+    border: 2.5px solid #38bdf8;
+    pointer-events: none;
+    transform: translate(-50%, -50%) scale(0.35);
+    z-index: 990;
+    will-change: transform, opacity;
+}
+
+.vfx-prim-flash {
+    position: fixed;
+    border-radius: 50%;
+    pointer-events: none;
+    transform: translate(-50%, -50%) scale(0.4);
+    mix-blend-mode: screen;
+    z-index: 991;
+    will-change: transform, opacity;
+}
+
+.vfx-prim-slash {
+    position: fixed;
+    height: 7px;
+    border-radius: 999px;
+    pointer-events: none;
+    transform: translate(-50%, -50%) rotate(-32deg) scaleX(0.15);
+    z-index: 992;
+    will-change: transform, opacity;
+}
+
+.vfx-prim-flight {
+    position: fixed;
+    border-radius: 8px;
+    pointer-events: none;
+    transform-origin: top left;
+    z-index: 995;
+    will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vfx-prim-ring,
+    .vfx-prim-flash,
+    .vfx-prim-slash,
+    .vfx-prim-flight {
         animation: none !important;
     }
 }

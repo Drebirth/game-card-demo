@@ -638,17 +638,27 @@
 
         // 2. Ativar magias vantajosas
         let spellAction = pickNextSpellAction(state);
-        while (spellAction) {
+        let spellGuard = 0;
+        while (spellAction && spellGuard < 10) {
+            spellGuard += 1;
             const spellCard = spellAction.card;
             const targetSlot = findBestTargetForNpcSpell(state, spellCard);
+            const previewSlot = spellAction.source === 'field'
+                ? spellAction.index
+                : (spellCard.type === 'equip' && Rules.findPreferredEquipSlot
+                    ? Rules.findPreferredEquipSlot(state, 'npc', targetSlot)
+                    : null);
             if (onBeforeSpell) {
-                await onBeforeSpell(spellCard, targetSlot);
+                await onBeforeSpell(spellCard, targetSlot, previewSlot);
                 if (isStale() || state.winner) return;
             }
             const spellRes = Rules.activateSpell(state, 'npc', spellAction.source, spellAction.index, targetSlot);
             onUpdate();
-            if (spellRes.ok) onAfterSpell(spellCard, targetSlot, spellRes);
-            if (spellRes.ok && spellRes.specialEvents && spellRes.specialEvents.length > 0 && onSpecialEvents) {
+            if (!spellRes || !spellRes.ok) {
+                break;
+            }
+            onAfterSpell(spellCard, targetSlot, spellRes);
+            if (spellRes.specialEvents && spellRes.specialEvents.length > 0 && onSpecialEvents) {
                 await onSpecialEvents(spellRes.specialEvents);
                 if (isStale() || state.winner) return;
             }
