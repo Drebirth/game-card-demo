@@ -17,7 +17,13 @@ export type SpecialEffectTrigger = 'on_summon' | 'on_destroy' | 'on_battle_win' 
 export interface SpecialEffect {
     trigger: SpecialEffectTrigger;
     action: string;
-    value?: number;
+    value: number;
+}
+
+export interface CardUsage {
+    npcNames: string[];
+    playerOwnersCount: number;
+    playerDecksCount: number;
 }
 
 export interface Card {
@@ -30,13 +36,46 @@ export interface Card {
     def: number;
     element: ElementCode | null;
     effectType: string | null;
-    effectValue: number;
+    value: number;
     needsTarget: string | null;
-    triggerType: string | null;
+    trigger: string | null;
     specialEffect: SpecialEffect | null;
+    vfxPreset: string | null;
     icon: string;
     imageUrl: string | null;
     desc: string;
+    usage?: CardUsage;
+}
+
+export interface CardPayload {
+    name: string;
+    code?: string;
+    type: CardType;
+    rarity: CardRarity;
+    icon: string;
+    imageUrl: string | null;
+    vfxPreset: string | null;
+    description: string;
+    atk?: number;
+    def?: number;
+    element?: ElementCode;
+    specialEffect?: SpecialEffect | null;
+    effectType?: string;
+    effectValue?: number;
+}
+
+export interface CardsResponse {
+    cards: Card[];
+}
+
+export interface CreateCardResponse {
+    card: Card;
+    grantedQuantity?: number;
+    grantedUsersCount?: number;
+}
+
+export interface UpdateCardResponse {
+    card: Card;
 }
 
 export interface User {

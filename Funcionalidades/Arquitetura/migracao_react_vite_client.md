@@ -1,6 +1,6 @@
 # Migração Incremental para React + Vite (`client/`) — Fase 1A
 
-> **Status:** Fase 1A implementada (`Login`, `Lobby` e `Deck` dedicados em React + Vite + TypeScript + Tailwind CSS).
+> **Status:** Fase 1A e Fase 1B implementadas (`Login`, `Lobby`, `Deck` e `Estúdio de Cartas` em React + Vite + TypeScript + Tailwind CSS).
 
 ## Objetivo
 Modernizar progressivamente a interface do **Card Duel — Arena Neon** para uma arquitetura SPA modular baseada em **React 18 + Vite 6 + TypeScript + Tailwind CSS** (alinhada ao Design System Arena Neon do Google Stitch), permitindo crescer para novas telas com rotas reais e código tipado **sem reescrever de uma só vez** a Arena de Duelo (VFX, Hologramas 3D, Cenário Dinâmico e PvP WebSocket) nem alterar o Painel Admin (`admin/`).
@@ -12,7 +12,7 @@ Modernizar progressivamente a interface do **Card Duel — Arena Neon** para uma
 | Fase | Escopo | Status |
 | :--- | :--- | :--- |
 | **Fase 1A** | Projeto `client/` independente com rotas `/login`, `/lobby` e `/deck`, Bottom Navigation mobile, Topbar desktop, barra fixa de salvamento no Deck e ponte `/arena` para a Arena/Estúdio atuais. | **Concluída** |
-| **Fase 1B** | Portar **Estúdio de Cartas (`/studio`)** para React, mantendo `/arena` apenas para duelos PvE e PvP. | Planejada |
+| **Fase 1B** | Portar **Estúdio de Cartas (`/studio`)** para React (CRUD completo, prévia ao vivo, efeitos especiais, `vfxPreset` e proteção contra exclusão de cartas de NPC), mantendo `/arena` apenas para duelos PvE e PvP. | **Concluída** |
 | **Fase 2** | Portar a **Arena de Duelo (`/duel`)** reaproveitando a engine pura (`gameState.js`, `rules.js`, `npcAI.js`) e os módulos de VFX/Canvas. | Planejada |
 
 ---
@@ -68,6 +68,18 @@ Modernizar progressivamente a interface do **Card Duel — Arena Neon** para uma
   - `.gitignore` — ignora `client/node_modules/`.
 - **Artefato compilado**:
   - `public/app/` (gerado por `npm run client:build`).
+
+---
+
+- **Fase 1B — Estúdio de Cartas (`/studio`, exclusivo para `role === 'admin'`)**:
+  - Protegido pelo wrapper `<RequireAdmin>` em `App.tsx` e acessível via `<NavLink to="/studio">` na Topbar desktop e na Bottom Navigation mobile.
+  - Catálogo com busca (nome/código), filtros deslizáveis por tipo, filtro de raridade, destaque visual da carta em edição e bloqueio automático de exclusão para cartas em uso por decks de NPC (`🔒 Deck de NPC`).
+  - Formulário completo sincronizado com `src/routes/cards.js` (Monstros com `ATK/DEF`, elemento e efeito especial `trigger → action → value`; Magias, Equipamentos, Campos e Armadilhas com efeitos e limites dinâmicos; `vfxPreset` com os 11 presets suportados; URL de imagem opcional e prévia ao vivo em `<CardPreview />`).
+  - No mobile, `+ Nova Carta` e `Editar` rolam suavemente até o editor.
+- **Novos arquivos da Fase 1B**:
+  - `client/src/components/Studio/CardPreview.tsx`
+  - `client/src/components/Studio/DeleteCardModal.tsx`
+  - `client/src/pages/CardStudioPage.tsx`
 
 ---
 

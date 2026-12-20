@@ -1,8 +1,12 @@
 import type {
     AuthResponse,
+    CardPayload,
+    CardsResponse,
     CollectionResponse,
+    CreateCardResponse,
     NpcsResponse,
     SaveDeckResponse,
+    UpdateCardResponse,
     User
 } from '../types/game';
 
@@ -120,5 +124,29 @@ export const api = {
 
     getNpcs(): Promise<NpcsResponse> {
         return request<NpcsResponse>('/api/npcs');
+    },
+
+    getCards(includeUsage = false): Promise<CardsResponse> {
+        return request<CardsResponse>(includeUsage ? '/api/cards?includeUsage=1' : '/api/cards');
+    },
+
+    createCard(payload: CardPayload): Promise<CreateCardResponse> {
+        return request<CreateCardResponse>('/api/cards', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+    },
+
+    updateCard(cardId: number, payload: CardPayload): Promise<UpdateCardResponse> {
+        return request<UpdateCardResponse>(`/api/cards/${encodeURIComponent(String(cardId))}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload)
+        });
+    },
+
+    deleteCard(cardId: number): Promise<{ deletedId: number }> {
+        return request<{ deletedId: number }>(`/api/cards/${encodeURIComponent(String(cardId))}`, {
+            method: 'DELETE'
+        });
     }
 };

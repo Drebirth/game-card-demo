@@ -1,4 +1,10 @@
-import type { CardRarity, CardType, ElementCode, SpecialEffect } from '../types/game';
+import type {
+    CardRarity,
+    CardType,
+    ElementCode,
+    SpecialEffect,
+    SpecialEffectTrigger
+} from '../types/game';
 
 export const TYPE_LABELS: Record<CardType, string> = {
     monster: 'Monstro',
@@ -135,10 +141,177 @@ export const ELEMENT_META: Record<ElementCode, ElementMeta> = {
     }
 };
 
+export const ELEMENT_SELECT_OPTIONS: Array<{ value: ElementCode; label: string }> = [
+    { value: 'neutral', label: '⚪ Neutro' },
+    { value: 'fire', label: '🔥 Fogo (Forte vs Gelo • Fraco vs Água)' },
+    { value: 'water', label: '💧 Água (Forte vs Fogo • Fraco vs Eletricidade)' },
+    { value: 'ice', label: '❄️ Gelo (Forte vs Ar • Fraco vs Fogo)' },
+    { value: 'air', label: '🌪️ Ar (Forte vs Eletricidade • Fraco vs Gelo)' },
+    { value: 'electric', label: '⚡ Eletricidade (Forte vs Água • Fraco vs Ar)' },
+    { value: 'light', label: '✨ Luz (Vantagem ao atacar Sombra)' },
+    { value: 'shadow', label: '🌑 Sombra (Vantagem ao atacar Luz)' }
+];
+
 export function getElementMeta(element: ElementCode | string | null | undefined): ElementMeta {
     const key = String(element || 'neutral').toLowerCase() as ElementCode;
     return ELEMENT_META[key] || ELEMENT_META.neutral;
 }
+
+export interface EffectOptionSpec {
+    value: string;
+    label: string;
+    requiresValue: boolean;
+    defaultVal: number;
+    min?: number;
+    max?: number;
+    step?: number;
+}
+
+export const STUDIO_EFFECT_OPTIONS: Record<Exclude<CardType, 'monster'>, EffectOptionSpec[]> = {
+    spell: [
+        { value: 'heal_lp', label: 'Recuperar PV (+PV)', requiresValue: true, defaultVal: 800, min: 50, max: 3000, step: 50 },
+        { value: 'damage_lp', label: 'Dano direto nos PV inimigos', requiresValue: true, defaultVal: 600, min: 50, max: 3000, step: 50 },
+        { value: 'destroy_monster', label: 'Destruir 1 monstro inimigo', requiresValue: false, defaultVal: 0 },
+        { value: 'destroy_field', label: 'Destruir Magia de Campo ativa', requiresValue: false, defaultVal: 0 }
+    ],
+    equip: [
+        { value: 'buff_atk', label: 'Equipar aliado: Aumentar ATK (+ATK)', requiresValue: true, defaultVal: 500, min: 50, max: 3000, step: 50 },
+        { value: 'buff_def', label: 'Equipar aliado: Aumentar DEF (+DEF)', requiresValue: true, defaultVal: 500, min: 50, max: 3000, step: 50 },
+        { value: 'extra_attack', label: 'Equipar aliado: Ataques extras por turno (+1 = 2x)', requiresValue: true, defaultVal: 1, min: 1, max: 2, step: 1 }
+    ],
+    field: [
+        { value: 'field_elemental', label: 'Terreno Elemental (+ATK/DEF no elemento e -ATK/DEF no fraco)', requiresValue: true, defaultVal: 300, min: 50, max: 1500, step: 50 }
+    ],
+    trap: [
+        { value: 'negate_and_destroy', label: 'Anular ataque e destruir atacante', requiresValue: false, defaultVal: 0 },
+        { value: 'negate_attack', label: 'Anular ataque inimigo', requiresValue: false, defaultVal: 0 },
+        { value: 'reflect_damage', label: 'Anular ataque e causar dano nos PV', requiresValue: true, defaultVal: 600, min: 50, max: 3000, step: 50 },
+        { value: 'debuff_attacker', label: 'Reduzir ATK do atacante no combate', requiresValue: true, defaultVal: 600, min: 50, max: 3000, step: 50 }
+    ]
+};
+
+export interface SpecialActionSpec {
+    label: string;
+    valueLabel: string;
+    requiresValue: boolean;
+    min: number;
+    max: number;
+    step: number;
+    defaultVal: number;
+}
+
+export const SPECIAL_TRIGGERS: Record<SpecialEffectTrigger, { label: string; icon: string; actions: string[] }> = {
+    on_summon: {
+        label: 'Ao Invocar / Revelar',
+        icon: '⚡',
+        actions: ['draw_cards', 'heal_lp', 'damage_lp', 'buff_all_allies_atk', 'debuff_strongest_enemy_atk', 'destroy_strongest_enemy']
+    },
+    on_destroy: {
+        label: 'Ao ser Destruído',
+        icon: '💀',
+        actions: ['draw_cards', 'heal_lp', 'damage_lp', 'buff_all_allies_atk', 'debuff_strongest_enemy_atk', 'destroy_strongest_enemy']
+    },
+    on_battle_win: {
+        label: 'Ao Vencer Combate',
+        icon: '🏆',
+        actions: ['draw_cards', 'heal_lp', 'damage_lp', 'buff_all_allies_atk', 'debuff_strongest_enemy_atk', 'destroy_strongest_enemy']
+    },
+    passive: {
+        label: 'Passivo em Campo',
+        icon: '🛡️',
+        actions: ['piercing', 'shield_once']
+    }
+};
+
+export const SPECIAL_ACTIONS: Record<string, SpecialActionSpec> = {
+    draw_cards: {
+        label: 'Comprar cartas',
+        valueLabel: 'Quantidade de cartas (1–3)',
+        requiresValue: true,
+        min: 1,
+        max: 3,
+        step: 1,
+        defaultVal: 1
+    },
+    heal_lp: {
+        label: 'Recuperar PV',
+        valueLabel: 'PV recuperados (100–2000)',
+        requiresValue: true,
+        min: 100,
+        max: 2000,
+        step: 100,
+        defaultVal: 500
+    },
+    damage_lp: {
+        label: 'Dano direto nos PV inimigos',
+        valueLabel: 'Dano direto (100–2000)',
+        requiresValue: true,
+        min: 100,
+        max: 2000,
+        step: 100,
+        defaultVal: 500
+    },
+    buff_all_allies_atk: {
+        label: 'Aumentar ATK de todos aliados',
+        valueLabel: 'Bônus de ATK (100–1500)',
+        requiresValue: true,
+        min: 100,
+        max: 1500,
+        step: 100,
+        defaultVal: 300
+    },
+    debuff_strongest_enemy_atk: {
+        label: 'Reduzir ATK do inimigo mais forte',
+        valueLabel: 'Redução de ATK (100–1500)',
+        requiresValue: true,
+        min: 100,
+        max: 1500,
+        step: 100,
+        defaultVal: 400
+    },
+    destroy_strongest_enemy: {
+        label: 'Destruir monstro inimigo mais forte',
+        valueLabel: '',
+        requiresValue: false,
+        min: 0,
+        max: 0,
+        step: 0,
+        defaultVal: 0
+    },
+    piercing: {
+        label: 'Dano Perfurante (contra Defesa)',
+        valueLabel: '',
+        requiresValue: false,
+        min: 0,
+        max: 0,
+        step: 0,
+        defaultVal: 0
+    },
+    shield_once: {
+        label: 'Escudo Único (bloqueia 1ª destruição)',
+        valueLabel: '',
+        requiresValue: false,
+        min: 0,
+        max: 0,
+        step: 0,
+        defaultVal: 0
+    }
+};
+
+export const VFX_PRESET_OPTIONS: Array<{ value: string; label: string }> = [
+    { value: '', label: 'Automático (por tipo/elemento)' },
+    { value: 'summon_neon', label: 'Invocação Neon' },
+    { value: 'set_stealth', label: 'Baixar Oculto' },
+    { value: 'attack_slash', label: 'Corte de Ataque' },
+    { value: 'field_surge', label: 'Pulso de Campo' },
+    { value: 'fire_slash', label: '🔥 Corte Ígneo (Fogo)' },
+    { value: 'water_surge', label: '💧 Onda Abissal (Água)' },
+    { value: 'ice_shatter', label: '❄️ Estilhaço Glacial (Gelo)' },
+    { value: 'air_gust', label: '🌪️ Rajada Estratosférica (Ar)' },
+    { value: 'electric_strike', label: '⚡ Descarga Voltaica (Eletricidade)' },
+    { value: 'light_radiance', label: '✨ Radiância Fotônica (Luz)' },
+    { value: 'shadow_eclipse', label: '🌑 Eclipse Umbral (Sombra)' }
+];
 
 const TRIGGER_LABELS: Record<string, string> = {
     on_summon: 'Ao Invocar',
@@ -148,15 +321,14 @@ const TRIGGER_LABELS: Record<string, string> = {
 };
 
 const ACTION_FORMATTERS: Record<string, (value: number) => string> = {
-    heal_lp: v => `Recuperar ${v} PV`,
-    damage_lp: v => `Causar ${v} dano`,
+    heal_lp: v => `Recuperar +${v} PV`,
+    damage_lp: v => `Causar ${v} de dano`,
     draw_cards: v => `Comprar ${v} carta${v > 1 ? 's' : ''}`,
     buff_all_allies_atk: v => `+${v} ATK aliados`,
     debuff_strongest_enemy_atk: v => `-${v} ATK inimigo forte`,
     destroy_strongest_enemy: () => 'Destruir inimigo mais forte',
-    piercing_damage: () => 'Dano perfurante',
-    shield_once: () => 'Escudo 1x',
-    double_attack: () => 'Ataca 2x por turno'
+    piercing: () => 'Dano perfurante (ATK - DEF nos PV)',
+    shield_once: () => 'Escudo Único (bloqueia 1ª destruição)'
 };
 
 export function formatSpecialEffect(effect: SpecialEffect | null | undefined): string | null {

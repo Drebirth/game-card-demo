@@ -7,6 +7,7 @@ import { ChangePasswordModal } from './components/Auth/ChangePasswordModal';
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const LobbyPage = lazy(() => import('./pages/LobbyPage'));
 const DeckBuilderPage = lazy(() => import('./pages/DeckBuilderPage'));
+const CardStudioPage = lazy(() => import('./pages/CardStudioPage'));
 
 function FullScreenLoader({ label = 'Carregando Arena Neon...' }: { label?: string }) {
     return (
@@ -21,6 +22,14 @@ function RequireAuth({ children }: { children: ReactNode }) {
     const { user, loading } = useAuth();
     if (loading) return <FullScreenLoader />;
     if (!user) return <Navigate to="/login" replace />;
+    return <>{children}</>;
+}
+
+function RequireAdmin({ children }: { children: ReactNode }) {
+    const { user, loading } = useAuth();
+    if (loading) return <FullScreenLoader />;
+    if (!user) return <Navigate to="/login" replace />;
+    if (user.role !== 'admin') return <Navigate to="/lobby" replace />;
     return <>{children}</>;
 }
 
@@ -67,6 +76,14 @@ export default function App() {
                                 <RequireAuth>
                                     <DeckBuilderPage />
                                 </RequireAuth>
+                            }
+                        />
+                        <Route
+                            path="/studio"
+                            element={
+                                <RequireAdmin>
+                                    <CardStudioPage />
+                                </RequireAdmin>
                             }
                         />
                         <Route path="*" element={<RootRedirect />} />

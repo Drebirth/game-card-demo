@@ -65,13 +65,19 @@ export function AppShell({ children, deckCountLabel }: AppShellProps) {
 
                         {isAdmin && (
                             <>
-                                <a
-                                    href="/arena?view=studio"
-                                    className="inline-flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-xs font-semibold text-on-surface-muted transition hover:border-outline hover:bg-surface-slot hover:text-on-surface"
+                                <NavLink
+                                    to="/studio"
+                                    className={({ isActive }) =>
+                                        `inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                                            isActive
+                                                ? 'border-primary/60 bg-primary-container/80 text-primary-bright'
+                                                : 'border-transparent text-on-surface-muted hover:border-outline hover:bg-surface-slot hover:text-on-surface'
+                                        }`
+                                    }
                                 >
                                     <Wrench className="h-3.5 w-3.5" />
                                     Estúdio de Cartas
-                                </a>
+                                </NavLink>
                                 <a
                                     href="/admin"
                                     className="inline-flex items-center gap-1.5 rounded-lg border border-tertiary/40 bg-tertiary-container/50 px-3 py-1.5 text-xs font-semibold text-fuchsia-200 transition hover:border-tertiary"
@@ -166,13 +172,19 @@ export function AppShell({ children, deckCountLabel }: AppShellProps) {
                     </NavLink>
 
                     {isAdmin && (
-                        <a
-                            href="/arena?view=studio"
-                            className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-on-surface-muted transition active:bg-surface-elevated"
+                        <NavLink
+                            to="/studio"
+                            className={({ isActive }) =>
+                                `flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition ${
+                                    isActive
+                                        ? 'bg-primary-container/70 text-primary-bright'
+                                        : 'text-on-surface-muted'
+                                }`
+                            }
                         >
                             <Wrench className="h-4 w-4" />
                             <span>Estúdio</span>
-                        </a>
+                        </NavLink>
                     )}
                 </div>
             </nav>
