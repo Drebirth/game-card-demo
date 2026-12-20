@@ -9,6 +9,7 @@ import type {
     UpdateCardResponse,
     User
 } from '../types/game';
+import type { DuelResultResponse, DuelSetupResponse } from '../types/duel';
 
 const TOKEN_KEY = 'card_duel_token';
 
@@ -147,6 +148,23 @@ export const api = {
     deleteCard(cardId: number): Promise<{ deletedId: number }> {
         return request<{ deletedId: number }>(`/api/cards/${encodeURIComponent(String(cardId))}`, {
             method: 'DELETE'
+        });
+    },
+
+    getDuelSetup(npcId: number): Promise<DuelSetupResponse> {
+        return request<DuelSetupResponse>(`/api/duels/setup/${encodeURIComponent(String(npcId))}`);
+    },
+
+    reportDuelResult(payload: {
+        npcId: number;
+        outcome: string;
+        turns: number;
+        playerLp: number;
+        npcLp: number;
+    }): Promise<DuelResultResponse> {
+        return request<DuelResultResponse>('/api/duels/result', {
+            method: 'POST',
+            body: JSON.stringify(payload)
         });
     }
 };

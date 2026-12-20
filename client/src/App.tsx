@@ -8,6 +8,7 @@ const LoginPage = lazy(() => import('./pages/LoginPage'));
 const LobbyPage = lazy(() => import('./pages/LobbyPage'));
 const DeckBuilderPage = lazy(() => import('./pages/DeckBuilderPage'));
 const CardStudioPage = lazy(() => import('./pages/CardStudioPage'));
+const DuelPage = lazy(() => import('./pages/DuelPage'));
 
 function FullScreenLoader({ label = 'Carregando Arena Neon...' }: { label?: string }) {
     return (
@@ -84,6 +85,14 @@ export default function App() {
                                 <RequireAdmin>
                                     <CardStudioPage />
                                 </RequireAdmin>
+                            }
+                        />
+                        <Route
+                            path="/duel"
+                            element={
+                                <RequireAuth>
+                                    <DuelPage />
+                                </RequireAuth>
                             }
                         />
                         <Route path="*" element={<RootRedirect />} />

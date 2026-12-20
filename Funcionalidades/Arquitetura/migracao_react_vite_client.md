@@ -1,6 +1,6 @@
 # Migração Incremental para React + Vite (`client/`) — Fase 1A
 
-> **Status:** Fase 1A e Fase 1B implementadas (`Login`, `Lobby`, `Deck` e `Estúdio de Cartas` em React + Vite + TypeScript + Tailwind CSS).
+> **Status:** Fases 1A, 1B e 2 implementadas (`Login`, `Lobby` com `PvpModal`, `Deck`, `Estúdio de Cartas` e `Arena de Duelo` em React + Vite + TypeScript + Tailwind CSS).
 
 ## Objetivo
 Modernizar progressivamente a interface do **Card Duel — Arena Neon** para uma arquitetura SPA modular baseada em **React 18 + Vite 6 + TypeScript + Tailwind CSS** (alinhada ao Design System Arena Neon do Google Stitch), permitindo crescer para novas telas com rotas reais e código tipado **sem reescrever de uma só vez** a Arena de Duelo (VFX, Hologramas 3D, Cenário Dinâmico e PvP WebSocket) nem alterar o Painel Admin (`admin/`).
@@ -13,7 +13,7 @@ Modernizar progressivamente a interface do **Card Duel — Arena Neon** para uma
 | :--- | :--- | :--- |
 | **Fase 1A** | Projeto `client/` independente com rotas `/login`, `/lobby` e `/deck`, Bottom Navigation mobile, Topbar desktop, barra fixa de salvamento no Deck e ponte `/arena` para a Arena/Estúdio atuais. | **Concluída** |
 | **Fase 1B** | Portar **Estúdio de Cartas (`/studio`)** para React (CRUD completo, prévia ao vivo, efeitos especiais, `vfxPreset` e proteção contra exclusão de cartas de NPC), mantendo `/arena` apenas para duelos PvE e PvP. | **Concluída** |
-| **Fase 2** | Portar a **Arena de Duelo (`/duel`)** reaproveitando a engine pura (`gameState.js`, `rules.js`, `npcAI.js`) e os módulos de VFX/Canvas. | Planejada |
+| **Fase 2** | Portar a **Arena de Duelo (`/duel`)** e o **`PvpModal`** nativo no Lobby para React, reutilizando os motores puros e de efeitos (`rules.js`, `npcAI.js`, `vfx.js`, `fieldBackdrop.js`, `sfx.js`, `bgm.js` e `pvpClient.js`). | **Concluída** |
 
 ---
 
@@ -80,6 +80,18 @@ Modernizar progressivamente a interface do **Card Duel — Arena Neon** para uma
   - `client/src/components/Studio/CardPreview.tsx`
   - `client/src/components/Studio/DeleteCardModal.tsx`
   - `client/src/pages/CardStudioPage.tsx`
+- **Fase 2 — Arena de Duelo (`/duel`) e Matchmaking PvP nativo (`PvpModal`)**:
+  - **Carregamento sob demanda (`duelEngineLoader.ts`)**: injeta sequencialmente os scripts puros/VFX (`cards.js`, `api.js`, `gameState.js`, `rules.js`, `npcAI.js`, `sfx.js`, `bgm.js`, `elementalDestroyVfx.js`, `vfxEngine.js`, `fieldBackdrop.js`, `vfx.js`, `pvpClient.js`) e monta/desmonta os CSS da Arena (`styles.css`, `arena-stitch.css`, `mobile/base.css`, `mobile/arena.css`, `mobile/modals.css`) com `data-duel-style="true"`, sem vazar estilos para outras rotas.
+  - **Matchmaking PvP nativo no Lobby (`PvpModal.tsx` + `pvpSessionStore.ts`)**: criar sala privada, entrar com código, fila aleatória e reconexão automática (`ROOM_REJOINED`), transicionando direto para `/duel?mode=pvp` sem reload.
+  - **Componentes React da Arena (`client/src/components/Duel/`)**: `CardView`, `ArenaTopbar`, `DuelistHud`, `Battlefield`, `ControlBar`, `SidebarPanels` e `DuelModals`, preservando exatamente os IDs, `data-*` e classes CSS para compatibilidade integral com VFX, Hologramas 3D (sem elipse base), Cenário Dinâmico dos 8 elementos, Desktop Stitch, Mobile sem topbar com botão `🏳️ Desistir` e trava de retorno (`popstate` + `beforeunload`).
+  - A rota legada `/arena` permanece disponível como contingência/ponte.
+- **Novos arquivos da Fase 2**:
+  - `client/src/types/duel.ts`
+  - `client/src/services/duelEngineLoader.ts`
+  - `client/src/services/pvpSessionStore.ts`
+  - `client/src/components/Lobby/PvpModal.tsx`
+  - `client/src/components/Duel/{CardView,ArenaTopbar,DuelistHud,Battlefield,ControlBar,SidebarPanels,DuelModals}.tsx`
+  - `client/src/pages/DuelPage.tsx`
 
 ---
 

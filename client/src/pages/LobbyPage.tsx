@@ -1,17 +1,27 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Globe, Layers, Lock, Swords, Trophy } from 'lucide-react';
 import { AppShell } from '../components/Layout/AppShell';
+import { PvpModal } from '../components/Lobby/PvpModal';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import { loadDuelRuntime } from '../services/duelEngineLoader';
+import {
+    getPvpActiveFlag,
+    setPendingMatchState,
+    setPvpActiveFlag
+} from '../services/pvpSessionStore';
+import type { DuelState } from '../types/duel';
 import type { DeckEntry, DeckRules, NpcProfile } from '../types/game';
 
 export default function LobbyPage() {
+    const navigate = useNavigate();
     const { user, setUser } = useAuth();
     const [deck, setDeck] = useState<DeckEntry[]>([]);
     const [rules, setRules] = useState<DeckRules>({ minDeckSize: 15, maxDeckSize: 20, maxCopies: 3 });
     const [npcs, setNpcs] = useState<NpcProfile[]>([]);
     const [selectedNpcId, setSelectedNpcId] = useState<number | null>(null);
+    const [pvpOpen, setPvpOpen] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
@@ -41,6 +51,32 @@ export default function LobbyPage() {
         loadData();
     }, [loadData]);
 
+    // Se houver partida PvP ativa na sessão, tenta reconectar automaticamente
+    useEffect(() => {
+        if (!getPvpActiveFlag()) return;
+        let cancelled = false;
+        let unsub: (() => void) | null = null;
+        (async () => {
+            try {
+                const rt = await loadDuelRuntime();
+                if (cancelled) return;
+                unsub = rt.PvpClient.on('ROOM_REJOINED', msg => {
+                    if (cancelled || !msg.state) return;
+                    setPendingMatchState(msg.state as DuelState);
+                    rt.PvpClient.setAutoReconnect(true);
+                    navigate('/duel?mode=pvp');
+                });
+                await rt.PvpClient.connect();
+            } catch {
+                setPvpActiveFlag(false);
+            }
+        })();
+        return () => {
+            cancelled = true;
+            if (unsub) unsub();
+        };
+    }, [navigate]);
+
     const summary = useMemo(() => {
         let total = 0;
         let monsters = 0;
@@ -65,12 +101,12 @@ export default function LobbyPage() {
 
     function startPveDuel() {
         if (!canStartPve || !selectedNpc) return;
-        window.location.assign(`/arena?npcId=${encodeURIComponent(String(selectedNpc.id))}`);
+        navigate(`/duel?npcId=${encodeURIComponent(String(selectedNpc.id))}`);
     }
 
     function startPvpDuel() {
         if (!isDeckValid) return;
-        window.location.assign('/arena?mode=pvp');
+        setPvpOpen(true);
     }
 
     return (
@@ -312,6 +348,8 @@ export default function LobbyPage() {
                     </section>
                 </div>
             </div>
+
+            <PvpModal open={pvpOpen} onClose={() => setPvpOpen(false)} />
         </AppShell>
     );
 }
