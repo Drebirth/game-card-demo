@@ -27,6 +27,7 @@
             Lobby: root.CardDuel.Lobby,
             CardStudio: root.CardDuel.CardStudio,
             PvpClient: root.CardDuel.PvpClient,
+            FieldBackdrop: root.CardDuel.FieldBackdrop,
             VFX: root.CardDuel.VFX,
             SFX: root.CardDuel.SFX,
             BGM: root.CardDuel.BGM
@@ -119,9 +120,12 @@
             }
         }
         if (viewId !== 'view-arena') {
-            const { VFX } = getApis();
+            const { VFX, FieldBackdrop } = getApis();
             if (VFX && typeof VFX.clearFieldHolograms === 'function') {
                 VFX.clearFieldHolograms();
+            }
+            if (FieldBackdrop && typeof FieldBackdrop.clear === 'function') {
+                FieldBackdrop.clear();
             }
         }
     }

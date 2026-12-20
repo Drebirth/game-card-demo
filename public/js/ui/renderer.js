@@ -877,6 +877,9 @@
             fieldEl.dataset.location = 'field';
             fieldEl.dataset.fieldOwner = 'player';
             fieldEl.appendChild(el('span', 'field-slot-empty-text', '🌐 Terreno Neutro • Nenhuma Magia de Campo ativa'));
+            if (root.CardDuel.FieldBackdrop && typeof root.CardDuel.FieldBackdrop.sync === 'function') {
+                root.CardDuel.FieldBackdrop.sync(state);
+            }
             return;
         }
 
@@ -912,6 +915,10 @@
         fieldEl.appendChild(info);
 
         fieldEl.appendChild(el('span', 'field-slot-badge', 'ATIVA'));
+
+        if (root.CardDuel.FieldBackdrop && typeof root.CardDuel.FieldBackdrop.sync === 'function') {
+            root.CardDuel.FieldBackdrop.sync(state);
+        }
     }
 
     const RARITY_LABELS = {

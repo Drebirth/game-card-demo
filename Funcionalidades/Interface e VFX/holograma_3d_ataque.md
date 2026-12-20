@@ -49,7 +49,6 @@ Projetar **hologramas 3D estilizados** no tema **Arena Neon** (CSS 3D puro, sem 
 1. **Camada persistente (`.vfx-field-holo-layer`)**: posicionada absolutamente sobre `.arena-board-surface` (`z-index: 18`, `overflow: visible`), acompanhando `resize` via `requestAnimationFrame`.
 2. **Camada de ação (`#vfx-layer`)**: posicionada como `fixed` (`z-index: 90`/`95`) para hologramas de ataque e ativação de Magia.
 3. **Estrutura do estágio (`.vfx-holo-stage`)**:
-   - Base emissora (`.vfx-holo-emitter`): anel neon giratório.
    - Feixe de projeção (`.vfx-holo-beam`): cone translúcido.
    - Plano principal em perspectiva (`.vfx-holo-projector`, `preserve-3d`):
      - Aura hexagonal (`.vfx-holo-aura`, `translateZ(-10px)`).
@@ -85,6 +84,7 @@ Projetar **hologramas 3D estilizados** no tema **Arena Neon** (CSS 3D puro, sem 
 
 - **Sintaxe**: `node --check` em `public/js/ui/vfx.js`, `public/js/ui/renderer.js` e `public/js/main.js`.
 - **CSS**: verificação de chaves `{` / `}` balanceadas em `public/css/styles.css`.
+- **Sem elipse base**: estágios montados por `mountHologramStage` / `syncFieldHolograms` não possuem `.vfx-holo-emitter` (removido em todos os hologramas a pedido do usuário).
 - **Elegibilidade e anti-spoiler**: `shouldProjectFieldHologram` retorna `true` apenas para monstros ATK/DEF, Magias e Magias de Campo com `faceDown === false`, e `false` para `faceDown === true` ou `trap`.
 - **Reconciliação sem flicker**: `syncFieldHolograms` cria hologramas apenas para cartas elegíveis, reaproveita nós DOM quando a `signature` não muda, atualiza o badge em mudanças de buff/debuff e remove nós de cartas destruídas ou viradas para baixo.
 - **Supressão durante ataque**: durante `playAttackBefore`, o holograma persistente do atacante recebe `.is-suppressed` e é restaurado ao finalizar.

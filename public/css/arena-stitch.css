@@ -75,6 +75,17 @@
     box-shadow: 0 0 24px rgba(148, 163, 184, 0.2), inset 0 0 20px rgba(56, 189, 248, 0.08);
 }
 
+#view-arena .arena-board-surface.has-active-field {
+    border-color: var(--field-border, rgba(56, 189, 248, 0.68));
+    animation: fieldSurfacePulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #view-arena .arena-board-surface.has-active-field {
+        animation: none !important;
+    }
+}
+
 /* =========================================================
    1. TOPBAR HORIZONTAL ARREDONDADA
    ========================================================= */

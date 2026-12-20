@@ -467,6 +467,9 @@
         pendingSpellDestroyCache.clear();
         pendingSlotDestroyCache.clear();
         clearFieldHolograms();
+        if (root.CardDuel.FieldBackdrop && typeof root.CardDuel.FieldBackdrop.clear === 'function') {
+            root.CardDuel.FieldBackdrop.clear();
+        }
         if (root.CardDuel.VFXEngine && typeof root.CardDuel.VFXEngine.clearAll === 'function') {
             root.CardDuel.VFXEngine.clearAll();
         }
@@ -1371,10 +1374,6 @@
         stage.style.setProperty('--holo-rgb', palette.rgb);
         stage.style.setProperty('--holo-boot-dur', `${scaleMs(160)}ms`);
 
-        const emitter = document.createElement('div');
-        emitter.className = 'vfx-holo-emitter';
-        stage.appendChild(emitter);
-
         const beam = document.createElement('div');
         beam.className = 'vfx-holo-beam';
         stage.appendChild(beam);
@@ -1432,7 +1431,7 @@
         stage.appendChild(projector);
         container.appendChild(stage);
 
-        return { stage, emitter, beam, projector, badgeEl, palette, reducedMotion };
+        return { stage, beam, projector, badgeEl, palette, reducedMotion };
     }
 
     function ensureFieldHoloLayer() {
@@ -1731,9 +1730,6 @@
         holo.projector.style.opacity = '0';
         holo.beam.style.transition = `opacity ${dur}ms ease-in`;
         holo.beam.style.opacity = '0';
-        holo.emitter.style.transition = `transform ${dur}ms ease-in, opacity ${dur}ms ease-in`;
-        holo.emitter.style.opacity = '0';
-        holo.emitter.style.transform = 'translate(-50%, 50%) rotateX(72deg) scale(0.5)';
     }
 
     async function playHologramAttack(ownerKey, attackerSlot, targetSlot, card, isStale, state) {
