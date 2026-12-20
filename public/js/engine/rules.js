@@ -543,8 +543,8 @@
         if (normalizedPos === 'ATK' && isSpecialEffectMatch(card, 'on_summon') && !card.specialEffectTriggered) {
             card.specialEffectTriggered = true;
             executeMonsterSpecialEffect(state, playerKey, card, 'on_summon', check.slot, specialEvents, 0);
-            checkGameOver(state);
         }
+        checkGameOver(state);
 
         return { ok: true, slot: check.slot, card, specialEvents };
     }
@@ -601,8 +601,8 @@
         if (wasFaceDown && !monster.faceDown && isSpecialEffectMatch(monster, 'on_summon') && !monster.specialEffectTriggered) {
             monster.specialEffectTriggered = true;
             executeMonsterSpecialEffect(state, playerKey, monster, 'on_summon', slotIndex, specialEvents, 0);
-            checkGameOver(state);
         }
+        checkGameOver(state);
 
         return { ok: true, monster, specialEvents };
     }
@@ -643,6 +643,7 @@
             : `${actorLabel(playerKey, state)} baixou uma carta virada para baixo.`;
         addLog(state, msg, playerKey === 'player' ? 'player' : 'npc');
 
+        checkGameOver(state);
         return { ok: true, slot: check.slot, card };
     }
 
@@ -1292,6 +1293,46 @@
         return { ok: true, card };
     }
 
+    function canSideBreakThrough(state, attackerMonsters, defenderMonsters) {
+        for (let i = 0; i < attackerMonsters.length; i++) {
+            const attacker = attackerMonsters[i].card;
+            const effA = getEffectiveMonsterStats(state, attacker);
+            for (let j = 0; j < defenderMonsters.length; j++) {
+                const defender = defenderMonsters[j].card;
+                const effD = getEffectiveMonsterStats(state, defender);
+                const matchup = getElementMatchup(attacker.element, defender.element);
+                const combatAtk = Math.max(0, effA.atk + matchup.atkDelta);
+                if (combatAtk > effD.def) {
+                    return true;
+                }
+                if (defender.position === 'ATK' && combatAtk > effD.atk) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    function isTechnicalStalemate(state) {
+        if (!state || state.winner) return false;
+        if (state.twist && state.twist.available) return false;
+
+        const player = state.players.player;
+        const npc = state.players.npc;
+        if (player.deck.length !== 0 || npc.deck.length !== 0) return false;
+        if (player.hand.length !== 0 || npc.hand.length !== 0) return false;
+        if (hasUsableFieldSpell(player) || hasUsableFieldSpell(npc)) return false;
+
+        const playerMonsters = getFieldMonsters(state, 'player');
+        const npcMonsters = getFieldMonsters(state, 'npc');
+        if (playerMonsters.length === 0 || npcMonsters.length === 0) return false;
+
+        return (
+            !canSideBreakThrough(state, playerMonsters, npcMonsters) &&
+            !canSideBreakThrough(state, npcMonsters, playerMonsters)
+        );
+    }
+
     function checkGameOver(state) {
         if (state.winner) return state.winner;
 
@@ -1314,6 +1355,21 @@
             state.winReason = isP2p
                 ? `${npc.name} zerou os Pontos de Vida de ${player.name}!`
                 : 'Seus Pontos de Vida chegaram a zero.';
+        } else if (isTechnicalStalemate(state)) {
+            if (player.lp > npc.lp) {
+                state.winner = 'player';
+                state.winReason = isP2p
+                    ? `Empate técnico! Sem cartas e campo travado — ${player.name} venceu por ter mais PV.`
+                    : 'Empate técnico! Sem cartas e campo travado — você venceu por ter mais PV.';
+            } else if (npc.lp > player.lp) {
+                state.winner = 'npc';
+                state.winReason = isP2p
+                    ? `Empate técnico! Sem cartas e campo travado — ${npc.name} venceu por ter mais PV.`
+                    : `Empate técnico! Sem cartas e campo travado — ${npc.name} venceu por ter mais PV.`;
+            } else {
+                state.winner = 'draw';
+                state.winReason = 'Empate técnico! Sem cartas, campo travado e PV empatados.';
+            }
         } else {
             // Encerra se nenhum dos dois tiver cartas úteis nem cartas no baralho
             const noDeckCards = player.deck.length === 0 && npc.deck.length === 0;
@@ -1344,6 +1400,9 @@
         if (state.winner) {
             state.selectedAttackerSlot = null;
             state.pendingSpellAction = null;
+            if (state.twist) {
+                state.twist.available = false;
+            }
             addLog(state, `FIM DE DUELO: ${state.winReason}`, 'gameover');
         }
 
@@ -1380,14 +1439,18 @@
             'phase'
         );
 
+        if (state.twist && !state.winner) {
+            const { TWIST_INTERVAL } = getStateApi();
+            state.twist.available = state.turnNumber % (TWIST_INTERVAL || 5) === 0;
+        }
+
         let drawRes = null;
         if (state.useDeckRules && !state.winner) {
             drawRes = drawCard(state, state.activePlayer);
         }
 
-        if (state.twist && !state.winner) {
-            const { TWIST_INTERVAL } = getStateApi();
-            state.twist.available = state.turnNumber % (TWIST_INTERVAL || 5) === 0;
+        if (!state.winner) {
+            checkGameOver(state);
         }
 
         return {
@@ -1462,12 +1525,13 @@
 
     function skipTwist(state, playerKey) {
         if (!canUseTwist(state, playerKey)) {
-            return { ok: false, error: 'Reviravolta indisponível neste momento.' };
+            return { ok: false, error: 'Reviravolta indisponível neste turno.' };
         }
         const { addLog } = getStateApi();
         state.twist.available = false;
         state.twist.skippedTurn = state.turnNumber;
         addLog(state, `${actorLabel(playerKey, state)} decidiu pular a Reviravolta deste turno.`, 'phase');
+        checkGameOver(state);
         return { ok: true };
     }
 
@@ -1545,6 +1609,7 @@
             'twist'
         );
 
+        checkGameOver(state);
         return { ok: true, card };
     }
 
@@ -1590,6 +1655,7 @@
                 `🎲 Reviravolta (${option.title}): ${rollerName} rolou 5 — efeito ANULADO!`,
                 'twist'
             );
+            checkGameOver(state);
             return {
                 ok: true,
                 roll,
@@ -1721,6 +1787,10 @@
             }
         }
 
+        if (!needsGraveyardChoice) {
+            checkGameOver(state);
+        }
+
         return {
             ok: true,
             roll,
@@ -1798,6 +1868,7 @@
         canAttackWith,
         resolveAttack,
         drawCard,
+        isTechnicalStalemate,
         checkGameOver,
         canConcedeDuel,
         concedeDuel,

@@ -188,12 +188,19 @@ export default function DuelPage() {
         []
     );
 
-    const askPlayerGraveyardCard = useCallback((cards: DuelCard[]): Promise<number | null> => {
-        return new Promise(resolve => {
-            graveyardResolverRef.current = resolve;
-            setGraveyardPrompt({ cards, resolve });
-        });
-    }, []);
+    const askPlayerGraveyardCard = useCallback(
+        (cards: DuelCard[], timeoutMs: number | null = null): Promise<number | null> => {
+            return new Promise(resolve => {
+                graveyardResolverRef.current = resolve;
+                setGraveyardPrompt({
+                    cards,
+                    deadlineMs: timeoutMs && timeoutMs > 0 ? Date.now() + timeoutMs : null,
+                    resolve
+                });
+            });
+        },
+        []
+    );
 
     const closeAllModals = useCallback(() => {
         setActionModal(null);
@@ -705,6 +712,14 @@ export default function DuelPage() {
                                 incoming.pendingSpellAction = prevPending;
                             }
                             stateRef.current = incoming;
+                            if (!incoming.pvp?.awaitingTrap && trapResolverRef.current) {
+                                trapResolverRef.current = null;
+                                setTrapPrompt(null);
+                            }
+                            if (!incoming.pvp?.awaitingGraveyard && graveyardResolverRef.current) {
+                                graveyardResolverRef.current = null;
+                                setGraveyardPrompt(null);
+                            }
                             commit();
                             syncBattleMusicState();
                             syncNavigationLock();
@@ -747,11 +762,38 @@ export default function DuelPage() {
                                     (msg.graveyard as DuelCard[]) ||
                                     stateRef.current.players.player.graveyard ||
                                     [];
-                                const picked = await askPlayerGraveyardCard(list);
+                                const picked = await askPlayerGraveyardCard(
+                                    list,
+                                    Number(msg.timeoutMs) || 20000
+                                );
                                 if (!cancelled && gen === duelGenRef.current && Number.isInteger(picked)) {
                                     rt.PvpClient.send('TWIST_GRAVEYARD_PICK', { graveyardIndex: picked });
                                 }
                             });
+                        }),
+                        rt.PvpClient.on('TURN_TIMEOUT', msg => {
+                            if (cancelled) return;
+                            setActionModal(null);
+                            setTwistModal(null);
+                            rt.SFX?.playTurnTimeout?.();
+                            const seat = msg.seat as DuelOwner | undefined;
+                            const forfeit = Boolean(msg.forfeit);
+                            const count = Number(msg.consecutiveTimeouts) || 1;
+                            const max = Number(msg.maxConsecutiveTimeouts) || 3;
+                            if (forfeit) {
+                                setHintOverride(
+                                    seat === 'player'
+                                        ? `⏱️ Você estourou o tempo ${max} vezes seguidas (W.O.).`
+                                        : `⏱️ O oponente estourou o tempo ${max} vezes seguidas — vitória por W.O.!`
+                                );
+                                return;
+                            }
+                            setHintOverride(
+                                seat === 'player'
+                                    ? `⏱️ Seu tempo acabou! Vez passada automaticamente (${count}/${max}).`
+                                    : `⏱️ Tempo do oponente esgotado! Sua vez (${count}/${max}).`
+                            );
+                            window.setTimeout(() => setHintOverride(null), 3200);
                         }),
                         rt.PvpClient.on('ERROR', msg => {
                             if (cancelled) return;

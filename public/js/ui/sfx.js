@@ -192,6 +192,19 @@
         scheduleTone(ctx, { type: 'triangle', fromFreq: 480, toFreq: 760, duration: 0.075, gain: 0.025 });
     }
 
+    function playTimerTick() {
+        const ctx = getContext();
+        if (!ctx) return;
+        scheduleTone(ctx, { type: 'sine', fromFreq: 880, toFreq: 760, duration: 0.06, gain: 0.035 });
+    }
+
+    function playTurnTimeout() {
+        const ctx = getContext();
+        if (!ctx) return;
+        scheduleTone(ctx, { type: 'sawtooth', fromFreq: 440, toFreq: 310, start: 0, duration: 0.14, gain: 0.055 });
+        scheduleTone(ctx, { type: 'sawtooth', fromFreq: 310, toFreq: 190, start: 0.15, duration: 0.22, gain: 0.06 });
+    }
+
     function isMuted() {
         return muted;
     }
@@ -220,6 +233,8 @@
         playSpell,
         playHeal,
         playSpecialEffect,
-        playCardDraw
+        playCardDraw,
+        playTimerTick,
+        playTurnTimeout
     };
 })();

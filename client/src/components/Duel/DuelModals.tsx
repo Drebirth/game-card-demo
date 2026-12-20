@@ -60,6 +60,7 @@ export interface TwistModalState {
 
 export interface GraveyardPromptState {
     cards: DuelCard[];
+    deadlineMs?: number | null;
     resolve: (index: number | null) => void;
 }
 
@@ -211,6 +212,7 @@ export function DuelModals({
     onBackLobby
 }: DuelModalsProps) {
     const [trapSecsLeft, setTrapSecsLeft] = useState<number | null>(null);
+    const [graveyardSecsLeft, setGraveyardSecsLeft] = useState<number | null>(null);
 
     useEffect(() => {
         if (!trapPrompt?.deadlineMs) {
@@ -225,6 +227,20 @@ export function DuelModals({
         const id = window.setInterval(update, 250);
         return () => window.clearInterval(id);
     }, [trapPrompt?.deadlineMs]);
+
+    useEffect(() => {
+        if (!graveyardPrompt?.deadlineMs) {
+            setGraveyardSecsLeft(null);
+            return;
+        }
+        const update = () => {
+            const left = Math.max(0, Math.ceil((graveyardPrompt.deadlineMs! - Date.now()) / 1000));
+            setGraveyardSecsLeft(left);
+        };
+        update();
+        const id = window.setInterval(update, 250);
+        return () => window.clearInterval(id);
+    }, [graveyardPrompt?.deadlineMs]);
 
     const isP2p = state.mode === 'p2p';
     const gameOverTitle =
@@ -485,6 +501,12 @@ export function DuelModals({
                     <h3 className="modal-title">🪦 Resgatar do Cemitério</h3>
                     <p className="modal-subtitle">
                         Escolha 1 carta do seu cemitério para retornar à sua mão.
+                    </p>
+                    <p
+                        id="graveyard-modal-timer"
+                        className={`trap-modal-timer${graveyardSecsLeft !== null ? '' : ' hidden'}`}
+                    >
+                        {graveyardSecsLeft !== null ? `Tempo restante: ${graveyardSecsLeft}s` : ''}
                     </p>
                     <div id="graveyard-cards-list" className="graveyard-cards-list">
                         {graveyardPrompt?.cards.map((card, i) => (

@@ -26,6 +26,8 @@ Um duelo é encerrado exclusivamente quando ocorre uma das situações abaixo (a
    - Quando **ambos** os duelistas ficam simultaneamente sem cartas no baralho (`deck.length === 0`), sem cartas na mão (`hand.length === 0`), sem monstros em campo e sem magias utilizáveis na zona de Magias/Armadilhas:
      - Vence quem tiver **mais PV**.
      - Se os PV estiverem iguais, o duelo termina em **Empate** (`winner = 'draw'`).
+3. **Empate Técnico (Duelo Travado):**
+   - Quando ambos estão sem baralho, mão e magias utilizáveis, mas **ainda existem monstros em ambos os campos** sem possibilidade de superação (considerando Campo, Equipamentos, vantagem elemental e posição atual), vence quem tiver **mais PV** (ou **Empate** se os PV forem iguais). Detalhes completos em [empate_tecnico_duelo_travado.md](./empate_tecnico_duelo_travado.md).
 
 ---
 

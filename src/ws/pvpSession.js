@@ -131,7 +131,8 @@ export function buildPlayerView(state, viewerKey, Rules, meta = {}) {
             awaitingTrap: Boolean(meta.awaitingTrap),
             awaitingGraveyard: Boolean(meta.awaitingGraveyard),
             rematchRequestedByMe: Boolean(meta.rematchRequestedByMe),
-            rematchRequestedByOpponent: Boolean(meta.rematchRequestedByOpponent)
+            rematchRequestedByOpponent: Boolean(meta.rematchRequestedByOpponent),
+            turnTimer: meta.turnTimer || null
         }
     };
 }
@@ -143,6 +144,9 @@ export function createPvpSession({
     engine,
     onSend,
     trapTimeoutMs = 20000,
+    graveyardTimeoutMs = 20000,
+    turnTimeoutMs = 60000,
+    maxConsecutiveTimeouts = 3,
     reconnectTimeoutMs = 30000
 }) {
     const { State, Rules } = engine;
@@ -156,6 +160,17 @@ export function createPvpSession({
     let pendingTrap = null;
     let pendingGraveyard = null;
     let rematchRequested = { player: false, npc: false };
+    let consecutiveTimeouts = { player: 0, npc: 0 };
+    let turnTimer = {
+        timer: null,
+        durationMs: turnTimeoutMs,
+        remainingMs: turnTimeoutMs,
+        expiresAt: null,
+        paused: false,
+        pauseReason: null,
+        turnNumber: 0,
+        seatKey: null
+    };
     const reconnectTimers = { player: null, npc: null };
 
     function clearPendingTrap() {
@@ -166,7 +181,160 @@ export function createPvpSession({
     }
 
     function clearPendingGraveyard() {
+        if (pendingGraveyard && pendingGraveyard.timer) {
+            clearTimeout(pendingGraveyard.timer);
+        }
         pendingGraveyard = null;
+    }
+
+    function clearTurnTimer() {
+        if (turnTimer.timer) {
+            clearTimeout(turnTimer.timer);
+            turnTimer.timer = null;
+        }
+        turnTimer.expiresAt = null;
+        turnTimer.paused = false;
+        turnTimer.pauseReason = null;
+    }
+
+    function getTurnTimerMeta(viewerKey) {
+        if (!state || state.winner) return null;
+        const oppKey = viewerKey === 'player' ? 'npc' : 'player';
+        const remainingMs = turnTimer.paused
+            ? Math.max(0, turnTimer.remainingMs || 0)
+            : Math.max(0, (turnTimer.expiresAt || Date.now()) - Date.now());
+        return {
+            durationMs: turnTimer.durationMs,
+            remainingMs,
+            paused: Boolean(turnTimer.paused),
+            pauseReason: turnTimer.pauseReason || null,
+            activeSeat: mapKeyForViewer(state.activePlayer, viewerKey),
+            consecutiveTimeouts: {
+                player: consecutiveTimeouts[viewerKey] || 0,
+                npc: consecutiveTimeouts[oppKey] || 0
+            },
+            maxConsecutiveTimeouts
+        };
+    }
+
+    function handleTurnTimeout(expectedTurn, expectedSeat) {
+        if (
+            !state ||
+            state.winner ||
+            state.turnNumber !== expectedTurn ||
+            state.activePlayer !== expectedSeat ||
+            pendingTrap ||
+            pendingGraveyard
+        ) {
+            return;
+        }
+        turnTimer.timer = null;
+        turnTimer.expiresAt = null;
+
+        consecutiveTimeouts[expectedSeat] = (consecutiveTimeouts[expectedSeat] || 0) + 1;
+        const count = consecutiveTimeouts[expectedSeat];
+        const oppKey = expectedSeat === 'player' ? 'npc' : 'player';
+        const timedOutName = seats[expectedSeat].user.displayName;
+
+        if (count >= maxConsecutiveTimeouts) {
+            state.winner = oppKey;
+            state.winReason = `Vitória por W.O.! ${timedOutName} excedeu o tempo de jogada por ${maxConsecutiveTimeouts} turnos consecutivos.`;
+            State.addLog(
+                state,
+                `⏱️ Tempo esgotado (${count}/${maxConsecutiveTimeouts})! ${state.winReason}`,
+                'gameover'
+            );
+            checkMatchFinishedCleanup();
+            syncAll();
+            for (const viewerKey of ['player', 'npc']) {
+                sendToSeat(viewerKey, 'TURN_TIMEOUT', {
+                    seat: mapKeyForViewer(expectedSeat, viewerKey),
+                    consecutiveTimeouts: count,
+                    maxConsecutiveTimeouts,
+                    forfeit: true
+                });
+            }
+            return;
+        }
+
+        State.addLog(
+            state,
+            `⏱️ Tempo esgotado! Turno de ${timedOutName} encerrado automaticamente (${count}/${maxConsecutiveTimeouts}).`,
+            'phase'
+        );
+        const res = Rules.endTurn(state);
+        checkMatchFinishedCleanup();
+        if (!state.winner) {
+            startTurnTimer(turnTimeoutMs);
+        }
+        syncAll();
+
+        for (const viewerKey of ['player', 'npc']) {
+            sendToSeat(viewerKey, 'TURN_TIMEOUT', {
+                seat: mapKeyForViewer(expectedSeat, viewerKey),
+                consecutiveTimeouts: count,
+                maxConsecutiveTimeouts,
+                forfeit: false
+            });
+        }
+
+        if (res.ok && res.drawnBy && !state.winner) {
+            broadcastVfx(viewerKey => ({
+                kind: 'DRAW',
+                ownerKey: mapKeyForViewer(res.drawnBy, viewerKey),
+                count: 1
+            }));
+        }
+
+        if (!state.winner && Rules.canUseTwist(state, state.activePlayer)) {
+            sendToSeat(state.activePlayer, 'TWIST_PROMPT', {});
+        }
+    }
+
+    function startTurnTimer(durationMs = turnTimeoutMs) {
+        clearTurnTimer();
+        if (!state || state.winner) return;
+        const safeDuration = Math.max(50, Number(durationMs) || turnTimeoutMs);
+        turnTimer.durationMs = turnTimeoutMs;
+        turnTimer.remainingMs = safeDuration;
+        turnTimer.expiresAt = Date.now() + safeDuration;
+        turnTimer.paused = false;
+        turnTimer.pauseReason = null;
+        turnTimer.turnNumber = state.turnNumber;
+        turnTimer.seatKey = state.activePlayer;
+
+        const expectedTurn = state.turnNumber;
+        const expectedSeat = state.activePlayer;
+        turnTimer.timer = setTimeout(() => {
+            handleTurnTimeout(expectedTurn, expectedSeat);
+        }, safeDuration);
+    }
+
+    function pauseTurnTimer(reason) {
+        if (!state || state.winner || turnTimer.paused || !turnTimer.timer) return;
+        clearTimeout(turnTimer.timer);
+        turnTimer.timer = null;
+        turnTimer.remainingMs = Math.max(50, (turnTimer.expiresAt || Date.now()) - Date.now());
+        turnTimer.expiresAt = null;
+        turnTimer.paused = true;
+        turnTimer.pauseReason = reason;
+    }
+
+    function resumeTurnTimer() {
+        if (!state || state.winner || !turnTimer.paused || pendingTrap || pendingGraveyard) return;
+        const rem = Math.max(50, turnTimer.remainingMs || turnTimeoutMs);
+        turnTimer.paused = false;
+        turnTimer.pauseReason = null;
+        turnTimer.remainingMs = rem;
+        turnTimer.expiresAt = Date.now() + rem;
+        turnTimer.turnNumber = state.turnNumber;
+        turnTimer.seatKey = state.activePlayer;
+
+        const expectedTurn = state.turnNumber;
+        const expectedSeat = state.activePlayer;
+        turnTimer.timer = setTimeout(() => {
+            handleTurnTimeout(expectedTurn, expectedSeat);
+        }, rem);
     }
 
     function clearReconnectTimer(seatKey) {
@@ -191,7 +359,8 @@ export function createPvpSession({
             awaitingTrap: Boolean(pendingTrap),
             awaitingGraveyard: Boolean(pendingGraveyard),
             rematchRequestedByMe: rematchRequested[seatKey],
-            rematchRequestedByOpponent: rematchRequested[oppKey]
+            rematchRequestedByOpponent: rematchRequested[oppKey],
+            turnTimer: getTurnTimerMeta(seatKey)
         });
     }
 
@@ -214,13 +383,16 @@ export function createPvpSession({
         if (state && state.winner) {
             clearPendingTrap();
             clearPendingGraveyard();
+            clearTurnTimer();
         }
     }
 
     function startMatch(forcedStartSeat = null) {
         clearPendingTrap();
         clearPendingGraveyard();
+        clearTurnTimer();
         rematchRequested = { player: false, npc: false };
+        consecutiveTimeouts = { player: 0, npc: 0 };
 
         const starter = forcedStartSeat || nextStartingSeat;
         nextStartingSeat = starter === 'player' ? 'npc' : 'player';
@@ -241,6 +413,7 @@ export function createPvpSession({
             npcDeck: seats.npc.deck
         });
 
+        startTurnTimer(turnTimeoutMs);
         sendToSeat('player', 'MATCH_START', { state: buildViewForSeat('player') });
         sendToSeat('npc', 'MATCH_START', { state: buildViewForSeat('npc') });
         broadcastVfx(() => ({ kind: 'OPENING_DEAL' }));
@@ -283,6 +456,9 @@ export function createPvpSession({
 
         const atkRes = Rules.resolveAttack(state, attackerKey, attackerSlot, targetSlot, validTrapSlot);
         checkMatchFinishedCleanup();
+        if (!state.winner) {
+            resumeTurnTimer();
+        }
         syncAll();
 
         if (atkRes.ok) {
@@ -311,6 +487,48 @@ export function createPvpSession({
                 }
             }));
         }
+    }
+
+    function finalizePendingGraveyard(chosenIdx = null, timedOut = false) {
+        if (!pendingGraveyard || !state) return;
+        const { beneficiaryKey, twistResult } = pendingGraveyard;
+        clearPendingGraveyard();
+
+        const graveyard = (state.players[beneficiaryKey] && state.players[beneficiaryKey].graveyard) || [];
+        let idx = Number.isInteger(chosenIdx) ? chosenIdx : -1;
+        if (idx < 0 || idx >= graveyard.length) {
+            idx = Rules.pickBestGraveyardCardIndex
+                ? Rules.pickBestGraveyardCardIndex(graveyard)
+                : 0;
+        }
+
+        if (timedOut) {
+            State.addLog(
+                state,
+                `⏱️ Tempo do cemitério esgotado — ${seats[beneficiaryKey].user.displayName} resgatou uma carta automaticamente.`,
+                'twist'
+            );
+        }
+        if (graveyard.length > 0 && idx >= 0) {
+            Rules.completeTwistGraveyardRecovery(state, beneficiaryKey, idx);
+        }
+        checkMatchFinishedCleanup();
+        if (!state.winner) {
+            resumeTurnTimer();
+        }
+        syncAll();
+        broadcastVfx(viewerKey => ({
+            kind: 'TWIST',
+            result: {
+                ...twistResult,
+                beneficiary: mapKeyForViewer(twistResult.beneficiary, viewerKey),
+                effectData: twistResult.effectData ? {
+                    ...twistResult.effectData,
+                    recoveredCard: null,
+                    destroyedOwner: mapKeyForViewer(twistResult.effectData.destroyedOwner, viewerKey)
+                } : undefined
+            }
+        }));
     }
 
     function handleAction(seatKey, msg) {
@@ -368,26 +586,13 @@ export function createPvpSession({
                 return;
             }
             const idx = Number(msg.graveyardIndex);
-            const recRes = Rules.completeTwistGraveyardRecovery(state, seatKey, idx);
-            if (!recRes.ok) {
-                sendToSeat(seatKey, 'ERROR', { error: recRes.error });
+            const graveyard = (state.players[seatKey] && state.players[seatKey].graveyard) || [];
+            if (!Number.isInteger(idx) || idx < 0 || idx >= graveyard.length) {
+                sendToSeat(seatKey, 'ERROR', { error: 'Carta não encontrada no cemitério.' });
                 return;
             }
-            const twistInfo = pendingGraveyard.twistResult;
-            clearPendingGraveyard();
-            syncAll();
-            broadcastVfx(viewerKey => ({
-                kind: 'TWIST',
-                result: {
-                    ...twistInfo,
-                    beneficiary: mapKeyForViewer(twistInfo.beneficiary, viewerKey),
-                    effectData: twistInfo.effectData ? {
-                        ...twistInfo.effectData,
-                        recoveredCard: null,
-                        destroyedOwner: mapKeyForViewer(twistInfo.effectData.destroyedOwner, viewerKey)
-                    } : undefined
-                }
-            }));
+            consecutiveTimeouts[seatKey] = 0;
+            finalizePendingGraveyard(idx, false);
             return;
         }
 
@@ -407,6 +612,7 @@ export function createPvpSession({
                 sendToSeat(seatKey, 'ERROR', { error: res.error });
                 return;
             }
+            consecutiveTimeouts[seatKey] = 0;
             checkMatchFinishedCleanup();
             syncAll();
             broadcastVfx(viewerKey => ({
@@ -424,6 +630,7 @@ export function createPvpSession({
                 sendToSeat(seatKey, 'ERROR', { error: res.error });
                 return;
             }
+            consecutiveTimeouts[seatKey] = 0;
             checkMatchFinishedCleanup();
             syncAll();
             if (res.specialEvents && res.specialEvents.length > 0) {
@@ -441,6 +648,8 @@ export function createPvpSession({
                 sendToSeat(seatKey, 'ERROR', { error: res.error });
                 return;
             }
+            consecutiveTimeouts[seatKey] = 0;
+            checkMatchFinishedCleanup();
             syncAll();
             broadcastVfx(viewerKey => ({
                 kind: 'SET',
@@ -463,6 +672,7 @@ export function createPvpSession({
                 sendToSeat(seatKey, 'ERROR', { error: res.error });
                 return;
             }
+            consecutiveTimeouts[seatKey] = 0;
             checkMatchFinishedCleanup();
             syncAll();
             broadcastVfx(viewerKey => ({
@@ -491,6 +701,7 @@ export function createPvpSession({
                 sendToSeat(seatKey, 'ERROR', { error: res.error });
                 return;
             }
+            consecutiveTimeouts[seatKey] = 0;
             syncAll();
             broadcastVfx(viewerKey => ({
                 kind: 'FIELD',
@@ -512,6 +723,7 @@ export function createPvpSession({
                 sendToSeat(seatKey, 'ERROR', { error: res.error });
                 return;
             }
+            consecutiveTimeouts[seatKey] = 0;
             syncAll();
             return;
         }
@@ -560,6 +772,8 @@ export function createPvpSession({
 
             const readyTraps = Rules.getReadyTraps(state, oppKey);
             if (readyTraps.length > 0) {
+                consecutiveTimeouts[seatKey] = 0;
+                pauseTurnTimer('trap');
                 const expiresAt = Date.now() + trapTimeoutMs;
                 pendingTrap = {
                     attackerKey: seatKey,
@@ -580,6 +794,7 @@ export function createPvpSession({
                 return;
             }
 
+            consecutiveTimeouts[seatKey] = 0;
             pendingTrap = {
                 attackerKey: seatKey,
                 defenderKey: oppKey,
@@ -598,7 +813,11 @@ export function createPvpSession({
                 sendToSeat(seatKey, 'ERROR', { error: res.error });
                 return;
             }
+            consecutiveTimeouts[seatKey] = 0;
             checkMatchFinishedCleanup();
+            if (!state.winner) {
+                startTurnTimer(turnTimeoutMs);
+            }
             syncAll();
 
             if (res.drawnBy && !state.winner) {
@@ -621,6 +840,8 @@ export function createPvpSession({
                 sendToSeat(seatKey, 'ERROR', { error: res.error });
                 return;
             }
+            consecutiveTimeouts[seatKey] = 0;
+            checkMatchFinishedCleanup();
             syncAll();
             return;
         }
@@ -631,11 +852,18 @@ export function createPvpSession({
                 sendToSeat(seatKey, 'ERROR', { error: res.error });
                 return;
             }
+            consecutiveTimeouts[seatKey] = 0;
             checkMatchFinishedCleanup();
 
             if (res.needsGraveyardChoice && res.beneficiary) {
+                pauseTurnTimer('graveyard');
+                const expiresAt = Date.now() + graveyardTimeoutMs;
                 pendingGraveyard = {
                     beneficiaryKey: res.beneficiary,
+                    expiresAt,
+                    timer: setTimeout(() => {
+                        finalizePendingGraveyard(null, true);
+                    }, graveyardTimeoutMs),
                     twistResult: {
                         ok: true,
                         roll: res.roll,
@@ -669,9 +897,10 @@ export function createPvpSession({
                 }
             }));
 
-            if (res.needsGraveyardChoice && res.beneficiary) {
+            if (res.needsGraveyardChoice && res.beneficiary && pendingGraveyard) {
                 sendToSeat(res.beneficiary, 'GRAVEYARD_PROMPT', {
-                    graveyard: (state.players[res.beneficiary].graveyard || []).map(cloneCard)
+                    graveyard: (state.players[res.beneficiary].graveyard || []).map(cloneCard),
+                    timeoutMs: Math.max(1000, pendingGraveyard.expiresAt - Date.now())
                 });
             }
         }
@@ -711,7 +940,8 @@ export function createPvpSession({
         }
         if (pendingGraveyard && pendingGraveyard.beneficiaryKey === seatKey) {
             sendToSeat(seatKey, 'GRAVEYARD_PROMPT', {
-                graveyard: (state.players[seatKey].graveyard || []).map(cloneCard)
+                graveyard: (state.players[seatKey].graveyard || []).map(cloneCard),
+                timeoutMs: Math.max(1000, (pendingGraveyard.expiresAt || Date.now()) - Date.now())
             });
         }
     }
@@ -729,6 +959,7 @@ export function createPvpSession({
     function destroy() {
         clearPendingTrap();
         clearPendingGraveyard();
+        clearTurnTimer();
         clearReconnectTimer('player');
         clearReconnectTimer('npc');
     }

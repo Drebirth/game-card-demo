@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import type { CardDuelRuntime, DuelState } from '../../types/duel';
 
 interface ControlBarProps {
@@ -53,6 +54,57 @@ export function ControlBar({
     onMobileConcede
 }: ControlBarProps) {
     const isPlayerTurn = state.activePlayer === 'player';
+    const turnTimer = state.mode === 'p2p' && !state.winner ? state.pvp?.turnTimer || null : null;
+    const anchorRef = useRef<{ receivedAt: number; remainingMs: number; paused: boolean }>({
+        receivedAt: Date.now(),
+        remainingMs: turnTimer?.remainingMs ?? 0,
+        paused: Boolean(turnTimer?.paused)
+    });
+    const lastTickSecRef = useRef<number | null>(null);
+    const [timerSecsLeft, setTimerSecsLeft] = useState<number | null>(
+        turnTimer ? Math.max(0, Math.ceil(turnTimer.remainingMs / 1000)) : null
+    );
+
+    useEffect(() => {
+        if (!turnTimer) {
+            setTimerSecsLeft(null);
+            lastTickSecRef.current = null;
+            return;
+        }
+        anchorRef.current = {
+            receivedAt: Date.now(),
+            remainingMs: turnTimer.remainingMs,
+            paused: turnTimer.paused
+        };
+        const computeSecs = () => {
+            const { receivedAt, remainingMs, paused } = anchorRef.current;
+            const leftMs = paused ? remainingMs : Math.max(0, remainingMs - (Date.now() - receivedAt));
+            return Math.max(0, Math.ceil(leftMs / 1000));
+        };
+        const initialSecs = computeSecs();
+        setTimerSecsLeft(initialSecs);
+        if (turnTimer.paused || initialSecs > 5) {
+            lastTickSecRef.current = null;
+        }
+
+        const interval = window.setInterval(() => {
+            const nextSecs = computeSecs();
+            setTimerSecsLeft(nextSecs);
+            if (
+                isPlayerTurn &&
+                !anchorRef.current.paused &&
+                nextSecs >= 1 &&
+                nextSecs <= 5 &&
+                lastTickSecRef.current !== nextSecs
+            ) {
+                lastTickSecRef.current = nextSecs;
+                runtime.SFX?.playTimerTick?.();
+            }
+        }, 250);
+
+        return () => window.clearInterval(interval);
+    }, [turnTimer, isPlayerTurn, runtime.SFX]);
+
     const showTwist = !state.isBusy && runtime.Rules.canUseTwist(state, 'player');
     const canBattle = !state.isBusy && runtime.Rules.canEnterBattlePhase(state, 'player').ok;
     const canDirect =
@@ -67,6 +119,21 @@ export function ControlBar({
         !state.isBusy &&
         (state.selectedAttackerSlot !== null || state.pendingSpellAction !== null);
 
+    const timerPaused = Boolean(turnTimer?.paused);
+    const timerIsCritical = !timerPaused && timerSecsLeft !== null && timerSecsLeft <= 10;
+    const timerIsWarning = !timerPaused && timerSecsLeft !== null && timerSecsLeft > 10 && timerSecsLeft <= 15;
+    const timerTitle = turnTimer
+        ? timerPaused
+            ? turnTimer.pauseReason === 'trap'
+                ? 'Cronômetro pausado aguardando decisão de Armadilha'
+                : 'Cronômetro pausado aguardando escolha no Cemitério'
+            : `Tempo do turno${
+                  (turnTimer.consecutiveTimeouts?.[state.activePlayer] || 0) > 0
+                      ? ` • Timeouts seguidos: ${turnTimer.consecutiveTimeouts?.[state.activePlayer]}/${turnTimer.maxConsecutiveTimeouts || 3}`
+                      : ''
+              }`
+        : undefined;
+
     return (
         <div className="control-bar">
             <div className="control-status">
@@ -76,6 +143,20 @@ export function ControlBar({
                 >
                     {isPlayerTurn ? 'SEU TURNO' : state.mode === 'p2p' ? 'TURNO OPONENTE' : 'TURNO DO NPC'}
                 </span>
+                {turnTimer && timerSecsLeft !== null && (
+                    <span
+                        id="pvp-turn-timer"
+                        className={`turn-timer-pill${isPlayerTurn ? ' is-mine' : ''}${
+                            timerPaused ? ' is-paused' : ''
+                        }${timerIsWarning ? ' is-warning' : ''}${
+                            timerIsCritical ? ' is-critical' : ''
+                        }`}
+                        title={timerTitle}
+                        aria-live="polite"
+                    >
+                        {timerPaused ? `⏸ ${timerSecsLeft}s` : `⏱ ${timerSecsLeft}s`}
+                    </span>
+                )}
                 <p id="action-hint" className="action-hint">
                     {hintOverride || getHintMessage(state, runtime)}
                 </p>

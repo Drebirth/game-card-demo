@@ -69,11 +69,24 @@ export interface TwistOption {
     desc: string;
 }
 
+export interface PvpTurnTimer {
+    durationMs: number;
+    remainingMs: number;
+    paused: boolean;
+    pauseReason?: 'trap' | 'graveyard' | string | null;
+    activeSeat?: DuelOwner;
+    consecutiveTimeouts?: Record<DuelOwner, number>;
+    maxConsecutiveTimeouts?: number;
+}
+
 export interface PvpMeta {
     roomCode?: string;
     opponentConnected?: boolean;
+    awaitingTrap?: boolean;
+    awaitingGraveyard?: boolean;
     rematchRequestedByMe?: boolean;
     rematchRequestedByOpponent?: boolean;
+    turnTimer?: PvpTurnTimer | null;
 }
 
 export interface DuelState {
@@ -268,6 +281,8 @@ export interface CardDuelRuntime {
         skipTwist: (state: DuelState, owner: DuelOwner) => RuleResult;
         resolveTwist: (state: DuelState, rollerKey: DuelOwner, optionId: string) => TwistResult;
         completeTwistGraveyardRecovery: (state: DuelState, owner: DuelOwner, graveyardIndex: number) => RuleResult;
+        drawCard?: (state: DuelState, owner: DuelOwner) => RuleResult;
+        isTechnicalStalemate?: (state: DuelState) => boolean;
         endTurn: (state: DuelState) => RuleResult;
         canConcedeDuel: (state: DuelState, owner: DuelOwner) => RuleResult;
         concedeDuel: (state: DuelState, owner: DuelOwner) => RuleResult;
@@ -338,6 +353,8 @@ export interface CardDuelRuntime {
         toggle?: () => boolean;
         playVictory?: () => void;
         playDefeat?: () => void;
+        playTimerTick?: () => void;
+        playTurnTimeout?: () => void;
     };
     BGM?: {
         isEnabled?: () => boolean;

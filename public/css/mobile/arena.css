@@ -643,6 +643,12 @@
     flex-shrink: 0;
 }
 
+#view-arena .turn-timer-pill {
+    padding: 3px 8px;
+    font-size: 0.68rem;
+    flex-shrink: 0;
+}
+
 #view-arena .status-pill.is-player {
     background: linear-gradient(135deg, #0284c7, #06b6d4);
     color: #070b14;

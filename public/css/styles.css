@@ -632,6 +632,55 @@ body {
     border: 1px solid rgba(217, 70, 239, 0.5);
 }
 
+.turn-timer-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.03em;
+    background: rgba(15, 23, 42, 0.85);
+    color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.45);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.turn-timer-pill.is-mine {
+    border-color: rgba(6, 182, 212, 0.55);
+    color: #67e8f9;
+    background: rgba(8, 47, 73, 0.55);
+}
+
+.turn-timer-pill.is-paused {
+    border-color: rgba(251, 191, 36, 0.65);
+    color: #fde68a;
+    background: rgba(120, 53, 15, 0.42);
+}
+
+.turn-timer-pill.is-warning {
+    border-color: rgba(245, 158, 11, 0.85);
+    color: #fcd34d;
+    background: rgba(120, 53, 15, 0.58);
+}
+
+.turn-timer-pill.is-critical {
+    border-color: rgba(239, 68, 68, 0.95);
+    color: #fecaca;
+    background: rgba(127, 29, 29, 0.72);
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.55);
+    animation: timerPulse 0.9s ease-in-out infinite;
+}
+
+@keyframes timerPulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.06); opacity: 0.85; }
+}
+
 .action-hint {
     font-size: 0.84rem;
     color: #cbd5e1;

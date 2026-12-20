@@ -58,6 +58,9 @@ export function attachPvpWebSocketServer(httpServer, prisma, options = {}) {
     const engine = options.engine || createDuelEngine();
     const roomTtlMs = options.roomTtlMs || DEFAULT_ROOM_TTL_MS;
     const trapTimeoutMs = options.trapTimeoutMs || 20000;
+    const graveyardTimeoutMs = options.graveyardTimeoutMs || 20000;
+    const turnTimeoutMs = options.turnTimeoutMs || 60000;
+    const maxConsecutiveTimeouts = options.maxConsecutiveTimeouts || 3;
     const reconnectTimeoutMs = options.reconnectTimeoutMs || 30000;
     const heartbeatMs = options.heartbeatMs || DEFAULT_HEARTBEAT_MS;
 
@@ -123,6 +126,9 @@ export function attachPvpWebSocketServer(httpServer, prisma, options = {}) {
             seatB: { user: guestEntry.user, deck: guestEntry.deck },
             engine,
             trapTimeoutMs,
+            graveyardTimeoutMs,
+            turnTimeoutMs,
+            maxConsecutiveTimeouts,
             reconnectTimeoutMs,
             onSend: (seatKey, payload) => sendToRoomSeat(room, seatKey, payload)
         });
