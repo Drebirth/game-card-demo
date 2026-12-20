@@ -484,6 +484,7 @@
             element: (template.type === 'monster' || template.type === 'field') ? (template.element || 'neutral') : null,
             icon: template.icon || '✦',
             imageUrl: template.imageUrl || null,
+            vfxPreset: template.vfxPreset || null,
             desc: template.desc
         };
 

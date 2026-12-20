@@ -28,7 +28,7 @@
     <script defer src="js/ui/vfx.js?v=20261220e"></script>
     <script defer src="js/ui/renderer.js?v=20261220d"></script>
     <script defer src="js/ui/lobby.js?v=20261220b"></script>
-    <script defer src="js/ui/cardStudio.js?v=20261220b"></script>
+    <script defer src="js/ui/cardStudio.js?v=20261220"></script>
     <script defer src="js/net/pvpClient.js?v=20261218"></script>
     <script defer src="js/main.js?v=20261220d"></script>
 </head>
@@ -290,6 +290,16 @@
                     <div class="form-field">
                         <label for="studio-field-image-url">URL da Imagem (opcional)</label>
                         <input id="studio-field-image-url" type="text" maxlength="300" placeholder="https://... ou /img/carta.png" />
+                    </div>
+
+                    <div class="form-field">
+                        <label for="studio-field-vfx-preset">Preset de VFX (opcional)</label>
+                        <div class="studio-vfx-row">
+                            <select id="studio-field-vfx-preset">
+                                <option value="">Automático (pelo elemento/tipo)</option>
+                            </select>
+                            <button id="btn-studio-test-vfx" class="btn btn-outline btn-xs" type="button">▶ Testar</button>
+                        </div>
                     </div>
 
                     <div class="form-field">

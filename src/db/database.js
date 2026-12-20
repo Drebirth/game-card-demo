@@ -83,6 +83,7 @@ export function mapCard(card) {
         needsTarget: card.needsTarget,
         trigger: card.triggerType,
         specialEffect: parseSpecialEffect(card.specialEffect),
+        vfxPreset: card.vfxPreset || null,
         icon: card.icon,
         imageUrl: card.imageUrl,
         desc: card.description

@@ -139,6 +139,8 @@
         const code = document.getElementById('studio-field-code').value.trim();
         const icon = document.getElementById('studio-field-icon').value.trim() || '✦';
         const imageUrl = document.getElementById('studio-field-image-url').value.trim();
+        const vfxPresetEl = document.getElementById('studio-field-vfx-preset');
+        const vfxPreset = vfxPresetEl ? vfxPresetEl.value.trim() : '';
         const description = document.getElementById('studio-field-desc').value.trim();
 
         const payload = {
@@ -147,6 +149,7 @@
             rarity,
             icon,
             imageUrl: imageUrl || null,
+            vfxPreset: vfxPreset || null,
             description
         };
         if (code) {
@@ -352,6 +355,8 @@
         syncSpecialTriggerFields();
         document.getElementById('studio-field-effect-value').value = '500';
         document.getElementById('studio-field-image-url').value = '';
+        const vfxPresetEl = document.getElementById('studio-field-vfx-preset');
+        if (vfxPresetEl) vfxPresetEl.value = '';
         document.getElementById('studio-field-desc').value = '';
 
         setFeedback('');
@@ -375,6 +380,8 @@
         document.getElementById('studio-field-def').value = String(card.def ?? 0);
         document.getElementById('studio-field-element').value = card.element || 'neutral';
         document.getElementById('studio-field-image-url').value = card.imageUrl || '';
+        const vfxPresetEl = document.getElementById('studio-field-vfx-preset');
+        if (vfxPresetEl) vfxPresetEl.value = card.vfxPreset || '';
         document.getElementById('studio-field-desc').value = card.desc || '';
 
         syncTypeFields(card.effectType || null);
@@ -636,8 +643,126 @@
         }
     }
 
+    let studioVfxOverlay = null;
+
+    function getStudioVfxOverlay() {
+        if (typeof document === 'undefined') return null;
+        if (!studioVfxOverlay || !studioVfxOverlay.isConnected) {
+            studioVfxOverlay = document.createElement('div');
+            studioVfxOverlay.className = 'studio-vfx-overlay';
+            document.body.appendChild(studioVfxOverlay);
+        }
+        return studioVfxOverlay;
+    }
+
+    function clearStudioVfxOverlay() {
+        if (root.CardDuel.VFXEngine && typeof root.CardDuel.VFXEngine.clearAll === 'function') {
+            root.CardDuel.VFXEngine.clearAll();
+        }
+        if (studioVfxOverlay && studioVfxOverlay.isConnected) {
+            studioVfxOverlay.remove();
+        }
+        studioVfxOverlay = null;
+    }
+
+    function populateVfxPresetSelect() {
+        const select = document.getElementById('studio-field-vfx-preset');
+        const engine = root.CardDuel.VFXEngine;
+        if (!select || !engine || typeof engine.listPresets !== 'function') return;
+
+        const current = select.value;
+        select.innerHTML = '<option value="">Automático (pelo elemento/tipo)</option>';
+        const presets = engine.listPresets();
+        for (let i = 0; i < presets.length; i++) {
+            const opt = document.createElement('option');
+            opt.value = presets[i].id;
+            opt.textContent = presets[i].label;
+            select.appendChild(opt);
+        }
+        select.value = current;
+    }
+
+    function spawnStudioParticles(layer, particles) {
+        if (!layer || !Array.isArray(particles) || particles.length === 0) return;
+        const canvas = document.createElement('canvas');
+        canvas.width = window.innerWidth || 800;
+        canvas.height = window.innerHeight || 600;
+        canvas.style.position = 'fixed';
+        canvas.style.inset = '0';
+        canvas.style.pointerEvents = 'none';
+        layer.appendChild(canvas);
+
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+            canvas.remove();
+            return;
+        }
+        const items = particles.map(p => ({ ...p }));
+        let last = performance.now();
+
+        function tick(now) {
+            const dt = Math.min(40, now - last);
+            last = now;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            let alive = 0;
+            for (let i = 0; i < items.length; i++) {
+                const p = items[i];
+                p.life -= dt;
+                if (p.life <= 0) continue;
+                alive++;
+                p.x += p.vx * (dt / 16);
+                p.y += p.vy * (dt / 16);
+                ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                ctx.fillStyle = p.color || '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size || 2.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            if (alive > 0 && canvas.isConnected) {
+                requestAnimationFrame(tick);
+            } else {
+                canvas.remove();
+            }
+        }
+        requestAnimationFrame(tick);
+    }
+
+    async function handleTestVfx() {
+        const engine = root.CardDuel.VFXEngine;
+        if (!engine || typeof engine.play !== 'function') return;
+
+        const previewCard = document.querySelector('#studio-card-preview .card') || document.getElementById('studio-card-preview');
+        if (!previewCard) return;
+
+        const state = getFormState();
+        const trigger = state.type === 'field' ? 'field' : 'attack';
+        const layer = getStudioVfxOverlay();
+        const btn = document.getElementById('btn-studio-test-vfx');
+        if (btn) btn.disabled = true;
+
+        try {
+            await engine.play(state.vfxPreset || null, {
+                layer,
+                sourceEl: previewCard,
+                targetEl: previewCard,
+                card: { element: state.element || 'neutral', type: state.type, vfxPreset: state.vfxPreset },
+                trigger,
+                spawnParticles: list => spawnStudioParticles(layer, list)
+            });
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
     function init(opts) {
         callbacks = opts || {};
+
+        populateVfxPresetSelect();
+
+        const testVfxBtn = document.getElementById('btn-studio-test-vfx');
+        if (testVfxBtn) {
+            testVfxBtn.addEventListener('click', handleTestVfx);
+        }
 
         document.getElementById('btn-studio-new-card').addEventListener('click', () => {
             startCreate();
@@ -645,6 +770,7 @@
         });
         document.getElementById('btn-studio-cancel-edit').addEventListener('click', startCreate);
         document.getElementById('btn-studio-back-lobby').addEventListener('click', () => {
+            clearStudioVfxOverlay();
             closeDeleteModal();
             if (callbacks.onBackToLobby) callbacks.onBackToLobby();
         });

@@ -4554,3 +4554,23 @@ body {
         animation: none !important;
     }
 }
+
+/* ==================== CARD STUDIO — SELETOR E PREVIEW DE VFX ==================== */
+.studio-vfx-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.studio-vfx-row select {
+    flex: 1;
+    min-width: 0;
+}
+
+.studio-vfx-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1200;
+    overflow: hidden;
+}

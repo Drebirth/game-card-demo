@@ -54,6 +54,19 @@ export const MONSTER_SPECIAL_EFFECT_SPECS = {
 const VALID_TYPES = new Set(['monster', 'spell', 'equip', 'field', 'trap']);
 const VALID_RARITIES = new Set(['common', 'rare', 'epic']);
 export const VALID_ELEMENTS = new Set(['fire', 'water', 'ice', 'air', 'electric', 'light', 'shadow', 'neutral']);
+export const VALID_VFX_PRESETS = new Set([
+    'summon_neon',
+    'set_stealth',
+    'attack_slash',
+    'field_surge',
+    'fire_slash',
+    'water_surge',
+    'ice_shatter',
+    'air_gust',
+    'electric_strike',
+    'light_radiance',
+    'shadow_eclipse'
+]);
 const CODE_REGEX = /^[a-z0-9_]{3,40}$/;
 
 function parseCardId(rawId) {
@@ -84,6 +97,16 @@ async function generateUniqueCardCode(prisma, type, name) {
         candidate = baseCode.slice(0, 40 - tag.length) + tag;
     }
     return candidate;
+}
+
+function validateVfxPreset(rawPreset) {
+    if (rawPreset === undefined || rawPreset === null) return { ok: true, value: null };
+    const trimmed = String(rawPreset).trim();
+    if (!trimmed) return { ok: true, value: null };
+    if (!VALID_VFX_PRESETS.has(trimmed)) {
+        return { ok: false, error: 'Preset de VFX inválido. Selecione um preset suportado.' };
+    }
+    return { ok: true, value: trimmed };
 }
 
 function validateImageUrl(rawUrl) {
@@ -183,6 +206,9 @@ export function validateCardPayload(body) {
     const imgCheck = validateImageUrl(body?.imageUrl);
     if (!imgCheck.ok) return imgCheck;
 
+    const vfxCheck = validateVfxPreset(body?.vfxPreset);
+    if (!vfxCheck.ok) return vfxCheck;
+
     let code = null;
     if (body?.code !== undefined && body?.code !== null && String(body.code).trim() !== '') {
         code = String(body.code).trim().toLowerCase();
@@ -206,6 +232,7 @@ export function validateCardPayload(body) {
         needsTarget: null,
         triggerType: null,
         specialEffect: null,
+        vfxPreset: vfxCheck.value,
         icon,
         imageUrl: imgCheck.value,
         description

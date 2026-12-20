@@ -50,6 +50,7 @@ model Card {
   needsTarget   String? @map("needs_target")
   triggerType   String? @map("trigger_type")
   specialEffect String? @map("special_effect")
+  vfxPreset     String? @map("vfx_preset")
   icon          String  @default("✦")
   imageUrl    String? @map("image_url")
   description String
