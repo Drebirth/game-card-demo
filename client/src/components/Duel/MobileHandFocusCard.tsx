@@ -7,6 +7,7 @@ interface MobileHandFocusCardProps {
     state: DuelState;
     runtime: CardDuelRuntime;
     onPlayCard?: (handIndex: number) => void;
+    onOpenSpotlight?: (card: DuelCard) => void;
 }
 
 const ACTION_LABELS: Record<string, string> = {
@@ -70,7 +71,8 @@ export function MobileHandFocusCard({
     handIndex,
     state,
     runtime,
-    onPlayCard
+    onPlayCard,
+    onOpenSpotlight
 }: MobileHandFocusCardProps) {
     const [imgFailed, setImgFailed] = useState(false);
 
@@ -105,10 +107,32 @@ export function MobileHandFocusCard({
                     className="mobile-hand-focus-art"
                     src={card.imageUrl}
                     alt={card.name}
+                    title="Toque para ampliar a carta"
                     onError={() => setImgFailed(true)}
+                    onClick={e => {
+                        e.stopPropagation();
+                        onOpenSpotlight?.(card);
+                    }}
                 />
             ) : (
-                <div className="mobile-hand-focus-icon" aria-hidden="true">
+                <div
+                    className="mobile-hand-focus-icon"
+                    title="Toque para ampliar a carta"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Ampliar ${card.name}`}
+                    onClick={e => {
+                        e.stopPropagation();
+                        onOpenSpotlight?.(card);
+                    }}
+                    onKeyDown={e => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            onOpenSpotlight?.(card);
+                        }
+                    }}
+                >
                     {card.icon || getCategorySymbol(card, elemMeta?.icon)}
                 </div>
             )}

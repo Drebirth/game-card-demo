@@ -634,7 +634,7 @@ export function DuelModals({
                     if (e.target === e.currentTarget) onCloseSpotlight();
                 }}
             >
-                <div className="card-spotlight-shell">
+                <div className="card-spotlight-frame">
                     <button
                         type="button"
                         aria-label="Fechar visualização"
@@ -643,7 +643,7 @@ export function DuelModals({
                     >
                         ×
                     </button>
-                    <div id="card-spotlight-body">
+                    <div id="card-spotlight-body" className="card-spotlight-body">
                         {spotlightCard && (
                             <CardSpotlightInner
                                 card={spotlightCard}
@@ -651,6 +651,9 @@ export function DuelModals({
                                 runtime={runtime}
                             />
                         )}
+                    </div>
+                    <div className="card-spotlight-hint">
+                        Toque fora ou pressione Esc para fechar
                     </div>
                 </div>
             </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { CardDuelRuntime, DuelOwner, DuelState } from '../../types/duel';
+import type { CardDuelRuntime, DuelCard, DuelOwner, DuelState } from '../../types/duel';
 import { CardView } from './CardView';
 import { MobileHandFocusCard } from './MobileHandFocusCard';
 
@@ -9,6 +9,7 @@ interface DuelistHudProps {
     runtime: CardDuelRuntime;
     focusedHandIndex?: number;
     onPlayHandCard?: (handIndex: number) => void;
+    onOpenSpotlight?: (card: DuelCard) => void;
 }
 
 export function DuelistHud({
@@ -16,7 +17,8 @@ export function DuelistHud({
     state,
     runtime,
     focusedHandIndex,
-    onPlayHandCard
+    onPlayHandCard,
+    onOpenSpotlight
 }: DuelistHudProps) {
     const p = state.players[side];
     const maxLp = p.maxLp || 4000;
@@ -210,6 +212,7 @@ export function DuelistHud({
                     state={state}
                     runtime={runtime}
                     onPlayCard={onPlayHandCard}
+                    onOpenSpotlight={onOpenSpotlight}
                 />
                 <div id="player-hand" className="player-hand" aria-label="Sua mão">
                     {p.hand.map((card, i) => (

@@ -76,6 +76,15 @@ export default function DuelPage() {
     const [spotlightCard, setSpotlightCard] = useState<DuelCard | null>(null);
     const [rewardInfo, setRewardInfo] = useState<DuelResultResponse | null>(null);
 
+    useEffect(() => {
+        if (!spotlightCard) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setSpotlightCard(null);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [spotlightCard]);
+
     const commit = useCallback((sync = false) => {
         if (sync) {
             try {
@@ -1284,7 +1293,9 @@ export default function DuelPage() {
                 if (rt.Rules.canAttackWith(s, 'player', slotIndex).ok) {
                     s.selectedAttackerSlot = slotIndex;
                     commit();
+                    return;
                 }
+                setSpotlightCard(monster);
             }
         },
         [commit, playSpecialEventsSequence, syncDuelOutcomeIfNeeded]
@@ -1367,47 +1378,93 @@ export default function DuelPage() {
         });
     }, []);
 
+    const canOpenSpotlightFor = useCallback(
+        (
+            resolved: { owner: DuelOwner; location: string; index: number; card: DuelCard } | null,
+            s: DuelState,
+            rt: CardDuelRuntime
+        ) => {
+            if (!resolved || !resolved.card) return false;
+            if (resolved.owner === 'npc') {
+                if (resolved.location === 'hand') {
+                    return rt.Rules.isHandRevealed(s, 'npc') && !resolved.card.faceDown;
+                }
+                return !resolved.card.faceDown;
+            }
+            return true;
+        },
+        []
+    );
+
     const handleArenaClick = useCallback(
         (event: React.MouseEvent<HTMLElement>) => {
             const rt = runtimeRef.current;
             const s = stateRef.current;
             if (!rt || !s) return;
             const target = event.target as HTMLElement;
+            const wasPendingSpell = Boolean(s.pendingSpellAction);
+
+            const infoNode =
+                target.closest('.card') ||
+                target.closest('#arena-field-slot.is-active') ||
+                target.closest('.zone-slot.is-occupied');
+            const resolvedInfo = getCardFromNode(infoNode);
 
             // Toque para inspecionar (funciona mesmo fora do turno em cartas visíveis)
-            if (!s.pendingSpellAction) {
-                const infoNode =
-                    target.closest('.card') ||
-                    target.closest('#arena-field-slot.is-active') ||
-                    target.closest('.zone-slot.is-occupied');
-                const resolvedInfo = getCardFromNode(infoNode);
-                if (resolvedInfo) {
-                    const allowed =
-                        resolvedInfo.owner === 'player'
-                            ? !isHiddenDefenseMonster(resolvedInfo.card)
-                            : resolvedInfo.location === 'hand'
-                              ? rt.Rules.isHandRevealed(s, 'npc') && !resolvedInfo.card.faceDown
-                              : !resolvedInfo.card.faceDown;
-                    if (allowed && s.inspectedCard !== resolvedInfo.card) {
-                        s.inspectedCard = resolvedInfo.card;
-                        commit();
-                    }
+            if (!wasPendingSpell && resolvedInfo) {
+                const allowed =
+                    resolvedInfo.owner === 'player'
+                        ? !isHiddenDefenseMonster(resolvedInfo.card)
+                        : resolvedInfo.location === 'hand'
+                          ? rt.Rules.isHandRevealed(s, 'npc') && !resolvedInfo.card.faceDown
+                          : !resolvedInfo.card.faceDown;
+                if (allowed && s.inspectedCard !== resolvedInfo.card) {
+                    s.inspectedCard = resolvedInfo.card;
+                    commit();
                 }
             }
-
-            if (s.winner || s.isBusy || s.activePlayer !== 'player') return;
 
             const cardEl = target.closest('.card');
             const fieldSlotEl = target.closest('#arena-field-slot');
             const slotEl = target.closest('.zone-slot');
             const node = (cardEl || fieldSlotEl || slotEl) as HTMLElement | null;
+            const isMobileViewport =
+                typeof window !== 'undefined' &&
+                window.matchMedia('(max-width: 900px)').matches;
+
+            // No mobile, tocar no dock da mão apenas troca a Carta em Foco (mesmo fora do turno)
+            if (
+                !wasPendingSpell &&
+                isMobileViewport &&
+                node &&
+                cardEl &&
+                node.dataset.location === 'hand' &&
+                node.dataset.owner === 'player'
+            ) {
+                const handIdx = Number(node.dataset.index);
+                const tappedCard = s.players.player.hand[handIdx];
+                if (tappedCard) {
+                    setFocusedHandCardId(getHandCardKey(tappedCard, handIdx));
+                    s.inspectedCard = tappedCard;
+                    commit();
+                }
+                return;
+            }
+
+            // Fora do turno ativo / fim de duelo / ocupado: abre Spotlight em cartas reveladas
+            if (s.winner || s.isBusy || s.activePlayer !== 'player') {
+                if (!wasPendingSpell && canOpenSpotlightFor(resolvedInfo, s, rt)) {
+                    setSpotlightCard(resolvedInfo!.card);
+                }
+                return;
+            }
 
             if (node) {
                 const owner = node.dataset.owner as DuelOwner | undefined;
                 const location = node.dataset.location;
                 const index = Number(node.dataset.index);
 
-                if (s.pendingSpellAction) {
+                if (wasPendingSpell && s.pendingSpellAction) {
                     const pending = s.pendingSpellAction;
                     if (
                         pending.card.needsTarget === 'ally_monster' &&
@@ -1427,20 +1484,18 @@ export default function DuelPage() {
                     return;
                 }
 
+                if (location === 'field' && s.activeField?.card) {
+                    setSpotlightCard(s.activeField.card);
+                    return;
+                }
                 if (location === 'hand' && owner === 'player' && cardEl) {
-                    const isMobileViewport =
-                        typeof window !== 'undefined' &&
-                        window.matchMedia('(max-width: 900px)').matches;
-                    if (isMobileViewport) {
-                        const tappedCard = s.players.player.hand[index];
-                        if (tappedCard) {
-                            setFocusedHandCardId(getHandCardKey(tappedCard, index));
-                            s.inspectedCard = tappedCard;
-                            commit();
-                        }
-                        return;
-                    }
                     handleHandCardClick(index);
+                    return;
+                }
+                if (location === 'hand' && owner === 'npc' && cardEl) {
+                    if (canOpenSpotlightFor(resolvedInfo, s, rt)) {
+                        setSpotlightCard(resolvedInfo!.card);
+                    }
                     return;
                 }
                 if (location === 'monster' && owner === 'player' && cardEl) {
@@ -1448,19 +1503,33 @@ export default function DuelPage() {
                     return;
                 }
                 if (location === 'spellTrap' && owner === 'player' && cardEl) {
+                    const ownSpell = s.players.player.spellTrapZone[index];
+                    if (ownSpell && ownSpell.type === 'equip' && !ownSpell.faceDown) {
+                        setSpotlightCard(ownSpell);
+                        return;
+                    }
                     handlePlayerSpellTrapClick(index);
                     return;
                 }
-                if (
-                    location === 'monster' &&
-                    owner === 'npc' &&
-                    s.phase === 'BATTLE' &&
-                    s.selectedAttackerSlot !== null
-                ) {
-                    if (s.players.npc.monsterZone[index]) {
-                        executePlayerAttack(index);
-                    } else if (rt.Rules.getFieldMonsters(s, 'npc').length === 0) {
-                        executePlayerAttack(null);
+                if (location === 'spellTrap' && owner === 'npc' && cardEl) {
+                    const npcSpell = s.players.npc.spellTrapZone[index];
+                    if (npcSpell && !npcSpell.faceDown) {
+                        setSpotlightCard(npcSpell);
+                    }
+                    return;
+                }
+                if (location === 'monster' && owner === 'npc') {
+                    if (s.phase === 'BATTLE' && s.selectedAttackerSlot !== null) {
+                        if (s.players.npc.monsterZone[index]) {
+                            executePlayerAttack(index);
+                        } else if (rt.Rules.getFieldMonsters(s, 'npc').length === 0) {
+                            executePlayerAttack(null);
+                        }
+                        return;
+                    }
+                    const npcMonster = s.players.npc.monsterZone[index];
+                    if (npcMonster && !npcMonster.faceDown) {
+                        setSpotlightCard(npcMonster);
                     }
                     return;
                 }
@@ -1475,6 +1544,7 @@ export default function DuelPage() {
             }
         },
         [
+            canOpenSpotlightFor,
             commit,
             executePlayerAttack,
             executePlayerSpell,
@@ -1778,6 +1848,7 @@ export default function DuelPage() {
                                       )
                             }
                             onPlayHandCard={handleHandCardClick}
+                            onOpenSpotlight={card => setSpotlightCard(card)}
                         />
                     </section>
 

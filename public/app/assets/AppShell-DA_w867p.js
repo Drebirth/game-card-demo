@@ -1,4 +1,4 @@
-import{c as t,u as p,j as e,N as a}from"./index-BVSQPdi7.js";import{P as h}from"./PwaInstallButton-73M0y4jT.js";/**
+import{c as t,u as p,j as e,N as a}from"./index-B5leqR4s.js";import{P as h}from"./PwaInstallButton-C5n4q53c.js";/**
  * @license lucide-react v0.469.0 - ISC
  *
  * This source code is licensed under the ISC license.

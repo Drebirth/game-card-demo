@@ -108,8 +108,9 @@ test('Desktop (1440×900): Login → Lobby → Deck → Arena PvE → Retorno se
 
     // Verifica que não existe elipse giratória de holograma
     expect(await page.locator('.vfx-holo-emitter').count()).toBe(0);
-    // No desktop, o card mobile de foco da mão deve permanecer oculto
+    // No desktop, o card mobile de foco da mão deve permanecer oculto e a sidebar visível
     await expect(page.locator('.mobile-hand-focus')).not.toBeVisible();
+    await expect(page.locator('.sidebar-column')).toBeVisible();
 
     // Aguarda animação inicial terminar para poder encerrar turno
     await expect(page.locator('#btn-end-turn')).toBeEnabled({ timeout: 15_000 });
@@ -147,8 +148,9 @@ test('Mobile (390×844): sem header.topbar, botão Desistir em control-bar e tra
     await expect(page).toHaveURL(/\/duel\?npcId=1$/);
     await expect(page.locator('#view-arena')).toBeVisible({ timeout: 15_000 });
 
-    // No mobile, header.topbar deve estar oculto
+    // No mobile, header.topbar e sidebar (Inspetor/Histórico) devem estar ocultos
     await expect(page.locator('header.topbar')).not.toBeVisible();
+    await expect(page.locator('.sidebar-column')).not.toBeVisible();
 
     // Botão desistir mobile visível dentro de .control-bar e habilitado no turno do jogador
     const concedeBtn = page.locator('.control-bar #btn-mobile-concede');
@@ -181,6 +183,48 @@ test('Mobile (390×844): sem header.topbar, botão Desistir em control-bar e tra
     await expect(page.locator('#action-modal')).not.toHaveClass(/hidden/, { timeout: 5_000 });
     await page.getByRole('button', { name: 'Cancelar' }).click();
     await expect(page.locator('#action-modal')).toHaveClass(/hidden/);
+
+    // Tocar na arte/ícone da carta em foco abre o Spotlight completo e fecha com Escape / botão ×
+    const focusPreview = page.locator('.mobile-hand-focus-art, .mobile-hand-focus-icon').first();
+    await focusPreview.click();
+    await expect(page.locator('#card-spotlight')).not.toHaveClass(/hidden/, { timeout: 5_000 });
+    await expect(page.locator('#card-spotlight .card-spotlight-frame')).toBeVisible();
+    await expect(page.locator('#card-spotlight .spotlight-name')).toHaveText(secondCardName);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#card-spotlight')).toHaveClass(/hidden/);
+
+    // Encerra turno para o NPC jogar e valida Spotlight em carta revelada (e sigilo em faceDown)
+    await page.locator('#btn-end-turn').click();
+    await page.waitForFunction(() => {
+        const gameOver = document.getElementById('gameover-modal');
+        if (gameOver && !gameOver.classList.contains('hidden')) return true;
+        const turnBadge = document.getElementById('turn-badge');
+        const endBtn = document.getElementById('btn-end-turn') as HTMLButtonElement | null;
+        return Boolean(turnBadge && /Turno [2-9]/.test(turnBadge.textContent || '') && endBtn && !endBtn.disabled);
+    }, undefined, { timeout: 25_000 });
+
+    const gameOverHidden = await page.locator('#gameover-modal').evaluate(el => el.classList.contains('hidden'));
+    if (gameOverHidden) {
+        const npcRevealed = page
+            .locator('#npc-monster-zone .card:not(.card-facedown), #npc-spell-zone .card:not(.card-facedown)')
+            .first();
+        if ((await npcRevealed.count()) > 0) {
+            const npcCardName = ((await npcRevealed.locator('.card-name').textContent()) || '').trim();
+            await npcRevealed.click();
+            await expect(page.locator('#card-spotlight')).not.toHaveClass(/hidden/, { timeout: 5_000 });
+            await expect(page.locator('#card-spotlight .spotlight-name')).toHaveText(npcCardName);
+            await page.locator('#card-spotlight .card-spotlight-close').click();
+            await expect(page.locator('#card-spotlight')).toHaveClass(/hidden/);
+        }
+
+        const npcFaceDown = page
+            .locator('#npc-monster-zone .card.card-facedown, #npc-spell-zone .card.card-facedown')
+            .first();
+        if ((await npcFaceDown.count()) > 0) {
+            await npcFaceDown.click();
+            await expect(page.locator('#card-spotlight')).toHaveClass(/hidden/);
+        }
+    }
 
     // Trava de retorno: voltar pelo histórico permanece em /duel e abre confirmação de desistência
     await page.evaluate(() => window.history.back());

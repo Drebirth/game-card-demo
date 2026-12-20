@@ -909,6 +909,7 @@
 
 #view-arena .mobile-hand-focus-art {
     display: block;
+    cursor: pointer;
     object-fit: cover;
 }
 
@@ -916,6 +917,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    cursor: pointer;
     font-size: 2rem;
 }
 
@@ -1227,17 +1229,10 @@
 }
 
 /* =========================================================
-   6. PAINEL INFERIOR EM ABAS: INSPETOR | HISTÓRICO
+   6. PAINEL INFERIOR (INSPETOR / HISTÓRICO) — OCULTO NO MOBILE
    ========================================================= */
 #view-arena .sidebar-column {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 10px;
-    border-radius: 14px;
-    background: #101728;
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    box-shadow: 0 10px 24px rgba(2, 6, 23, 0.55);
+    display: none !important;
 }
 
 #view-arena .arena-mobile-tabs {

@@ -23,7 +23,7 @@ const DUEL_STYLESHEETS: DuelStylesheetSpec[] = [
     { href: '/css/styles.css?v=20261220g' },
     { href: '/css/arena-stitch.css?v=20261220a' },
     { href: '/css/mobile/base.css?v=20261218', media: '(max-width: 900px)' },
-    { href: '/css/mobile/arena.css?v=20261220e', media: '(max-width: 900px)' },
+    { href: '/css/mobile/arena.css?v=20261220f', media: '(max-width: 900px)' },
     { href: '/css/mobile/modals.css?v=20261219a', media: '(max-width: 900px)' }
 ];
 

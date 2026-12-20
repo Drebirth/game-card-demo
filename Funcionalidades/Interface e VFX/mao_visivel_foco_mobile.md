@@ -18,13 +18,14 @@ Por decisão de produto, a interface exibe **exclusivamente o modo FOCO**, sem o
   2. Tabuleiro Central 2×5 (`.arena-board-surface`, `order: 2`)
   3. HUD do Jogador + Mão Visível em Modo FOCO (`.arena-player-card`, `order: 3`)
   4. Barra de Ações / Turno (`.control-bar`, `order: 4`)
-  5. Painel inferior em abas: Inspetor / Histórico (`.sidebar-column`)
+  - O painel inferior `.sidebar-column` (abas **Inspetor de Carta** e **Histórico do Duelo**) é ocultado completamente no mobile (`<= 900px`, `display: none !important;`), permanecendo disponível apenas no **Desktop (`> 900px`)**.
 - **Seleção estável da carta em foco**:
   - A carta selecionada é rastreada por `instanceId` (com fallback `${card.id}-${idx}`).
   - Quando uma carta é jogada, descartada ou comprada, o foco permanece válido (`Math.max(0, findIndex)` se ainda houver cartas; `-1` com estado vazio caso contrário).
   - Mãos com mais de 5 cartas (ex.: efeito de Reviravolta) quebram naturalmente para a próxima linha do grid de 5 colunas sem overflow horizontal.
 - **Interação mobile vs desktop**:
-  - No **mobile**, tocar em uma carta do dock (`#player-hand .card`) **seleciona** a carta no card em foco e sincroniza o Inspetor, **sem** abrir o modal de ação acidentalmente.
+  - No **mobile**, tocar em uma carta do dock (`#player-hand .card`) **seleciona** a carta no card em foco (inclusive fora do seu turno) e sincroniza o Inspetor, **sem** abrir o modal de ação nem o Spotlight acidentalmente.
+  - Tocar na **arte / ícone** da Carta em Foco abre o overlay **Spotlight** (`#card-spotlight`) completo com atributos e efeitos.
   - A execução (Invocar / Ativar / Equipar / Baixar) é iniciada pelo botão principal (CTA) dentro da Carta em Foco, que abre o `#action-modal` padrão (`onPlayHandCard(handIndex)`).
   - O botão CTA fica desabilitado fora da fase `MAIN` do turno do jogador, durante animações (`isBusy`) ou após o fim do duelo (`winner`).
   - No **desktop**, clicar em uma carta da mão continua abrindo imediatamente o `#action-modal`.
@@ -44,9 +45,10 @@ Por decisão de produto, a interface exibe **exclusivamente o modo FOCO**, sem o
 
 1. Ao entrar na arena pelo celular (`<= 900px`), o jogador vê imediatamente sua primeira carta da mão em destaque logo abaixo do tabuleiro, com arte, nome, categoria, atributos (`ATK`/`DEF` quando monstro), descrição de até 2 linhas e botão de ação em gradiente.
 2. Abaixo da carta em foco, todas as 5 cartas iniciais ficam visíveis lado a lado no dock compacto, com a carta selecionada destacada por anel neon azul (`#38bdf8`) e borda da categoria.
-3. Tocar em outra carta do dock atualiza instantaneamente a Carta em Foco e o Inspetor de Carta.
-4. Tocar no botão principal da Carta em Foco abre o modal de ação padrão (ex.: Invocar em Ataque / Baixar em Defesa, Ativar / Baixar Magia ou Armadilha).
-5. Caso a mão fique vazia, é exibido o aviso: *"Nenhuma carta na mão neste momento."*
+3. Tocar em outra carta do dock atualiza instantaneamente a Carta em Foco (mesmo fora do turno).
+4. Tocar na arte/ícone da Carta em Foco ou em qualquer carta **revelada** em campo (incluindo monstros, magias e equipamentos do oponente) abre o overlay **Spotlight** (`#card-spotlight`).
+5. Tocar no botão principal da Carta em Foco abre o modal de ação padrão (ex.: Invocar em Ataque / Baixar em Defesa, Ativar / Baixar Magia ou Armadilha).
+6. Caso a mão fique vazia, é exibido o aviso: *"Nenhuma carta na mão neste momento."*
 
 ---
 
@@ -68,8 +70,10 @@ Por decisão de produto, a interface exibe **exclusivamente o modo FOCO**, sem o
 - [ ] `npm run client:build` compila TypeScript e gera bundle sem erros.
 - [ ] No Desktop (`1440×900`), `.mobile-hand-focus` permanece oculto e o clique direto na mão abre o modal de ação.
 - [ ] No Mobile (`390×844`):
+  - `.sidebar-column` (abas Inspetor de Carta e Histórico do Duelo) está oculta (`display: none`).
   - Não existem botões/rótulos `Foco`, `Grade` ou `Expandir` em `.arena-player-card`.
   - `.arena-player-card` fica posicionado acima de `.control-bar`.
   - Tocar em uma carta do dock aplica `.is-hand-focused`, atualiza `.mobile-hand-focus-name` e mantém `#action-modal` oculto.
+  - Tocar na arte/ícone da Carta em Foco abre `#card-spotlight` (`.card-spotlight-frame`).
   - Tocar em `.mobile-hand-focus-btn` abre `#action-modal` normalmente.
 - [ ] `npm run test:engine` e `npm run test:e2e` passam sem regressões.
