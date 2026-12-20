@@ -3330,7 +3330,8 @@ body {
 .slot-label-short,
 .lp-max-readout,
 .counter-text,
-.deck-pile-prefix {
+.deck-pile-prefix,
+.btn-mobile-concede {
     display: none;
 }
 

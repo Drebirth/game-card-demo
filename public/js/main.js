@@ -14,6 +14,8 @@
     let trapCountdownTimer = null;
     let pvpEventsBound = false;
     let pvpVfxChain = Promise.resolve();
+    let duelHistoryLockArmed = false;
+    let navigationLockListenersBound = false;
 
     const PVP_ACTIVE_KEY = 'card_duel_pvp_active';
 
@@ -128,10 +130,136 @@
                 FieldBackdrop.clear();
             }
         }
+        syncDuelNavigationLock();
+    }
+
+    function isArenaViewVisible() {
+        const arenaView = document.getElementById('view-arena');
+        return Boolean(arenaView && arenaView.classList && !arenaView.classList.contains('hidden'));
+    }
+
+    function isDuelNavigationLocked() {
+        return Boolean(isArenaViewVisible() && state && !state.winner);
+    }
+
+    function canPlayerConcedeNow() {
+        return Boolean(state && !state.winner && !state.isBusy && state.activePlayer === 'player');
+    }
+
+    function hasBlockingDuelModalOpen() {
+        const ids = ['trap-modal', 'twist-modal', 'graveyard-modal'];
+        for (let i = 0; i < ids.length; i++) {
+            const el = document.getElementById(ids[i]);
+            if (el && el.classList && !el.classList.contains('hidden')) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function syncDuelNavigationLock() {
+        if (typeof window === 'undefined' || !window.history) return;
+        if (isDuelNavigationLocked()) {
+            if (!duelHistoryLockArmed) {
+                duelHistoryLockArmed = true;
+                try {
+                    window.history.pushState({ cardDuelLock: true }, '', window.location.href);
+                } catch {
+                    // Ignora restrições de histórico do ambiente
+                }
+            }
+            return;
+        }
+
+        if (duelHistoryLockArmed) {
+            duelHistoryLockArmed = false;
+            if (window.history.state && window.history.state.cardDuelLock) {
+                try {
+                    window.history.replaceState({ cardDuelLock: false }, '', window.location.href);
+                } catch {
+                    // Ignora restrições de histórico do ambiente
+                }
+            }
+        }
+    }
+
+    async function executeConcedeDuel() {
+        if (!canPlayerConcedeNow()) return;
+        if (isP2pMode()) {
+            getApis().PvpClient.send('CONCEDE');
+            return;
+        }
+
+        const { Rules, Renderer } = getApis();
+        const res = Rules.concedeDuel(state, 'player');
+        if (!res || !res.ok) return;
+
+        syncDuelNavigationLock();
+        Renderer.render(state);
+        await syncDuelOutcomeIfNeeded();
+    }
+
+    function openConcedeConfirmModal() {
+        if (!canPlayerConcedeNow()) return;
+        const subtitle = isP2pMode()
+            ? 'Você se renderá e a vitória será concedida ao seu oponente.'
+            : 'O duelo será encerrado como derrota e registrado no seu histórico.';
+
+        openActionModal(
+            '🏳️ Desistir do Duelo?',
+            subtitle,
+            [
+                {
+                    label: 'Confirmar Desistência',
+                    className: 'btn-danger',
+                    onClick: () => {
+                        executeConcedeDuel();
+                    }
+                },
+                {
+                    label: 'Continuar Duelando',
+                    className: 'btn-outline',
+                    onClick: () => {}
+                }
+            ]
+        );
+    }
+
+    function bindDuelNavigationLockListeners() {
+        if (navigationLockListenersBound || typeof window === 'undefined') return;
+        navigationLockListenersBound = true;
+
+        window.addEventListener('popstate', () => {
+            if (!isDuelNavigationLocked()) {
+                duelHistoryLockArmed = false;
+                return;
+            }
+            duelHistoryLockArmed = true;
+            try {
+                window.history.pushState({ cardDuelLock: true }, '', window.location.href);
+            } catch {
+                // Ignora restrições de histórico do ambiente
+            }
+            if (canPlayerConcedeNow() && !hasBlockingDuelModalOpen()) {
+                openConcedeConfirmModal();
+            } else {
+                const hintEl = document.getElementById('action-hint');
+                if (hintEl) {
+                    hintEl.textContent = 'Aguarde seu turno para poder desistir do duelo.';
+                }
+            }
+        });
+
+        window.addEventListener('beforeunload', event => {
+            if (!isDuelNavigationLocked()) return;
+            event.preventDefault();
+            event.returnValue = '';
+        });
     }
 
     async function syncDuelOutcomeIfNeeded() {
         syncBattleMusicState();
+        syncDuelNavigationLock();
         if (!state || !state.winner || state.resultReported || !state.npcId) return;
         const { Api, Lobby } = getApis();
         if (!Api || !Api.getToken()) return;
@@ -1337,6 +1465,7 @@
             npcProfile: setup.npc,
             npcDeck: setup.npc.deck
         });
+        syncDuelNavigationLock();
         if (BGM) {
             BGM.startBattle({ level: setup.npc.level || 1, critical: false });
         }
@@ -1364,6 +1493,7 @@
         const { State, VFX, BGM } = getApis();
         VFX.clearAll();
         state = State.createInitialState();
+        syncDuelNavigationLock();
         if (BGM) {
             BGM.startBattle({ level: 1, critical: false });
         }
@@ -1540,6 +1670,7 @@
         }
         Renderer.render(state);
         syncBattleMusicState();
+        syncDuelNavigationLock();
     }
 
     function bindPvpClientEvents() {
@@ -1583,6 +1714,7 @@
             showView('view-arena');
             state = msg.state;
             getApis().Renderer.render(state);
+            syncDuelNavigationLock();
             if (BGM) {
                 BGM.startBattle({ level: 2, critical: false });
             }
@@ -1694,6 +1826,7 @@
 
     async function init() {
         const { Api, Lobby, CardStudio } = getApis();
+        bindDuelNavigationLockListeners();
 
         const arena = document.querySelector('.arena-column');
         arena.addEventListener('click', event => {
@@ -1819,6 +1952,10 @@
                 getApis().PvpClient.send('CONCEDE');
             }
         });
+        const btnMobileConcede = document.getElementById('btn-mobile-concede');
+        if (btnMobileConcede) {
+            btnMobileConcede.addEventListener('click', openConcedeConfirmModal);
+        }
         document.getElementById('btn-back-lobby').addEventListener('click', returnToLobby);
         document.getElementById('btn-gameover-lobby').addEventListener('click', returnToLobby);
 

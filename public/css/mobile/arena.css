@@ -682,6 +682,19 @@
     box-shadow: 0 0 12px rgba(168, 85, 247, 0.25);
 }
 
+#view-arena .control-actions .btn-mobile-concede {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-color: rgba(239, 68, 68, 0.55);
+    background: rgba(127, 29, 29, 0.34);
+    color: #fecaca;
+}
+
+#view-arena .control-actions .btn-mobile-concede:disabled {
+    opacity: 0.45;
+}
+
 /* =========================================================
    5. CARD UNIFICADO DO JOGADOR + MÃO HORIZONTAL
    ========================================================= */

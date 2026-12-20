@@ -1733,6 +1733,37 @@
         };
     }
 
+    function canConcedeDuel(state, playerKey) {
+        if (!state) return { ok: false, error: 'Nenhum duelo ativo.' };
+        if (state.winner) return { ok: false, error: 'O duelo já terminou.' };
+        if (state.activePlayer !== playerKey) return { ok: false, error: 'Você só pode desistir no seu turno.' };
+        return { ok: true };
+    }
+
+    function concedeDuel(state, playerKey) {
+        const check = canConcedeDuel(state, playerKey);
+        if (!check.ok) return check;
+
+        const { getOpponentKey, addLog } = getStateApi();
+        const oppKey = getOpponentKey(playerKey);
+        const playerName = (state.players[playerKey] && state.players[playerKey].name) || 'Jogador';
+        const oppName = (state.players[oppKey] && state.players[oppKey].name) || 'Oponente';
+
+        state.selectedAttackerSlot = null;
+        state.pendingSpellAction = null;
+        state.winner = oppKey;
+        state.winReason = playerKey === 'player'
+            ? `Você desistiu do duelo! Vitória de ${oppName}.`
+            : `${playerName} desistiu do duelo! Vitória de ${oppName}.`;
+        addLog(state, `FIM DE DUELO: ${state.winReason}`, 'gameover');
+
+        return {
+            ok: true,
+            winner: state.winner,
+            winReason: state.winReason
+        };
+    }
+
     root.CardDuel.Rules = {
         getElementMatchup,
         getFieldModifierForMonster,
@@ -1768,6 +1799,8 @@
         resolveAttack,
         drawCard,
         checkGameOver,
+        canConcedeDuel,
+        concedeDuel,
         endTurn,
         isHandRevealed,
         getTurnsUntilNextTwist,

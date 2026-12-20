@@ -631,6 +631,12 @@
         btnCancel.classList.toggle('hidden', !hasCancelable);
 
         btnEndTurn.disabled = !isPlayerTurn || state.isBusy || Boolean(state.winner);
+
+        const btnMobileConcede = document.getElementById('btn-mobile-concede');
+        if (btnMobileConcede) {
+            btnMobileConcede.classList.toggle('hidden', Boolean(state.winner));
+            btnMobileConcede.disabled = !isPlayerTurn || state.isBusy || Boolean(state.winner);
+        }
     }
 
     function formatInspectorTypeLabel(card) {
