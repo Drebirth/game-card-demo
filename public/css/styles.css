@@ -3605,6 +3605,7 @@ body {
 
 /* Transformação visual da Arena por elemento do campo ativo */
 .arena-board-surface {
+    position: relative;
     transition: background 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
 }
 
@@ -4039,8 +4040,16 @@ body {
 }
 
 /* =========================================================
-   HOLOGRAMA 3D DE ATAQUE (CSS 3D PURO / ARENA NEON)
+   HOLOGRAMA 3D — ATAQUE, DEFESA REVELADA, CAMPO E MAGIAS
    ========================================================= */
+.vfx-field-holo-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 18;
+    overflow: visible;
+}
+
 .vfx-holo-source-active {
     opacity: 0.45 !important;
     filter: brightness(1.35) saturate(1.2);
@@ -4056,6 +4065,73 @@ body {
     z-index: 95;
     perspective: 760px;
     transform-style: preserve-3d;
+}
+
+.vfx-holo-stage.is-persistent {
+    position: absolute;
+    z-index: 2;
+    opacity: 0.9;
+    transition: opacity 140ms ease;
+}
+
+.vfx-holo-stage.is-suppressed {
+    opacity: 0 !important;
+}
+
+.vfx-holo-stage.is-persistent .vfx-holo-emitter {
+    opacity: 0.85;
+}
+
+.vfx-holo-stage.is-persistent .vfx-holo-beam {
+    opacity: 0.62;
+}
+
+.vfx-holo-stage.is-persistent .vfx-holo-img {
+    opacity: 0.86;
+}
+
+.vfx-holo-stage.is-persistent .vfx-holo-art-layer {
+    animation: vfxHoloFloat 2.2s ease-in-out infinite alternate;
+}
+
+.vfx-holo-stage.is-defense-holo .vfx-holo-art-layer {
+    box-shadow:
+        0 0 20px rgba(56, 189, 248, 0.55),
+        0 0 12px rgba(var(--holo-rgb), 0.45),
+        inset 0 0 16px rgba(56, 189, 248, 0.28);
+}
+
+.vfx-holo-stage.is-defense-holo .vfx-holo-aura {
+    background: radial-gradient(
+        circle at center,
+        rgba(56, 189, 248, 0.55) 0%,
+        rgba(var(--holo-rgb), 0.26) 55%,
+        transparent 80%
+    );
+}
+
+.vfx-holo-stage.is-spell-holo,
+.vfx-holo-stage.is-spell-cast {
+    --holo-color: #22d3ee;
+    --holo-rgb: 34, 211, 238;
+}
+
+.vfx-holo-stage.is-field-holo .vfx-holo-atk-badge {
+    letter-spacing: 0.06em;
+}
+
+.vfx-holo-atk-badge.is-def-badge {
+    border-color: #38bdf8;
+    color: #e0f2fe;
+}
+
+.vfx-holo-atk-badge.is-spell-badge {
+    border-color: #22d3ee;
+    color: #cffafe;
+}
+
+.vfx-holo-atk-badge.is-field-badge {
+    letter-spacing: 0.06em;
 }
 
 /* 1. Base emissora (anel neon giratório) */
@@ -4236,6 +4312,28 @@ body {
 .vfx-holo-stage.is-reduced-motion .vfx-holo-art-layer,
 .vfx-holo-stage.is-reduced-motion .vfx-holo-scanlines {
     animation: none !important;
+}
+
+@media (max-width: 900px) {
+    .vfx-holo-stage.is-persistent .vfx-holo-art-layer {
+        border-width: 1px;
+        border-radius: 8px;
+    }
+
+    .vfx-holo-stage.is-persistent .vfx-holo-scanlines {
+        border-radius: 8px;
+    }
+
+    .vfx-holo-stage.is-persistent .vfx-holo-fallback-icon {
+        font-size: 1.45rem;
+    }
+
+    .vfx-holo-stage.is-persistent .vfx-holo-atk-badge {
+        font-size: 0.5rem;
+        padding: 1px 5px;
+        bottom: -7px;
+        border-width: 1px;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

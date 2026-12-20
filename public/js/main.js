@@ -118,6 +118,12 @@
                 el.classList.toggle('hidden', views[i] !== viewId);
             }
         }
+        if (viewId !== 'view-arena') {
+            const { VFX } = getApis();
+            if (VFX && typeof VFX.clearFieldHolograms === 'function') {
+                VFX.clearFieldHolograms();
+            }
+        }
     }
 
     async function syncDuelOutcomeIfNeeded() {
@@ -895,7 +901,7 @@
         Renderer.render(state);
 
         try {
-            await VFX.playSpellBefore('player', card, targetSlot, isStale, state);
+            await VFX.playSpellBefore('player', card, targetSlot, isStale, state, source === 'field' ? index : null);
             if (isStale()) return;
 
             const res = Rules.activateSpell(state, 'player', source, index, targetSlot);
@@ -1399,7 +1405,14 @@
             } else if (event.kind === 'SET') {
                 VFX.playSetEffect(event.ownerKey, event.slot);
             } else if (event.kind === 'SPELL') {
-                await VFX.playSpellBefore(event.casterKey, event.card, event.targetSlot, isStale, state);
+                await VFX.playSpellBefore(
+                    event.casterKey,
+                    event.card,
+                    event.targetSlot,
+                    isStale,
+                    state,
+                    event.source === 'field' && event.slot !== undefined ? event.slot : null
+                );
                 if (isStale()) return;
                 VFX.playSpellAfter(event.casterKey, event.card, event.targetSlot, state, { destroyedField: event.destroyedField });
                 if (event.specialEvents && event.specialEvents.length > 0) {

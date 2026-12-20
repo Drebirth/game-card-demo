@@ -42,6 +42,11 @@
     const pendingAttackCache = new Map();
     const pendingSpellDestroyCache = new Map();
     const pendingSlotDestroyCache = new Map();
+    const persistentHolos = new Map();
+    const suppressedFieldHoloKeys = new Set();
+    let fieldHoloLayerEl = null;
+    let fieldHoloResizeBound = false;
+    let fieldHoloResizeRaf = null;
     const activeTimers = new Set();
 
     function registerTimer(fn, ms) {
@@ -460,6 +465,7 @@
         pendingAttackCache.clear();
         pendingSpellDestroyCache.clear();
         pendingSlotDestroyCache.clear();
+        clearFieldHolograms();
         activeTimers.forEach(id => clearTimeout(id));
         activeTimers.clear();
         canvasParticles.length = 0;
@@ -896,6 +902,9 @@
 
         const pos = getCenter(slotEl || boardEl || getHudEl(casterKey));
         spawnImpactBurst(pos.x, pos.y, 'spell');
+        if (!isReducedMotionPreferred()) {
+            spawnHologramBaseParticles(pos.x, pos.y, color);
+        }
 
         if (boardEl && layer && typeof boardEl.getBoundingClientRect === 'function') {
             const bRect = boardEl.getBoundingClientRect();
@@ -938,7 +947,7 @@
         spawnFloatingText(pos.x, pos.y - 14, `${fieldCard.icon || '🌐'} ${fieldCard.name}`, 'spell');
     }
 
-    async function playSpellBefore(casterKey, spellCard, targetSlot, isStale, state) {
+    async function playSpellBefore(casterKey, spellCard, targetSlot, isStale, state, sourceSlot = null) {
         const staleCheck = isStale || function () { return false; };
         if (!spellCard || !hasDom()) return;
 
@@ -978,24 +987,35 @@
         const sfx = getSfx();
         if (sfx) sfx.playSpell();
 
-        playBanner(spellCard, 'MAGIA ATIVADA!', 'spell', 620);
-        await wait(560);
-        if (staleCheck()) return;
+        let holo = null;
+        try {
+            holo = mountSpellCastHologram(casterKey, spellCard, sourceSlot, state);
+            playBanner(spellCard, 'MAGIA ATIVADA!', 'spell', 620);
+            await wait(560);
+            if (staleCheck()) return;
 
-        const casterPos = getCenter(getHudEl(casterKey));
+            const casterPos = getCenter(getHudEl(casterKey));
 
-        if (spellCard.effectType === 'damage_lp') {
-            const targetPos = getCenter(getLpEl(oppKey) || getHudEl(oppKey));
-            spawnBeam(casterPos.x, casterPos.y, targetPos.x, targetPos.y, 'spell', 320);
-            await wait(320);
-        } else if (spellCard.effectType === 'destroy_monster' && targetSlot !== null) {
-            const targetPos = getCenter(getMonsterSlotEl(oppKey, targetSlot));
-            spawnBeam(casterPos.x, casterPos.y, targetPos.x, targetPos.y, 'spell', 320);
-            await wait(320);
-        } else if (spellCard.effectType === 'destroy_field') {
-            const targetPos = getCenter(getFieldSlotEl() || document.querySelector('.arena-board-surface'));
-            spawnBeam(casterPos.x, casterPos.y, targetPos.x, targetPos.y, 'spell', 320);
-            await wait(320);
+            if (spellCard.effectType === 'damage_lp') {
+                const targetPos = getCenter(getLpEl(oppKey) || getHudEl(oppKey));
+                spawnBeam(casterPos.x, casterPos.y, targetPos.x, targetPos.y, 'spell', 320);
+                await wait(320);
+            } else if (spellCard.effectType === 'destroy_monster' && targetSlot !== null) {
+                const targetPos = getCenter(getMonsterSlotEl(oppKey, targetSlot));
+                spawnBeam(casterPos.x, casterPos.y, targetPos.x, targetPos.y, 'spell', 320);
+                await wait(320);
+            } else if (spellCard.effectType === 'destroy_field') {
+                const targetPos = getCenter(getFieldSlotEl() || document.querySelector('.arena-board-surface'));
+                spawnBeam(casterPos.x, casterPos.y, targetPos.x, targetPos.y, 'spell', 320);
+                await wait(320);
+            }
+
+            if (!staleCheck() && holo) {
+                applyHoloDissipate(holo, 140);
+                await wait(140);
+            }
+        } finally {
+            if (holo && holo.stage) holo.stage.remove();
         }
     }
 
@@ -1153,46 +1173,121 @@
         return false;
     }
 
-    function resolveEffectiveAtk(state, card) {
-        if (!card) return 0;
+    function shouldProjectFieldHologram(card) {
+        if (!card || Boolean(card.faceDown)) return false;
+        return card.type === 'monster' || card.type === 'spell' || card.type === 'field';
+    }
+
+    function resolveHologramPalette(card) {
+        if (card && card.type === 'spell') {
+            const hex = VARIANT_COLORS.spell;
+            return {
+                code: 'spell',
+                hex,
+                rgb: hexToRgbString(hex)
+            };
+        }
+        return resolveElementPalette(card && card.element);
+    }
+
+    function resolveEffectiveStats(state, card) {
+        const baseAtk = card && typeof card.atk === 'number' && Number.isFinite(card.atk) ? card.atk : 0;
+        const baseDef = card && typeof card.def === 'number' && Number.isFinite(card.def) ? card.def : 0;
+        if (!card) return { atk: 0, def: 0 };
         const rulesApi = root.CardDuel.Rules;
         if (state && rulesApi && typeof rulesApi.getEffectiveMonsterStats === 'function') {
             try {
                 const eff = rulesApi.getEffectiveMonsterStats(state, card);
-                if (eff && typeof eff.atk === 'number' && Number.isFinite(eff.atk)) {
-                    return eff.atk;
+                if (eff) {
+                    return {
+                        atk: typeof eff.atk === 'number' && Number.isFinite(eff.atk) ? eff.atk : baseAtk,
+                        def: typeof eff.def === 'number' && Number.isFinite(eff.def) ? eff.def : baseDef
+                    };
                 }
             } catch {
-                // Usa fallback para ATK base
+                // Usa fallback para stats base
             }
         }
-        return typeof card.atk === 'number' && Number.isFinite(card.atk) ? card.atk : 0;
+        return { atk: baseAtk, def: baseDef };
     }
 
-    function mountHologramStage(ownerKey, attackerSlot, attackerVis, card, state) {
-        const layer = getLayer();
-        if (!layer || !attackerVis || !attackerVis.rect || !card) return null;
+    function resolveEffectiveAtk(state, card) {
+        return resolveEffectiveStats(state, card).atk;
+    }
 
-        const rect = attackerVis.rect;
-        const palette = resolveElementPalette(card.element);
-        const reducedMotion = isReducedMotionPreferred();
-        const atkValue = resolveEffectiveAtk(state, card);
+    function resolveHologramBadge(card, state) {
+        if (!card) return '';
+        if (card.type === 'monster' || (!card.type && typeof card.atk === 'number')) {
+            const stats = resolveEffectiveStats(state, card);
+            return card.position === 'DEF' ? `🛡️ DEF ${stats.def}` : `ATK ${stats.atk}`;
+        }
+        if (card.type === 'field') return '🌐 CAMPO';
+        if (card.type === 'spell') return '✨ MAGIA';
+        return '';
+    }
 
-        const holoW = Math.max(96, Math.min(148, Math.round((rect.width || 92) * 1.25)));
-        const holoH = Math.round(holoW * 1.12);
-        const cx = rect.left + (rect.width || 0) / 2;
-        const cy = rect.top + (rect.height || 0) / 2;
+    function computeHoloStageBox(rect, card, persistent, boardRect) {
+        const rw = rect.width || (persistent ? 88 : 92);
+        const rh = rect.height || (persistent ? 92 : 110);
+        let holoW;
+        let holoH;
+
+        if (persistent) {
+            if (card && card.type === 'field' && rect.width > rect.height * 1.8) {
+                holoW = Math.max(42, Math.min(64, Math.round((rect.height || 44) * 1.15)));
+                holoH = Math.round(holoW * 0.96);
+            } else {
+                holoW = Math.max(46, Math.min(110, Math.round(rw * 0.88)));
+                holoH = Math.round(holoW * 0.94);
+            }
+        } else {
+            holoW = Math.max(96, Math.min(148, Math.round(rw * 1.25)));
+            holoH = Math.round(holoW * 1.12);
+        }
+
+        const offsetLeft = persistent && boardRect ? boardRect.left : 0;
+        const offsetTop = persistent && boardRect ? boardRect.top : 0;
+        const cx = (rect.left - offsetLeft) + rw / 2;
+        const cy = (rect.top - offsetTop) + rh / 2;
         const stageLeft = Math.round(cx - holoW / 2);
-        const stageTop = Math.round(cy - holoH * 0.72);
+        const stageTop = Math.round(cy - holoH * (persistent ? 0.62 : 0.72));
+
+        return { left: stageLeft, top: stageTop, width: holoW, height: holoH };
+    }
+
+    function applyStageGeometry(stage, rect, card, persistent, boardRect) {
+        if (!stage || !rect) return;
+        const box = computeHoloStageBox(rect, card, persistent, boardRect);
+        stage.style.left = `${box.left}px`;
+        stage.style.top = `${box.top}px`;
+        stage.style.width = `${box.width}px`;
+        stage.style.height = `${box.height}px`;
+    }
+
+    function mountHologramStage(ownerKey, attackerSlot, attackerVis, card, state, options = {}) {
+        const opts = options || {};
+        const container = opts.container || getLayer();
+        if (!container || !attackerVis || !attackerVis.rect || !card) return null;
+
+        const persistent = Boolean(opts.persistent);
+        const rect = attackerVis.rect;
+        const palette = resolveHologramPalette(card);
+        const reducedMotion = isReducedMotionPreferred();
+        const badgeText = resolveHologramBadge(card, state);
+
+        const stageClasses = ['vfx-holo-stage', `element-${palette.code}`];
+        if (persistent) stageClasses.push('is-persistent');
+        if (card.type === 'monster' && card.position === 'DEF') stageClasses.push('is-defense-holo');
+        if (card.type === 'field') stageClasses.push('is-field-holo');
+        if (card.type === 'spell') stageClasses.push('is-spell-holo');
+        if (opts.variantClass) stageClasses.push(opts.variantClass);
+        if (reducedMotion) stageClasses.push('is-reduced-motion');
 
         const stage = document.createElement('div');
-        stage.className = `vfx-holo-stage element-${palette.code}${reducedMotion ? ' is-reduced-motion' : ''}`;
+        stage.className = stageClasses.join(' ');
         stage.dataset.holoOwner = ownerKey || '';
         stage.dataset.holoSlot = String(attackerSlot !== null && attackerSlot !== undefined ? attackerSlot : '');
-        stage.style.left = `${stageLeft}px`;
-        stage.style.top = `${stageTop}px`;
-        stage.style.width = `${holoW}px`;
-        stage.style.height = `${holoH}px`;
+        applyStageGeometry(stage, rect, card, persistent, opts.boardRect || null);
         stage.style.setProperty('--holo-color', palette.hex);
         stage.style.setProperty('--holo-rgb', palette.rgb);
         stage.style.setProperty('--holo-boot-dur', `${scaleMs(160)}ms`);
@@ -1215,11 +1310,12 @@
         const artLayer = document.createElement('div');
         artLayer.className = 'vfx-holo-art-layer';
 
+        const defaultIcon = card.type === 'field' ? '🌐' : (card.type === 'spell' ? '✨' : (card.position === 'DEF' ? '🛡️' : '⚔️'));
         const appendFallbackIcon = () => {
             artLayer.innerHTML = '';
             const fallback = document.createElement('div');
             fallback.className = 'vfx-holo-fallback-icon';
-            fallback.textContent = card.icon || '⚔️';
+            fallback.textContent = card.icon || defaultIcon;
             artLayer.appendChild(fallback);
         };
 
@@ -1227,7 +1323,7 @@
             const img = document.createElement('img');
             img.className = 'vfx-holo-img';
             img.src = card.imageUrl;
-            img.alt = card.name || 'Holograma de ataque';
+            img.alt = card.name || 'Holograma';
             img.onerror = appendFallbackIcon;
             artLayer.appendChild(img);
         } else {
@@ -1239,15 +1335,282 @@
         scanlines.className = 'vfx-holo-scanlines';
         projector.appendChild(scanlines);
 
-        const atkBadge = document.createElement('div');
-        atkBadge.className = 'vfx-holo-atk-badge';
-        atkBadge.textContent = `ATK ${atkValue}`;
-        projector.appendChild(atkBadge);
+        const badgeClasses = ['vfx-holo-atk-badge'];
+        if (card.type === 'monster' && card.position === 'DEF') badgeClasses.push('is-def-badge');
+        if (card.type === 'field') badgeClasses.push('is-field-badge');
+        if (card.type === 'spell') badgeClasses.push('is-spell-badge');
+
+        const badgeEl = document.createElement('div');
+        badgeEl.className = badgeClasses.join(' ');
+        badgeEl.textContent = badgeText;
+        projector.appendChild(badgeEl);
 
         stage.appendChild(projector);
-        layer.appendChild(stage);
+        container.appendChild(stage);
 
-        return { stage, emitter, beam, projector, palette, reducedMotion };
+        return { stage, emitter, beam, projector, badgeEl, palette, reducedMotion };
+    }
+
+    function ensureFieldHoloLayer() {
+        if (!hasDom()) return null;
+        const boardEl = document.querySelector('.arena-board-surface');
+        if (!boardEl) return null;
+        const existing = boardEl.querySelector('.vfx-field-holo-layer');
+        if (existing) {
+            fieldHoloLayerEl = existing;
+            return existing;
+        }
+        const layer = document.createElement('div');
+        layer.className = 'vfx-field-holo-layer';
+        layer.setAttribute('aria-hidden', 'true');
+        boardEl.appendChild(layer);
+        fieldHoloLayerEl = layer;
+        return layer;
+    }
+
+    function computePersistentHoloAnchorRect(key, anchorEl, card) {
+        if (!anchorEl || typeof anchorEl.getBoundingClientRect !== 'function') return null;
+        const baseRect = anchorEl.getBoundingClientRect();
+        if (!baseRect || !baseRect.width || !baseRect.height) return null;
+
+        if (key === 'field:active' && card && card.type === 'field' && baseRect.width > baseRect.height * 1.8) {
+            const innerIcon = typeof anchorEl.querySelector === 'function'
+                ? anchorEl.querySelector('.field-slot-art, .field-slot-icon')
+                : null;
+            if (innerIcon && typeof innerIcon.getBoundingClientRect === 'function') {
+                const iconRect = innerIcon.getBoundingClientRect();
+                if (iconRect && iconRect.width > 0 && iconRect.height > 0) {
+                    return iconRect;
+                }
+            }
+        }
+        return baseRect;
+    }
+
+    function repositionFieldHolograms() {
+        if (!hasDom() || persistentHolos.size === 0) return;
+        const boardEl = document.querySelector('.arena-board-surface');
+        if (!boardEl || typeof boardEl.getBoundingClientRect !== 'function') return;
+        const boardRect = boardEl.getBoundingClientRect();
+
+        persistentHolos.forEach((entry, key) => {
+            if (!entry || !entry.holo || !entry.holo.stage || !entry.anchorEl) return;
+            if (entry.anchorEl.isConnected === false) return;
+            const rect = computePersistentHoloAnchorRect(key, entry.anchorEl, entry.card);
+            if (!rect) return;
+            applyStageGeometry(entry.holo.stage, rect, entry.card, true, boardRect);
+        });
+    }
+
+    function bindFieldHoloResizeListener() {
+        if (fieldHoloResizeBound || typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+            return;
+        }
+        fieldHoloResizeBound = true;
+        window.addEventListener('resize', () => {
+            if (fieldHoloResizeRaf !== null) return;
+            const run = () => {
+                fieldHoloResizeRaf = null;
+                repositionFieldHolograms();
+            };
+            if (typeof requestAnimationFrame === 'function') {
+                fieldHoloResizeRaf = requestAnimationFrame(run);
+            } else {
+                run();
+            }
+        });
+    }
+
+    function setPersistentHoloSuppressed(key, suppressed) {
+        if (!key) return;
+        if (suppressed) {
+            suppressedFieldHoloKeys.add(key);
+        } else {
+            suppressedFieldHoloKeys.delete(key);
+        }
+        const entry = persistentHolos.get(key);
+        if (entry && entry.holo && entry.holo.stage && entry.holo.stage.classList) {
+            entry.holo.stage.classList.toggle('is-suppressed', Boolean(suppressed));
+        }
+    }
+
+    function clearFieldHolograms() {
+        persistentHolos.forEach(entry => {
+            if (entry && entry.holo && entry.holo.stage && typeof entry.holo.stage.remove === 'function') {
+                entry.holo.stage.remove();
+            }
+        });
+        persistentHolos.clear();
+        suppressedFieldHoloKeys.clear();
+
+        if (!hasDom()) {
+            fieldHoloLayerEl = null;
+            return;
+        }
+        if (fieldHoloLayerEl) {
+            fieldHoloLayerEl.innerHTML = '';
+        }
+        document.querySelectorAll('.vfx-field-holo-layer').forEach(layer => {
+            layer.innerHTML = '';
+        });
+    }
+
+    function syncFieldHolograms(state) {
+        if (!hasDom()) return;
+        const arenaView = document.getElementById('view-arena');
+        if (!arenaView || (arenaView.classList && arenaView.classList.contains('hidden')) || !state || !state.players) {
+            clearFieldHolograms();
+            return;
+        }
+
+        const boardEl = document.querySelector('.arena-board-surface');
+        const layer = ensureFieldHoloLayer();
+        if (!boardEl || !layer || typeof boardEl.getBoundingClientRect !== 'function') return;
+
+        bindFieldHoloResizeListener();
+        const boardRect = boardEl.getBoundingClientRect();
+        const desired = new Map();
+
+        ['player', 'npc'].forEach(ownerKey => {
+            const p = state.players[ownerKey];
+            if (!p) return;
+
+            const monsters = Array.isArray(p.monsterZone) ? p.monsterZone : [];
+            for (let i = 0; i < monsters.length; i++) {
+                const card = monsters[i];
+                if (shouldProjectFieldHologram(card)) {
+                    const anchorEl = getMonsterSlotEl(ownerKey, i);
+                    if (anchorEl) {
+                        desired.set(`monster:${ownerKey}:${i}`, { ownerKey, slotKey: i, card, anchorEl });
+                    }
+                }
+            }
+
+            const spells = Array.isArray(p.spellTrapZone) ? p.spellTrapZone : [];
+            for (let i = 0; i < spells.length; i++) {
+                const card = spells[i];
+                if (shouldProjectFieldHologram(card)) {
+                    const anchorEl = getSpellSlotEl(ownerKey, i);
+                    if (anchorEl) {
+                        desired.set(`spell:${ownerKey}:${i}`, { ownerKey, slotKey: i, card, anchorEl });
+                    }
+                }
+            }
+        });
+
+        const activeField = state.activeField;
+        if (activeField && activeField.card && shouldProjectFieldHologram(activeField.card)) {
+            const fieldEl = getFieldSlotEl();
+            if (fieldEl) {
+                desired.set('field:active', {
+                    ownerKey: activeField.ownerKey || 'player',
+                    slotKey: 'field',
+                    card: activeField.card,
+                    anchorEl: fieldEl
+                });
+            }
+        }
+
+        persistentHolos.forEach((entry, key) => {
+            if (!desired.has(key)) {
+                if (entry && entry.holo && entry.holo.stage && typeof entry.holo.stage.remove === 'function') {
+                    entry.holo.stage.remove();
+                }
+                persistentHolos.delete(key);
+            }
+        });
+
+        desired.forEach((item, key) => {
+            const { ownerKey, slotKey, card, anchorEl } = item;
+            const anchorRect = computePersistentHoloAnchorRect(key, anchorEl, card);
+            if (!anchorRect) return;
+
+            const signature = `${card.id || card.code || card.name}|${card.type}|${card.position || ''}|${card.element || ''}|${card.imageUrl || ''}`;
+            const existing = persistentHolos.get(key);
+            const isSuppressed = suppressedFieldHoloKeys.has(key);
+
+            if (existing && existing.signature === signature && existing.holo && existing.holo.stage) {
+                existing.anchorEl = anchorEl;
+                existing.card = card;
+                applyStageGeometry(existing.holo.stage, anchorRect, card, true, boardRect);
+                if (existing.holo.badgeEl) {
+                    existing.holo.badgeEl.textContent = resolveHologramBadge(card, state);
+                }
+                if (existing.holo.stage.classList) {
+                    existing.holo.stage.classList.toggle('is-suppressed', isSuppressed);
+                }
+                return;
+            }
+
+            if (existing && existing.holo && existing.holo.stage && typeof existing.holo.stage.remove === 'function') {
+                existing.holo.stage.remove();
+            }
+
+            const holo = mountHologramStage(ownerKey, slotKey, { rect: anchorRect }, card, state, {
+                container: layer,
+                persistent: true,
+                boardRect
+            });
+            if (!holo) return;
+            if (isSuppressed && holo.stage && holo.stage.classList) {
+                holo.stage.classList.add('is-suppressed');
+            }
+            persistentHolos.set(key, { signature, holo, anchorEl, card });
+        });
+    }
+
+    function mountSpellCastHologram(casterKey, spellCard, sourceSlot, state) {
+        if (!hasDom() || !spellCard || (spellCard.type !== 'spell' && spellCard.type !== 'field')) {
+            return null;
+        }
+        const anchorEl = (sourceSlot !== null && sourceSlot !== undefined ? getSpellSlotEl(casterKey, sourceSlot) : null)
+            || document.getElementById(`${casterKey}-spell-zone`)
+            || getHudEl(casterKey);
+        if (!anchorEl || typeof anchorEl.getBoundingClientRect !== 'function') return null;
+
+        const rawRect = anchorEl.getBoundingClientRect();
+        if (!rawRect) return null;
+
+        let anchorRect = rawRect;
+        if ((rawRect.width || 0) > 180) {
+            const cx = rawRect.left + rawRect.width / 2;
+            const cy = rawRect.top + (rawRect.height || 0) / 2;
+            const w = 92;
+            const h = 110;
+            anchorRect = {
+                left: cx - w / 2,
+                top: cy - h / 2,
+                width: w,
+                height: h
+            };
+        }
+
+        const holo = mountHologramStage(casterKey, sourceSlot, { rect: anchorRect }, spellCard, state, {
+            persistent: false,
+            variantClass: 'is-spell-cast'
+        });
+        if (holo && !holo.reducedMotion) {
+            const p = getRectCenter(anchorRect);
+            spawnHologramBaseParticles(p.x, p.y, holo.palette.hex);
+        }
+        return holo;
+    }
+
+    async function playHologramSpell(casterKey, spellCard, sourceSlot, isStale, state) {
+        const staleCheck = isStale || function () { return false; };
+        if (!hasDom() || !spellCard || (spellCard.type !== 'spell' && spellCard.type !== 'field')) return;
+
+        let holo = null;
+        try {
+            holo = mountSpellCastHologram(casterKey, spellCard, sourceSlot, state);
+            if (!holo) return;
+            await wait(520);
+            if (staleCheck()) return;
+            applyHoloDissipate(holo, 160);
+            await wait(160);
+        } finally {
+            if (holo && holo.stage) holo.stage.remove();
+        }
     }
 
     function spawnHologramBaseParticles(x, y, hexColor) {
@@ -1307,9 +1670,11 @@
         const p1 = getRectCenter(attackerVis.rect);
         const p2 = targetVis ? getRectCenter(targetVis.rect) : getCenter(targetEl);
         const attackerDomCard = attackerSlotEl ? attackerSlotEl.querySelector('.card') : null;
+        const holoKey = `monster:${ownerKey}:${attackerSlot}`;
         let holo = null;
 
         try {
+            setPersistentHoloSuppressed(holoKey, true);
             holo = mountHologramStage(ownerKey, attackerSlot, attackerVis, card, state);
             if (!holo) return;
 
@@ -1355,6 +1720,7 @@
         } finally {
             if (holo && holo.stage) holo.stage.remove();
             if (attackerDomCard) attackerDomCard.classList.remove('vfx-holo-source-active');
+            setPersistentHoloSuppressed(holoKey, false);
         }
     }
 
@@ -1388,11 +1754,13 @@
 
         const attackerDomCard = attackerSlotEl ? attackerSlotEl.querySelector('.card') : null;
         const useHologram = Boolean(layer && attackerVis && attackerCard && !attackerCard.faceDown);
+        const holoKey = `monster:${attackerKey}:${attackerSlot}`;
         let dashClone = null;
         let holo = null;
 
         try {
             if (useHologram) {
+                setPersistentHoloSuppressed(holoKey, true);
                 holo = mountHologramStage(attackerKey, attackerSlot, attackerVis, attackerCard, state);
                 if (holo) {
                     if (attackerDomCard) attackerDomCard.classList.add('vfx-holo-source-active');
@@ -1552,6 +1920,9 @@
             if (attackerDomCard) {
                 attackerDomCard.classList.remove('vfx-card-hidden');
                 attackerDomCard.classList.remove('vfx-holo-source-active');
+            }
+            if (useHologram) {
+                setPersistentHoloSuppressed(holoKey, false);
             }
         }
     }
@@ -2032,6 +2403,10 @@
         playAttackBefore,
         playAttackAfter,
         playHologramAttack,
+        playHologramSpell,
+        shouldProjectFieldHologram,
+        syncFieldHolograms,
+        clearFieldHolograms,
         playDrawAnimation,
         playOpeningDeal,
         playBanner,

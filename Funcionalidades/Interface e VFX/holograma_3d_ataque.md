@@ -1,85 +1,90 @@
-# Holograma 3D de Ataque
+# Holograma 3D (Ataque, Defesa Revelada, Campo e Magias)
 
-> **Status:** Implementada.
+> **Status:** Implementada (regra expandida para monstros em ATK/DEF e magias viradas para cima).
 
 ## Objetivo
-Projetar um **holograma 3D estilizado** a partir da arte oficial da carta atacante no momento do combate, elevando a sensação de impacto visual no tema **Arena Neon** sem depender de bibliotecas externas (Three.js/bundler) e mantendo 60 fps em desktop e mobile.
+Projetar **hologramas 3D estilizados** no tema **Arena Neon** (CSS 3D puro, sem bibliotecas externas) para todas as **cartas de Monstro e Magia viradas para cima** em campo — incluindo monstros em **posição de Defesa revelada** — além de projeções de ação durante **ataques** e **ativações de Magias**, mantendo 60 fps em desktop e mobile.
 
 ---
 
 ## Regras de Negócio e Escopo
 
-- **Momento de ativação**:
-  - Disparado exclusivamente durante a sequência de ataque (`VFX.playAttackBefore`), sobre o slot do monstro atacante (`#player-monster-zone` ou `#npc-monster-zone`).
-  - Funciona tanto para ataques contra monstros quanto para ataques diretos aos LP, nos modos **vs NPC** e **PvP**.
+- **Modelo Híbrido (Holograma Contínuo em Campo + Projeção nas Ações)**:
+  - **Monstros virados para cima (`faceDown === false`)** em `monsterZone`:
+    - **Modo ATK (`position === 'ATK'`)**: holograma 3D contínuo em pé sobre o slot, paleta do elemento, selo `ATK <efetivo>`.
+    - **Modo DEF revelado (`position === 'DEF'`)**: holograma 3D contínuo em pé sobre o slot (não rotaciona 90° junto com `.card-defense-wrap`), aura/borda reforçada em tom defensivo ciano-azulado (`.is-defense-holo`), selo `🛡️ DEF <efetivo>`.
+  - **Magia de Campo ativa (`state.activeField.card`, `type === 'field'`, `faceDown === false`)**:
+    - Holograma 3D elemental contínuo sobre `#arena-field-slot` (`.is-field-holo`), selo `🌐 CAMPO`.
+    - No mobile (barra horizontal onde `width > height * 1.8`), o holograma é ancorado no ícone/arte (`.field-slot-art, .field-slot-icon`) para não cobrir o título da carta.
+    - Na ativação (`VFX.playFieldActivate`), dispara também burst de partículas de ignição na cor do elemento.
+  - **Cartas Mágicas comuns (`type === 'spell'`)**:
+    - Durante a ativação (`VFX.playSpellBefore`, tanto da mão quanto baixadas ao virar para cima), projetam um holograma 3D arcano ciano (`#22d3ee`, `.is-spell-cast`) com selo `✨ MAGIA`.
+    - Caso alguma Magia permaneça virada para cima (`faceDown === false`) em `spellTrapZone`, `shouldProjectFieldHologram` também exibe holograma contínuo ciano (`.is-spell-holo`).
+  - **Ataque (`VFX.playAttackBefore` / `VFX.playHologramAttack`)**:
+    - Suprime temporariamente (`.is-suppressed`) o holograma contínuo do slot atacante enquanto o holograma de ataque executa ignição, recuo e avanço sobre o alvo, restaurando-o no bloco `finally`.
+- **Elegibilidade unificada (`VFX.shouldProjectFieldHologram(card)`)**:
+  - Retorna `false` para `!card`, `card.faceDown === true` ou `card.type === 'trap'`.
+  - Retorna `true` apenas para `card.type` em `['monster', 'spell', 'field']` quando `faceDown` for falso.
+- **Visibilidade e anti-spoiler**:
+  - Cartas com `faceDown === true` (monstros em Defesa Oculta, Magias/Armadilhas baixadas) e Armadilhas (`trap`) **nunca** projetam holograma antes da revelação.
+  - Em ataques contra monstros com `faceDown === true`, o holograma de ataque é projetado apenas para o **atacante** (o defensor segue o fluxo de revelação 3D via `playFlipReveal3D`; se sobreviver ao combate com `faceDown === false`, passa a exibir holograma contínuo de Defesa na próxima renderização).
 - **Origem da imagem e fallback**:
   - Usa a arte oficial da carta (`card.imageUrl` / `<img>`).
-  - Caso a carta não tenha imagem carregada, exibe um fallback estilizado com o ícone da carta (`card.icon`) e o selo de `ATK`.
-  - Artes com fundo transparente (PNG/WebP) potencializam o efeito de criatura "saltando" para fora da carta.
-- **Paleta por elemento**:
-  - Reaproveita o mapa declarativo `ELEMENT_COLORS` já existente em `public/js/ui/vfx.js` (`fire`, `water`, `ice`, `air`, `electric`, `light`, `shadow`, `neutral`) para definir `--holo-color` e `--holo-rgb`.
-- **Visibilidade e anti-spoiler**:
-  - Nunca exibe atributos ocultos ou cartas viradas para baixo antes da revelação.
-  - Em ataques contra monstros com `faceDown === true`, o holograma é projetado apenas para o **atacante** (o defensor segue o fluxo atual de revelação 3D via `playFlipReveal3D`).
+  - Caso a carta não tenha imagem carregada (ou ocorra erro de carregamento), exibe um fallback estilizado com o ícone da carta (`card.icon`).
+- **Paleta de cores**:
+  - **Monstros (ATK/DEF) e Magias de Campo**: reaproveita `ELEMENT_COLORS` (`fire`, `water`, `ice`, `air`, `electric`, `light`, `shadow`, `neutral`).
+  - **Magias comuns (`spell`)**: usa `VARIANT_COLORS.spell` (`#22d3ee`).
 - **Velocidade e interrupção segura**:
-  - Todas as durações passam por `VFX.scaleMs(...)`, respeitando o seletor de velocidade **1x / 2x**.
-  - Blocos `try/finally` e `VFX.clearAll()` removem imediatamente o nó holográfico caso o duelo seja encerrado, reiniciado ou interrompido.
+  - Durações de ação (ataque e ativação de magia) passam por `VFX.scaleMs(...)`, respeitando o seletor **1x / 2x**.
+  - Blocos `try/finally`, `VFX.clearFieldHolograms()` (ao sair da arena) e `VFX.clearAll()` garantem que não restem nós órfãos.
 - **Acessibilidade e desempenho**:
-  - Se o usuário estiver com `prefers-reduced-motion: reduce`, reduz ou ignora o *flicker*/balanço contínuo, mantendo apenas destaque luminoso estático.
-  - Animar apenas `transform`, `opacity` e `filter` leves em camada `#vfx-layer` (`pointer-events: none`).
+  - Respeita `prefers-reduced-motion: reduce`, removendo *flicker*, rotação e flutuação contínua.
+  - Camada persistente `.vfx-field-holo-layer` (`pointer-events: none`) montada dentro de `.arena-board-surface` para evitar recorte pelo `overflow: hidden` dos `.zone-slot` no mobile e reconciliada por `signature` para evitar reinício de animação/flicker a cada `Renderer.render`.
 
 ---
 
 ## Arquitetura Visual (Camadas CSS 3D)
 
-O holograma é montado dentro de `#vfx-layer` com `position: fixed`, ancorado nas coordenadas (`getBoundingClientRect()`) do slot do monstro atacante:
-
-1. **Base emissora (`.holo-emitter`)**
-   - Anel neon giratório plano na superfície do slot com brilho radial na cor do elemento.
-2. **Feixe de projeção (`.holo-beam`)**
-   - Cone translúcido em `clip-path: polygon(16% 100%, 84% 100%, 100% 0%, 0% 0%)` ligando a base da carta ao plano vertical do holograma.
-3. **Plano principal em perspectiva (`preserve-3d`)**
-   - Camada traseira (`translateZ(-10px)`): aura/silhueta hexagonal com leve `blur`.
-   - Camada central (`translateZ(14px)`): arte da carta (`<img>` ou ícone) com `drop-shadow` elementar e flutuação vertical suave.
-   - Camada de *scanlines* (`translateZ(20px)`): `repeating-linear-gradient` animado no eixo Y com `mask-image` radial.
-   - Camada frontal (`translateZ(26px)`): etiqueta flutuante minimalista com `ATK` atual da carta.
-
----
-
-## Fluxo de Animação (Timeline)
-
-Tempos base em **1x** (divididos por `2` em **2x** via `scaleMs`):
-
-| Etapa | Duração base | Comportamento |
-| :--- | :--- | :--- |
-| **1. Ignição (`holo-boot`)** | ~160 ms | Anel emissor aparece na carta; holograma sobe de `scaleY(0.05)` → `scaleY(1)` com rápido *flicker* de brilho. |
-| **2. Recuo (`wind-up`)** | ~110 ms | Leve recuo para trás e inclinação oposta ao alvo (`scale(0.95)`). |
-| **3. Avanço (`lunge`)** | ~190 ms | Avança em direção ao `rect` do alvo (ou zona de LP no ataque direto) com `scale(1.18)`. |
-| **4. Impacto** | sincronizado | Aciona o impacto/corte existente em `playAttackAfter` e partículas elementais no canvas. |
-| **5. Dissipação (`fade-out`)** | ~160 ms | Retorna/encolhe verticalmente com perda de opacidade e remove o DOM do `#vfx-layer`. |
+1. **Camada persistente (`.vfx-field-holo-layer`)**: posicionada absolutamente sobre `.arena-board-surface` (`z-index: 18`, `overflow: visible`), acompanhando `resize` via `requestAnimationFrame`.
+2. **Camada de ação (`#vfx-layer`)**: posicionada como `fixed` (`z-index: 90`/`95`) para hologramas de ataque e ativação de Magia.
+3. **Estrutura do estágio (`.vfx-holo-stage`)**:
+   - Base emissora (`.vfx-holo-emitter`): anel neon giratório.
+   - Feixe de projeção (`.vfx-holo-beam`): cone translúcido.
+   - Plano principal em perspectiva (`.vfx-holo-projector`, `preserve-3d`):
+     - Aura hexagonal (`.vfx-holo-aura`, `translateZ(-10px)`).
+     - Arte oficial ou ícone fallback (`.vfx-holo-art-layer`, `translateZ(14px)`).
+     - Scanlines animadas (`.vfx-holo-scanlines`, `translateZ(20px)`).
+     - Selo flutuante (`.vfx-holo-atk-badge`, `translateZ(26px)`): `ATK X`, `🛡️ DEF X`, `🌐 CAMPO` ou `✨ MAGIA`.
 
 ---
 
-## Evoluções Futuras (Opcional)
+## Fluxo / UX
 
-- **Fase 2 — WebGL / Shader 2.5D**: adicionar *aberração cromática (RGB split)*, Fresnel nas bordas e distorção *glitch* no momento do impacto usando um `<canvas>` WebGL ou Three.js leve.
-- **Fase 3 — Depth Map / Modelos `.glb`**: para cartas lendárias/épicas, suportar mapa de profundidade (relevo 3D real da foto) ou modelos 3D `.glb`/`.gltf` dedicados.
+- Ao invocar um monstro em **ATK**, o holograma 3D surge automaticamente em pé sobre o slot.
+- Ao baixar um monstro em **DEF**, nenhum holograma é exibido (sigilo preservado). Quando o monstro é revelado em combate e sobrevive, passa a exibir o holograma em pé com destaque defensivo e selo `🛡️ DEF <efetivo>`.
+- Ao ativar uma **Magia de Campo**, o campo recebe efeito visual/partículas e mantém o holograma elemental no `#arena-field-slot`.
+- Ao ativar uma **Magia comum**, um holograma ciano se projeta durante o banner/feixe e se dissipa ao resolver.
+- Ao **atacar**, o holograma contínuo do atacante fica oculto (`.is-suppressed`) enquanto o holograma de ataque executa ignição → recuo → avanço → impacto → dissipação.
+- Ao encerrar, reiniciar ou sair da arena, todos os hologramas são limpos imediatamente.
 
 ---
 
 ## Arquivos Impactados
 
-- `public/js/ui/vfx.js` — helpers `hexToRgbString`, `resolveElementPalette`, `isReducedMotionPreferred`, `resolveEffectiveAtk`, `mountHologramStage`, `playHologramAttack` (exportado em `CardDuel.VFX`) e integração no `playAttackBefore` e `clearAll`.
-- `public/css/styles.css` — classes `.vfx-holo-stage`, `.vfx-holo-emitter`, `.vfx-holo-beam`, `.vfx-holo-projector`, `.vfx-holo-aura`, `.vfx-holo-art-layer`, `.vfx-holo-img`, `.vfx-holo-fallback-icon`, `.vfx-holo-scanlines`, `.vfx-holo-atk-badge`, `.vfx-holo-source-active`, `@keyframes` e suporte a `prefers-reduced-motion: reduce`.
-- `public/js/main.js` — repasse de `event.preSnapshot.attackerCard` como override em `handlePvpVfxEvent` (`event.kind === 'ATTACK'`) para garantir projeção em replays PvP mesmo se o atacante for destruído.
-- `public/index.html` — atualização dos query params de cache-busting (`?v=20261219b`) em `styles.css`, `vfx.js` e `main.js`.
+- `public/js/ui/vfx.js` — estado e camada `.vfx-field-holo-layer`, `shouldProjectFieldHologram`, `resolveHologramPalette`, `resolveEffectiveStats`, `resolveHologramBadge`, `syncFieldHolograms`, `clearFieldHolograms`, `mountSpellCastHologram`, `playHologramSpell`, generalização de `mountHologramStage`, supressão em `playAttackBefore` / `playHologramAttack`, burst em `playFieldActivate`, limpeza em `clearAll` e novos exports em `CardDuel.VFX`.
+- `public/js/ui/renderer.js` — chamada a `VFX.syncFieldHolograms(state)` ao final de `render(state)`.
+- `public/js/main.js` — limpeza de hologramas persistentes em `showView` ao sair de `view-arena` e repasse de `sourceSlot` para `VFX.playSpellBefore` em `executePlayerSpell` e `handlePvpVfxEvent`.
+- `public/css/styles.css` — `position: relative` em `.arena-board-surface`, estilos de `.vfx-field-holo-layer`, `.vfx-holo-stage.is-persistent`, `.is-suppressed`, `.is-defense-holo`, `.is-spell-holo`, `.is-spell-cast`, `.is-field-holo`, badges e media query compacta `@media (max-width: 900px)`.
+- `public/index.html` — cache-busting `?v=20261220a` em `styles.css`, `vfx.js`, `renderer.js` e `main.js`.
 
 ---
 
 ## Critérios de Verificação
 
-- **Sintaxe**: `node --check` em todos os arquivos `.js` modificados.
-- **Execução headless**: `VFX.playHologramAttack` e `VFX.playAttackBefore` devem rodar sem lançar erro em ambiente Node (sem `document`).
-- **Limpeza de DOM**: após ataque completo ou interrupção via `VFX.clearAll()`, não devem restar elementos `.vfx-holo-*` em `#vfx-layer`.
-- **Velocidade 1x/2x**: confirmar que o tempo total escala corretamente com o toggle de velocidade.
-- **Visual**: testar em desktop e mobile com cartas de diferentes elementos (`fire`, `water`, `shadow`, etc.) e com ataques diretos aos LP.
+- **Sintaxe**: `node --check` em `public/js/ui/vfx.js`, `public/js/ui/renderer.js` e `public/js/main.js`.
+- **CSS**: verificação de chaves `{` / `}` balanceadas em `public/css/styles.css`.
+- **Elegibilidade e anti-spoiler**: `shouldProjectFieldHologram` retorna `true` apenas para monstros ATK/DEF, Magias e Magias de Campo com `faceDown === false`, e `false` para `faceDown === true` ou `trap`.
+- **Reconciliação sem flicker**: `syncFieldHolograms` cria hologramas apenas para cartas elegíveis, reaproveita nós DOM quando a `signature` não muda, atualiza o badge em mudanças de buff/debuff e remove nós de cartas destruídas ou viradas para baixo.
+- **Supressão durante ataque**: durante `playAttackBefore`, o holograma persistente do atacante recebe `.is-suppressed` e é restaurado ao finalizar.
+- **Ativação de Magia**: `playSpellBefore` e `playHologramSpell` montam holograma ciano (`.is-spell-cast`) com selo `✨ MAGIA`, respeitam `1x`/`2x` e removem o nó ao finalizar.
+- **Limpeza e headless**: `VFX.clearAll()` limpa `#vfx-layer` e `.vfx-field-holo-layer`; execução sem `document` não lança exceções.

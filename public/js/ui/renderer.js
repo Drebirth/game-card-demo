@@ -954,6 +954,10 @@
         renderInspector(state);
         renderLog(state);
         renderGameOver(state);
+        const VFX = root.CardDuel.VFX;
+        if (VFX && typeof VFX.syncFieldHolograms === 'function') {
+            VFX.syncFieldHolograms(state);
+        }
     }
 
     root.CardDuel.Renderer = {
