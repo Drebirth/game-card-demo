@@ -653,19 +653,22 @@
             return;
         }
 
-        if (card.type === 'spell') {
+        if (card.type === 'spell' || card.type === 'equip') {
             const actCheck = Rules.canActivateSpell(state, 'player', 'hand', handIndex);
             const setCheck = Rules.canSetSpellOrTrap(state, 'player', handIndex);
             const subtitle = actCheck.ok ? card.desc : actCheck.error;
+            const isEquip = card.type === 'equip';
 
             openActionModal(card.name, subtitle, [
                 {
-                    label: 'Ativar Magia Agora',
+                    label: isEquip ? 'Equipar em Monstro' : 'Ativar Magia Agora',
                     className: 'btn-primary',
                     disabled: !actCheck.ok,
                     onClick: () => {
                         if (card.needsTarget) {
                             state.pendingSpellAction = { source: 'hand', index: handIndex, card };
+                            state.inspectedCard = card;
+                            closeCardSpotlight();
                             Renderer.render(state);
                         } else {
                             executePlayerSpell('hand', handIndex, null);
@@ -809,24 +812,7 @@
         const card = state.players.player.spellTrapZone[slotIndex];
         if (!card) return;
 
-        if (card.type === 'field') {
-            const fieldCheck = Rules.canActivateFieldSpell(state, 'player', handIndex);
-            const activeField = state.activeField && state.activeField.card ? state.activeField.card : null;
-            const replaceNote = activeField
-                ? ` (Substituirá "${activeField.name}", enviando-a ao cemitério.)`
-                : '';
-            openActionModal(
-                card.name,
-                fieldCheck.ok ? card.desc + replaceNote : fieldCheck.error,
-                [
-                    {
-                        label: activeField ? 'Substituir Magia de Campo' : 'Ativar Magia de Campo',
-                        className: 'btn-primary',
-                        disabled: !fieldCheck.ok,
-                        onClick: () => executePlayerFieldSpell(handIndex)
-                    }
-                ]
-            );
+        if (card.type === 'equip' && !card.faceDown) {
             return;
         }
 
@@ -839,17 +825,20 @@
         }
 
         const actCheck = Rules.canActivateSpell(state, 'player', 'field', slotIndex);
+        const isEquip = card.type === 'equip';
         openActionModal(
             card.name,
             actCheck.ok ? card.desc : actCheck.error,
             [
                 {
-                    label: 'Ativar Magia',
+                    label: isEquip ? 'Equipar em Monstro' : 'Ativar Magia',
                     className: 'btn-primary',
                     disabled: !actCheck.ok,
                     onClick: () => {
                         if (card.needsTarget) {
                             state.pendingSpellAction = { source: 'field', index: slotIndex, card };
+                            state.inspectedCard = card;
+                            closeCardSpotlight();
                             Renderer.render(state);
                         } else {
                             executePlayerSpell('field', slotIndex, null);
@@ -1083,21 +1072,64 @@
         return card ? { owner, location, index, card } : null;
     }
 
+    function clearEquipLinkHighlight() {
+        if (typeof document === 'undefined') return;
+        document.querySelectorAll('.zone-slot.is-equip-linked-hover').forEach(el => {
+            el.classList.remove('is-equip-linked-hover');
+        });
+    }
+
+    function highlightEquipLinkForResolved(resolved) {
+        clearEquipLinkHighlight();
+        if (!state || !resolved || typeof document === 'undefined') return;
+        const { Rules } = getApis();
+        const { owner, location, index, card } = resolved;
+
+        if (location === 'spellTrap' && card.type === 'equip' && !card.faceDown) {
+            const target = Rules && Rules.getEquippedMonster ? Rules.getEquippedMonster(state, card) : null;
+            if (!target) return;
+            const eqSlot = document.querySelector(`#${owner}-spell-zone .zone-slot[data-index="${index}"]`);
+            const mSlot = document.querySelector(`#${target.ownerKey}-monster-zone .zone-slot[data-index="${target.slot}"]`);
+            if (eqSlot) eqSlot.classList.add('is-equip-linked-hover');
+            if (mSlot) mSlot.classList.add('is-equip-linked-hover');
+        } else if (location === 'monster' && Rules && Rules.getAttachedEquips) {
+            const attached = Rules.getAttachedEquips(state, owner, index, card);
+            if (!attached || attached.length === 0) return;
+            const mSlot = document.querySelector(`#${owner}-monster-zone .zone-slot[data-index="${index}"]`);
+            if (mSlot) mSlot.classList.add('is-equip-linked-hover');
+            for (let i = 0; i < attached.length; i++) {
+                const eqSlot = document.querySelector(`#${attached[i].ownerKey}-spell-zone .zone-slot[data-index="${attached[i].slot}"]`);
+                if (eqSlot) eqSlot.classList.add('is-equip-linked-hover');
+            }
+        }
+    }
+
     function handleHover(event) {
         if (!state) return;
+        // Durante seleção de alvo de magia/equipamento, bloqueia hover de informação
+        // para manter o Inspetor fixo na magia sendo conjurada.
+        if (state.pendingSpellAction) {
+            clearEquipLinkHighlight();
+            return;
+        }
         const targetNode =
             event.target.closest('.card') ||
             event.target.closest('#arena-field-slot.is-active') ||
             event.target.closest('.zone-slot.is-occupied');
         const resolved = getCardFromNode(targetNode);
-        if (!resolved) return;
+        if (!resolved) {
+            clearEquipLinkHighlight();
+            return;
+        }
 
         const { owner, location, card } = resolved;
         if (owner === 'npc') {
             if (location === 'hand' && !getApis().Rules.isHandRevealed(state, 'npc')) {
+                clearEquipLinkHighlight();
                 return;
             }
             if (card.faceDown) {
+                clearEquipLinkHighlight();
                 if (isHiddenDefenseMonster(state.inspectedCard)) {
                     state.inspectedCard = null;
                     getApis().Renderer.renderInspector(state);
@@ -1106,6 +1138,8 @@
             }
         }
 
+        highlightEquipLinkForResolved(resolved);
+
         if (state.inspectedCard !== card) {
             state.inspectedCard = card;
             getApis().Renderer.renderInspector(state);
@@ -1113,8 +1147,11 @@
     }
 
     function handleMouseOut(event) {
-        if (!state || !isHiddenDefenseMonster(state.inspectedCard)) return;
         const fromSlot = event.target.closest('.zone-slot');
+        if (fromSlot && (!event.relatedTarget || !fromSlot.contains(event.relatedTarget))) {
+            clearEquipLinkHighlight();
+        }
+        if (!state || !isHiddenDefenseMonster(state.inspectedCard)) return;
         if (!fromSlot) return;
         if (event.relatedTarget && fromSlot.contains(event.relatedTarget)) return;
 
@@ -1411,7 +1448,7 @@
                     event.targetSlot,
                     isStale,
                     state,
-                    event.source === 'field' && event.slot !== undefined ? event.slot : null
+                    event.source === 'field' && event.slot !== undefined ? event.slot : (event.slot !== undefined ? event.slot : null)
                 );
                 if (isStale()) return;
                 VFX.playSpellAfter(event.casterKey, event.card, event.targetSlot, state, { destroyedField: event.destroyedField });
@@ -1651,7 +1688,10 @@
 
         const arena = document.querySelector('.arena-column');
         arena.addEventListener('click', event => {
-            inspectCardFromTap(event);
+            const wasPendingSpell = Boolean(state && state.pendingSpellAction);
+            if (!wasPendingSpell) {
+                inspectCardFromTap(event);
+            }
             const beforeActionHidden = document.getElementById('action-modal').classList.contains('hidden');
             const clickedBattleTarget =
                 state &&
@@ -1668,7 +1708,7 @@
             handleArenaClick(event);
 
             const afterActionHidden = document.getElementById('action-modal').classList.contains('hidden');
-            if (resolved && beforeActionHidden && afterActionHidden && !clickedBattleTarget && !state.pendingSpellAction) {
+            if (resolved && beforeActionHidden && afterActionHidden && !clickedBattleTarget && !wasPendingSpell && !state.pendingSpellAction) {
                 const { owner, location, card } = resolved;
                 const isBattleOwnSelection =
                     state.phase === 'BATTLE' &&

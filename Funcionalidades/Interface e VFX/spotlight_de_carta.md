@@ -14,16 +14,18 @@ Exibir uma prévia ampliada e animada (**Spotlight**) da carta selecionada ao cl
 - **Anti-trapaça (sigilo):**
   - Cartas do oponente com `faceDown === true` e cartas da mão do oponente quando `Rules.isHandRevealed(state, 'npc')` for `false` **nunca** abrem o Spotlight.
   - Monstros próprios em Defesa Oculta podem ser inspecionados pelo próprio dono (comportamento consistente com o Inspetor).
-- **Fluxo de Batalha sem bloqueio:**
-  - Durante a seleção de alvo de Magia (`state.pendingSpellAction`) ou ao selecionar/atacar na `BATTLE`, o Spotlight não bloqueia os cliques no tabuleiro.
+- **Fluxo de Batalha e Seleção de Alvo sem bloqueio:**
+  - Durante a seleção de alvo de Magia/Equipamento (`state.pendingSpellAction`), o sistema captura `wasPendingSpell` **antes** de `handleArenaClick` para impedir que o Spotlight abra ao clicar no monstro alvo, e bloqueia `handleHover` / `inspectCardFromTap` para manter o **Inspetor fixo na magia sendo conjurada** até concluir ou cancelar a ação.
+  - Ao clicar em uma **Magia de Equipamento ativa (`faceDown === false`)**, o Spotlight abre normalmente exibindo o resumo do efeito e o monstro vinculado (respeitando anti-spoiler se oculto).
+  - Durante `BATTLE`, o Spotlight não bloqueia a seleção de atacante ou ataque.
 - **Atributos dinâmicos:**
-  - Monstros exibem `ATK` e `DEF` efetivos considerando a Magia de Campo ativa (`▲` bônus / `▼` penalidade + delta), além de vantagem/fraqueza elemental e status do Escudo Único (`consumido` quando já usado).
+  - Monstros exibem `ATK` e `DEF` efetivos considerando a Magia de Campo ativa **e** todas as Magias de Equipamento vinculadas (`▲` bônus / `▼` penalidade + delta), além de vantagem/fraqueza elemental, status do Escudo Único (`consumido` quando já usado) e caixa listando os equipamentos ativos / ataques por turno.
 
 ---
 
 ## Fluxo / UX
 1. Animação de entrada suave (`cardSpotlightBackdropIn` + `cardSpotlightZoomIn`) com desfoque de fundo (`backdrop-filter: blur(8px)`).
-2. Borda e brilho neon automáticos por tipo de carta (`monster` âmbar, `spell` ciano, `trap` magenta, `field` esmeralda).
+2. Borda e brilho neon automáticos por tipo de carta (`monster` âmbar, `spell` ciano, `equip` esmeralda-ciano, `trap` magenta, `field` esmeralda).
 3. **Desktop (`> 900px`):** card centralizado de até `410px` de largura com arte em destaque (`248px`).
 4. **Mobile (`<= 900px`):** card centralizado ocupando `92vw` (até `390px`, `max-height: 86dvh`, rolável) com arte de `215px`.
 5. **Fechamento:** clicar/tocar fora do card (backdrop), clicar no botão `×` ou pressionar `Escape`.

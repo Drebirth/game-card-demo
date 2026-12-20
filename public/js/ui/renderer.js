@@ -7,9 +7,26 @@
     const TYPE_LABELS = {
         monster: 'Monstro',
         spell: 'Magia',
+        equip: 'Magia de Equipamento',
         field: 'Magia de Campo',
         trap: 'Armadilha'
     };
+
+    function getEquipTargetDisplay(state, equipCard, equipOwner) {
+        const Rules = root.CardDuel.Rules;
+        if (!state || !equipCard || equipCard.type !== 'equip' || equipCard.faceDown || !equipCard.equippedTo) {
+            return null;
+        }
+        const resolved = Rules && Rules.getEquippedMonster ? Rules.getEquippedMonster(state, equipCard) : null;
+        if (!resolved || !resolved.card) return null;
+        const hiddenFromPlayer = resolved.ownerKey === 'npc' && resolved.card.faceDown;
+        return {
+            ownerKey: resolved.ownerKey,
+            slot: resolved.slot,
+            label: hiddenFromPlayer ? `Monstro M${resolved.slot + 1}` : resolved.card.name,
+            hidden: hiddenFromPlayer
+        };
+    }
 
     let lastRenderedDuelId = null;
     const lastDeckCounts = { player: null, npc: null };
@@ -88,12 +105,29 @@
                 badges.appendChild(spBadge);
             }
             if (card.type === 'monster' && opts.location === 'monster') {
+                if (state && Rules && Rules.getEquipModifierForMonster) {
+                    const eqMod = Rules.getEquipModifierForMonster(state, card);
+                    if (eqMod && eqMod.equips && eqMod.equips.length > 0) {
+                        const eqCount = eqMod.equips.length;
+                        const eqBadge = el('span', 'card-equip-badge', eqCount > 1 ? `🔗${eqCount}` : '🔗');
+                        const names = eqMod.equips.map(e => e.card.name).join(', ');
+                        eqBadge.title = `Equipado com: ${names}`;
+                        badges.appendChild(eqBadge);
+                    }
+                }
                 const posBadge = el('span', 'card-pos-badge' + (card.position === 'DEF' ? ' is-def' : ''), card.position);
                 badges.appendChild(posBadge);
             }
             if (badges.childNodes.length > 0) {
                 header.appendChild(badges);
             }
+        } else if (card.type === 'equip' && opts.location === 'spellTrap' && !card.faceDown) {
+            const badges = el('span', 'card-header-badges');
+            const eqBadge = el('span', 'card-equip-badge', '🔗');
+            const targetInfo = getEquipTargetDisplay(state, card, opts.owner);
+            eqBadge.title = targetInfo ? `Vinculada a: ${targetInfo.label}` : 'Magia de Equipamento ativa';
+            badges.appendChild(eqBadge);
+            header.appendChild(badges);
         }
         targetEl.appendChild(header);
 
@@ -111,20 +145,35 @@
             const showFieldMod = Boolean(state && opts.location === 'monster' && Rules && Rules.getEffectiveMonsterStats);
             const eff = showFieldMod
                 ? Rules.getEffectiveMonsterStats(state, card)
-                : { atk: card.atk, def: card.def, fieldMod: { status: 'neutral', atkDelta: 0, defDelta: 0 } };
-            const modStatus = eff.fieldMod ? eff.fieldMod.status : 'neutral';
-            const arrow = modStatus === 'buff' ? '▲' : (modStatus === 'debuff' ? '▼' : '');
+                : { atk: card.atk, def: card.def, fieldMod: { status: 'neutral', atkDelta: 0, defDelta: 0 }, totalMod: { status: 'neutral', atkDelta: 0, defDelta: 0 } };
+            const totalMod = eff.totalMod || eff.fieldMod || { status: 'neutral', atkDelta: 0, defDelta: 0 };
+            const atkStatus = totalMod.atkDelta > 0 ? 'buff' : (totalMod.atkDelta < 0 ? 'debuff' : 'neutral');
+            const defStatus = totalMod.defDelta > 0 ? 'buff' : (totalMod.defDelta < 0 ? 'debuff' : 'neutral');
+            const atkArrow = atkStatus === 'buff' ? '▲' : (atkStatus === 'debuff' ? '▼' : '');
+            const defArrow = defStatus === 'buff' ? '▲' : (defStatus === 'debuff' ? '▼' : '');
 
             const stats = el('div', 'card-stats');
-            const atkSpan = el('span', 'stat-atk' + (modStatus !== 'neutral' ? ' is-field-' + modStatus : ''));
+            const atkSpan = el('span', 'stat-atk' + (atkStatus !== 'neutral' ? ' is-field-' + atkStatus : ''));
             atkSpan.appendChild(el('span', 'stat-prefix', 'ATK '));
-            atkSpan.appendChild(document.createTextNode(String(eff.atk) + arrow));
-            const defSpan = el('span', 'stat-def' + (modStatus !== 'neutral' ? ' is-field-' + modStatus : ''));
+            atkSpan.appendChild(document.createTextNode(String(eff.atk) + atkArrow));
+            const defSpan = el('span', 'stat-def' + (defStatus !== 'neutral' ? ' is-field-' + defStatus : ''));
             defSpan.appendChild(el('span', 'stat-prefix', 'DEF '));
-            defSpan.appendChild(document.createTextNode(String(eff.def) + arrow));
+            defSpan.appendChild(document.createTextNode(String(eff.def) + defArrow));
             stats.appendChild(atkSpan);
             stats.appendChild(defSpan);
             targetEl.appendChild(stats);
+        } else if (card.type === 'equip') {
+            const targetInfo = opts.location === 'spellTrap' && !card.faceDown
+                ? getEquipTargetDisplay(state, card, opts.owner)
+                : null;
+            if (targetInfo) {
+                targetEl.appendChild(el('div', 'card-equip-link-chip', `🔗 ${targetInfo.label}`));
+            } else {
+                const shortText = cardsApi && cardsApi.formatEquipEffect
+                    ? cardsApi.formatEquipEffect(card)
+                    : card.desc;
+                targetEl.appendChild(el('div', 'card-short-desc', shortText || card.desc));
+            }
         } else {
             const shortText = card.type === 'field' && cardsApi && cardsApi.formatFieldEffect
                 ? cardsApi.formatFieldEffect(card)
@@ -199,7 +248,8 @@
 
             if (opts.owner === 'player') {
                 cardEl.classList.add('card-facedown');
-                cardEl.appendChild(el('div', 'card-facedown-emblem', card.type === 'trap' ? '🔮' : '📜'));
+                const downIcon = card.type === 'trap' ? '🔮' : (card.type === 'equip' ? '🔗' : '📜');
+                cardEl.appendChild(el('div', 'card-facedown-emblem', downIcon));
                 cardEl.appendChild(el('div', 'card-facedown-label', card.name));
                 return cardEl;
             }
@@ -208,6 +258,13 @@
         cardEl.classList.add('card-' + card.type);
         if (card.type === 'monster' && card.specialEffect) {
             cardEl.classList.add('card-has-special');
+        }
+        if (card.type === 'equip' && opts.location === 'spellTrap' && !card.faceDown) {
+            const targetInfo = getEquipTargetDisplay(state, card, opts.owner);
+            if (targetInfo) {
+                cardEl.dataset.equipTargetOwner = targetInfo.ownerKey;
+                cardEl.dataset.equipTargetSlot = String(targetInfo.slot);
+            }
         }
         appendCardFrontContent(cardEl, card, opts, state);
 
@@ -312,6 +369,19 @@
                     isExhausted
                 }, state);
                 slotEl.appendChild(cardNode);
+
+                if (zoneKey === 'spellTrap' && card.type === 'equip' && !card.faceDown) {
+                    const targetInfo = getEquipTargetDisplay(state, card, ownerKey);
+                    if (targetInfo) {
+                        slotEl.dataset.equipTargetOwner = targetInfo.ownerKey;
+                        slotEl.dataset.equipTargetSlot = String(targetInfo.slot);
+                    }
+                } else if (zoneKey === 'monster' && Rules && Rules.getEquipModifierForMonster) {
+                    const eqMod = Rules.getEquipModifierForMonster(state, card);
+                    if (eqMod && eqMod.equips && eqMod.equips.length > 0) {
+                        slotEl.dataset.hasEquip = 'true';
+                    }
+                }
 
                 if (elementMatchup === 'advantage' || elementMatchup === 'disadvantage') {
                     const chip = el(
@@ -458,10 +528,12 @@
                 : state.players.npc.name + ' está pensando e executando suas jogadas...';
         }
         if (state.pendingSpellAction) {
-            const targetDesc = state.pendingSpellAction.card.needsTarget === 'ally_monster'
+            const pendingCard = state.pendingSpellAction.card;
+            const kindLabel = pendingCard.type === 'equip' ? 'Equipamento' : 'Magia';
+            const targetDesc = pendingCard.needsTarget === 'ally_monster'
                 ? 'um monstro seu no campo'
                 : 'um monstro inimigo no campo';
-            return 'Magia "' + state.pendingSpellAction.card.name + '" pronta: clique em ' + targetDesc + '.';
+            return kindLabel + ' "' + pendingCard.name + '" pronto: clique em ' + targetDesc + '.';
         }
         if (state.phase === 'BATTLE') {
             if (state.selectedAttackerSlot !== null) {
@@ -638,15 +710,17 @@
             );
             const eff = isOnField && Rules && Rules.getEffectiveMonsterStats
                 ? Rules.getEffectiveMonsterStats(state, card)
-                : { atk: card.atk, def: card.def, fieldMod: { status: 'neutral', atkDelta: 0, defDelta: 0 } };
-            const mod = eff.fieldMod || { status: 'neutral', atkDelta: 0, defDelta: 0 };
+                : { atk: card.atk, def: card.def, maxAttacks: 1, fieldMod: { status: 'neutral', atkDelta: 0, defDelta: 0 }, totalMod: { status: 'neutral', atkDelta: 0, defDelta: 0 } };
+            const mod = eff.totalMod || eff.fieldMod || { status: 'neutral', atkDelta: 0, defDelta: 0 };
+            const atkStatus = mod.atkDelta > 0 ? 'buff' : (mod.atkDelta < 0 ? 'debuff' : 'neutral');
+            const defStatus = mod.defDelta > 0 ? 'buff' : (mod.defDelta < 0 ? 'debuff' : 'neutral');
 
             const stats = el('div', 'inspector-stats');
             const atkBox = el('div', 'inspector-stat-box');
             atkBox.appendChild(el('span', 'inspector-stat-label', 'ATK'));
             atkBox.appendChild(el(
                 'strong',
-                'stat-atk' + (mod.status !== 'neutral' ? ' is-field-' + mod.status : ''),
+                'stat-atk' + (atkStatus !== 'neutral' ? ' is-field-' + atkStatus : ''),
                 mod.atkDelta ? `${eff.atk} (${mod.atkDelta > 0 ? '+' : ''}${mod.atkDelta})` : String(card.atk)
             ));
 
@@ -654,7 +728,7 @@
             defBox.appendChild(el('span', 'inspector-stat-label', 'DEF'));
             defBox.appendChild(el(
                 'strong',
-                'stat-def' + (mod.status !== 'neutral' ? ' is-field-' + mod.status : ''),
+                'stat-def' + (defStatus !== 'neutral' ? ' is-field-' + defStatus : ''),
                 mod.defDelta ? `${eff.def} (${mod.defDelta > 0 ? '+' : ''}${mod.defDelta})` : String(card.def)
             ));
 
@@ -685,6 +759,22 @@
                     wrap.appendChild(el('div', 'inspector-special-box', specialText));
                 }
             }
+            if (Rules && Rules.getEquipModifierForMonster) {
+                const eqMod = Rules.getEquipModifierForMonster(state, card);
+                if (eqMod && eqMod.equips && eqMod.equips.length > 0) {
+                    const summaryParts = eqMod.equips.map(e => {
+                        const ef = cardsApi && cardsApi.formatEquipEffect ? cardsApi.formatEquipEffect(e.card) : e.card.desc;
+                        return `${e.card.name} (${ef})`;
+                    });
+                    const atkSuffix = eqMod.extraAttacks > 0 ? ` • ⚔️ Ataques/turno: ${1 + eqMod.extraAttacks}` : '';
+                    wrap.appendChild(el('div', 'inspector-equip-box', `🔗 Equipado com: ${summaryParts.join(', ')}${atkSuffix}`));
+                }
+            }
+        } else if (card.type === 'equip') {
+            const efText = cardsApi && cardsApi.formatEquipEffect ? cardsApi.formatEquipEffect(card) : card.desc;
+            const targetInfo = getEquipTargetDisplay(state, card);
+            const linkText = targetInfo ? ` • Vinculada a: ${targetInfo.label}` : '';
+            wrap.appendChild(el('div', 'inspector-equip-box', `🔗 ${efText}${linkText}`));
         } else if (card.type === 'field') {
             if (cardsApi && cardsApi.getElementMeta) {
                 const elemMeta = cardsApi.getElementMeta(card.element);
@@ -883,25 +973,28 @@
         if (card.type === 'monster') {
             const eff = (state && Rules && Rules.getEffectiveMonsterStats)
                 ? Rules.getEffectiveMonsterStats(state, card)
-                : { atk: card.atk, def: card.def, fieldMod: { status: 'neutral', atkDelta: 0, defDelta: 0 } };
-            const mod = eff.fieldMod || { status: 'neutral', atkDelta: 0, defDelta: 0 };
-            const arrow = mod.status === 'buff' ? ' ▲' : (mod.status === 'debuff' ? ' ▼' : '');
+                : { atk: card.atk, def: card.def, maxAttacks: 1, fieldMod: { status: 'neutral', atkDelta: 0, defDelta: 0 }, totalMod: { status: 'neutral', atkDelta: 0, defDelta: 0 } };
+            const mod = eff.totalMod || eff.fieldMod || { status: 'neutral', atkDelta: 0, defDelta: 0 };
+            const atkStatus = mod.atkDelta > 0 ? 'buff' : (mod.atkDelta < 0 ? 'debuff' : 'neutral');
+            const defStatus = mod.defDelta > 0 ? 'buff' : (mod.defDelta < 0 ? 'debuff' : 'neutral');
+            const atkArrow = atkStatus === 'buff' ? ' ▲' : (atkStatus === 'debuff' ? ' ▼' : '');
+            const defArrow = defStatus === 'buff' ? ' ▲' : (defStatus === 'debuff' ? ' ▼' : '');
 
             const stats = el('div', 'spotlight-stats');
             const atkBox = el('div', 'spotlight-stat-box');
             atkBox.appendChild(el('span', 'spotlight-stat-label', 'ATK'));
             atkBox.appendChild(el(
                 'strong',
-                'stat-atk' + (mod.status !== 'neutral' ? ' is-field-' + mod.status : ''),
-                mod.atkDelta ? `${eff.atk}${arrow} (${mod.atkDelta > 0 ? '+' : ''}${mod.atkDelta})` : String(card.atk)
+                'stat-atk' + (atkStatus !== 'neutral' ? ' is-field-' + atkStatus : ''),
+                mod.atkDelta ? `${eff.atk}${atkArrow} (${mod.atkDelta > 0 ? '+' : ''}${mod.atkDelta})` : String(card.atk)
             ));
 
             const defBox = el('div', 'spotlight-stat-box');
             defBox.appendChild(el('span', 'spotlight-stat-label', 'DEF'));
             defBox.appendChild(el(
                 'strong',
-                'stat-def' + (mod.status !== 'neutral' ? ' is-field-' + mod.status : ''),
-                mod.defDelta ? `${eff.def}${arrow} (${mod.defDelta > 0 ? '+' : ''}${mod.defDelta})` : String(card.def)
+                'stat-def' + (defStatus !== 'neutral' ? ' is-field-' + defStatus : ''),
+                mod.defDelta ? `${eff.def}${defArrow} (${mod.defDelta > 0 ? '+' : ''}${mod.defDelta})` : String(card.def)
             ));
 
             stats.appendChild(atkBox);
@@ -922,9 +1015,26 @@
                 }
             }
             wrap.appendChild(el('div', 'spotlight-element-box element-' + elemMeta.code, elemText));
+        } else if (card.type === 'equip') {
+            const efText = cardsApi && cardsApi.formatEquipEffect ? cardsApi.formatEquipEffect(card) : card.desc;
+            const targetInfo = getEquipTargetDisplay(state, card);
+            const linkText = targetInfo ? ` • Vinculada a: ${targetInfo.label}` : '';
+            wrap.appendChild(el('div', 'spotlight-equip-box', `🔗 ${efText}${linkText}`));
         } else if (card.type === 'field' && elemMeta) {
             const summary = cardsApi.formatFieldEffect ? cardsApi.formatFieldEffect(card) : card.desc;
             wrap.appendChild(el('div', 'spotlight-element-box element-' + elemMeta.code, `${elemMeta.icon} ${elemMeta.label} • ${summary}`));
+        }
+
+        if (card.type === 'monster' && Rules && Rules.getEquipModifierForMonster && state) {
+            const eqMod = Rules.getEquipModifierForMonster(state, card);
+            if (eqMod && eqMod.equips && eqMod.equips.length > 0) {
+                const summaryParts = eqMod.equips.map(e => {
+                    const ef = cardsApi && cardsApi.formatEquipEffect ? cardsApi.formatEquipEffect(e.card) : e.card.desc;
+                    return `${e.card.name} (${ef})`;
+                });
+                const atkSuffix = eqMod.extraAttacks > 0 ? ` • ⚔️ Ataques/turno: ${1 + eqMod.extraAttacks}` : '';
+                wrap.appendChild(el('div', 'spotlight-equip-box', `🔗 Equipado com: ${summaryParts.join(', ')}${atkSuffix}`));
+            }
         }
 
         if (card.type === 'monster' && card.specialEffect && cardsApi && cardsApi.formatSpecialEffect) {

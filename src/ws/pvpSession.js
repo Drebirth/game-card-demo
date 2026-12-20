@@ -9,7 +9,16 @@ function mapKeyForViewer(key, viewerKey) {
     return key === viewerKey ? 'player' : 'npc';
 }
 
-function sanitizeCardForOpponent(card, location) {
+function remapCardForViewer(card, viewerKey) {
+    if (!card) return null;
+    const cloned = cloneCard(card);
+    if (cloned && cloned.equippedTo && cloned.equippedTo.ownerKey) {
+        cloned.equippedTo.ownerKey = mapKeyForViewer(cloned.equippedTo.ownerKey, viewerKey);
+    }
+    return cloned;
+}
+
+function sanitizeCardForOpponent(card, location, viewerKey = null) {
     if (!card) return null;
     if (card.faceDown) {
         if (location === 'monster') {
@@ -25,7 +34,7 @@ function sanitizeCardForOpponent(card, location) {
             faceDown: true
         };
     }
-    return cloneCard(card);
+    return viewerKey ? remapCardForViewer(card, viewerKey) : cloneCard(card);
 }
 
 function mapSpecialEventsForViewer(events, viewerKey) {
@@ -88,7 +97,7 @@ export function buildPlayerView(state, viewerKey, Rules, meta = {}) {
                 hand: (viewerPlayer.hand || []).map(cloneCard),
                 deck: Array.from({ length: (viewerPlayer.deck || []).length }, () => ({ hidden: true })),
                 monsterZone: (viewerPlayer.monsterZone || []).map(cloneCard),
-                spellTrapZone: (viewerPlayer.spellTrapZone || []).map(cloneCard),
+                spellTrapZone: (viewerPlayer.spellTrapZone || []).map(c => remapCardForViewer(c, viewerKey)),
                 graveyard: (viewerPlayer.graveyard || []).map(cloneCard),
                 hasSummonedThisTurn: Boolean(viewerPlayer.hasSummonedThisTurn),
                 handRevealedUntilTurn: viewerPlayer.handRevealedUntilTurn || 0
@@ -101,8 +110,8 @@ export function buildPlayerView(state, viewerKey, Rules, meta = {}) {
                     ? (oppPlayer.hand || []).map(cloneCard)
                     : Array.from({ length: (oppPlayer.hand || []).length }, () => ({ hidden: true })),
                 deck: Array.from({ length: (oppPlayer.deck || []).length }, () => ({ hidden: true })),
-                monsterZone: (oppPlayer.monsterZone || []).map(c => sanitizeCardForOpponent(c, 'monster')),
-                spellTrapZone: (oppPlayer.spellTrapZone || []).map(c => sanitizeCardForOpponent(c, 'spellTrap')),
+                monsterZone: (oppPlayer.monsterZone || []).map(c => sanitizeCardForOpponent(c, 'monster', viewerKey)),
+                spellTrapZone: (oppPlayer.spellTrapZone || []).map(c => sanitizeCardForOpponent(c, 'spellTrap', viewerKey)),
                 graveyard: (oppPlayer.graveyard || []).map(cloneCard),
                 hasSummonedThisTurn: Boolean(oppPlayer.hasSummonedThisTurn),
                 handRevealedUntilTurn: oppPlayer.handRevealedUntilTurn || 0
@@ -460,7 +469,10 @@ export function createPvpSession({
                 kind: 'SPELL',
                 casterKey: mapKeyForViewer(seatKey, viewerKey),
                 card: spellSnapshot,
+                source,
+                slot: res.slot !== undefined ? res.slot : (source === 'field' ? index : null),
                 targetSlot,
+                equipped: Boolean(res.equipped),
                 destroyedField: res.destroyedField
                     ? {
                         card: cloneCard(res.destroyedField.card),

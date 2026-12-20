@@ -88,15 +88,171 @@
         return { atkDelta: 0, defDelta: 0, status: 'neutral', fieldElement: fieldElem };
     }
 
+    function isEquipCard(card) {
+        return Boolean(card && card.type === 'equip');
+    }
+
+    function isSpellLikeCard(card) {
+        return Boolean(card && (card.type === 'spell' || card.type === 'equip'));
+    }
+
+    function isEquipLinkedToMonster(equipCard, ownerKey, slotIndex, monster) {
+        if (!equipCard || equipCard.type !== 'equip' || equipCard.faceDown || !equipCard.equippedTo) {
+            return false;
+        }
+        const link = equipCard.equippedTo;
+        if (monster && monster.instanceId && link.cardId) {
+            return link.cardId === monster.instanceId;
+        }
+        return link.ownerKey === ownerKey && link.slot === slotIndex;
+    }
+
+    function getMonsterSlotInfo(state, monster) {
+        if (!state || !state.players || !monster) return null;
+        const keys = ['player', 'npc'];
+        for (let k = 0; k < keys.length; k++) {
+            const ownerKey = keys[k];
+            const zone = state.players[ownerKey] && state.players[ownerKey].monsterZone;
+            if (!Array.isArray(zone)) continue;
+            for (let i = 0; i < zone.length; i++) {
+                if (zone[i] === monster || (monster.instanceId && zone[i] && zone[i].instanceId === monster.instanceId)) {
+                    return { ownerKey, slot: i };
+                }
+            }
+        }
+        return null;
+    }
+
+    function getAttachedEquips(state, ownerKey, slotIndex, monster = null) {
+        if (!state || !state.players) return [];
+        const target = monster || (state.players[ownerKey] && state.players[ownerKey].monsterZone[slotIndex]) || null;
+        const attached = [];
+        const keys = ['player', 'npc'];
+        for (let k = 0; k < keys.length; k++) {
+            const eqOwner = keys[k];
+            const zone = state.players[eqOwner] && state.players[eqOwner].spellTrapZone;
+            if (!Array.isArray(zone)) continue;
+            for (let i = 0; i < zone.length; i++) {
+                const eqCard = zone[i];
+                if (isEquipLinkedToMonster(eqCard, ownerKey, slotIndex, target)) {
+                    attached.push({ ownerKey: eqOwner, slot: i, card: eqCard });
+                }
+            }
+        }
+        return attached;
+    }
+
+    function getEquipModifierForMonster(state, monster) {
+        const empty = { atkDelta: 0, defDelta: 0, extraAttacks: 0, equips: [] };
+        if (!state || !state.players || !monster || monster.type !== 'monster') return empty;
+        const slotInfo = getMonsterSlotInfo(state, monster);
+        if (!slotInfo) return empty;
+        const attached = getAttachedEquips(state, slotInfo.ownerKey, slotInfo.slot, monster);
+        if (attached.length === 0) return empty;
+
+        let atkDelta = 0;
+        let defDelta = 0;
+        let extraAttacks = 0;
+        for (let i = 0; i < attached.length; i++) {
+            const eq = attached[i].card;
+            const val = Number(eq.value) || 0;
+            if (eq.effectType === 'buff_atk') {
+                atkDelta += val;
+            } else if (eq.effectType === 'buff_def') {
+                defDelta += val;
+            } else if (eq.effectType === 'extra_attack') {
+                extraAttacks += Math.max(1, val);
+            }
+        }
+        return { atkDelta, defDelta, extraAttacks, equips: attached };
+    }
+
+    function getMaxAttacksPerTurn(state, monster) {
+        return 1 + getEquipModifierForMonster(state, monster).extraAttacks;
+    }
+
+    function getEquippedMonster(state, equipCard) {
+        if (!state || !state.players || !equipCard || equipCard.type !== 'equip' || equipCard.faceDown || !equipCard.equippedTo) {
+            return null;
+        }
+        const link = equipCard.equippedTo;
+        if (link.cardId) {
+            const keys = ['player', 'npc'];
+            for (let k = 0; k < keys.length; k++) {
+                const ok = keys[k];
+                const zone = state.players[ok] && state.players[ok].monsterZone;
+                if (!Array.isArray(zone)) continue;
+                for (let i = 0; i < zone.length; i++) {
+                    if (zone[i] && zone[i].instanceId === link.cardId) {
+                        return { ownerKey: ok, slot: i, card: zone[i] };
+                    }
+                }
+            }
+        }
+        if (link.ownerKey && state.players[link.ownerKey] && Number.isInteger(link.slot)) {
+            const card = state.players[link.ownerKey].monsterZone[link.slot];
+            if (card) {
+                return { ownerKey: link.ownerKey, slot: link.slot, card };
+            }
+        }
+        return null;
+    }
+
+    function destroyAttachedEquips(state, ownerKey, slotIndex, monster) {
+        const attached = getAttachedEquips(state, ownerKey, slotIndex, monster);
+        if (attached.length === 0) return [];
+        const { addLog } = getStateApi();
+        const removed = [];
+        for (let i = 0; i < attached.length; i++) {
+            const item = attached[i];
+            const eqOwner = state.players[item.ownerKey];
+            if (!eqOwner) continue;
+            eqOwner.spellTrapZone[item.slot] = null;
+            item.card.equippedTo = null;
+            item.card.faceDown = false;
+            eqOwner.graveyard.push(item.card);
+            removed.push(item);
+            if (typeof addLog === 'function') {
+                const monsterName = (monster && monster.name) || 'o monstro equipado';
+                addLog(
+                    state,
+                    `🔗 ${item.card.name} foi enviada ao cemitério pois ${monsterName} deixou o campo.`,
+                    'spell'
+                );
+            }
+        }
+        return removed;
+    }
+
     function getEffectiveMonsterStats(state, monster) {
         if (!monster) {
-            return { atk: 0, def: 0, fieldMod: { atkDelta: 0, defDelta: 0, status: 'neutral', fieldElement: null } };
+            return {
+                atk: 0,
+                def: 0,
+                maxAttacks: 1,
+                fieldMod: { atkDelta: 0, defDelta: 0, status: 'neutral', fieldElement: null },
+                equipMod: { atkDelta: 0, defDelta: 0, extraAttacks: 0, equips: [] },
+                totalMod: { atkDelta: 0, defDelta: 0, status: 'neutral' }
+            };
         }
         const fieldMod = getFieldModifierForMonster(state, monster);
+        const equipMod = getEquipModifierForMonster(state, monster);
+        const totalAtkDelta = fieldMod.atkDelta + equipMod.atkDelta;
+        const totalDefDelta = fieldMod.defDelta + equipMod.defDelta;
+        const totalStatus = (totalAtkDelta > 0 || totalDefDelta > 0)
+            ? 'buff'
+            : ((totalAtkDelta < 0 || totalDefDelta < 0) ? 'debuff' : fieldMod.status);
         return {
-            atk: Math.max(0, (monster.atk || 0) + fieldMod.atkDelta),
-            def: Math.max(0, (monster.def || 0) + fieldMod.defDelta),
-            fieldMod
+            atk: Math.max(0, (monster.atk || 0) + totalAtkDelta),
+            def: Math.max(0, (monster.def || 0) + totalDefDelta),
+            maxAttacks: 1 + equipMod.extraAttacks,
+            fieldMod,
+            equipMod,
+            totalMod: {
+                atkDelta: totalAtkDelta,
+                defDelta: totalDefDelta,
+                status: totalStatus
+            }
         };
     }
 
@@ -321,12 +477,13 @@
         card.faceDown = false;
         owner.monsterZone[slotIndex] = null;
         owner.graveyard.push(card);
+        const destroyedEquips = destroyAttachedEquips(state, ownerKey, slotIndex, card);
 
         if (isSpecialEffectMatch(card, 'on_destroy') && depth < 4 && !state.winner) {
             executeMonsterSpecialEffect(state, ownerKey, card, 'on_destroy', slotIndex, events, depth + 1);
         }
 
-        return { destroyed: true, shielded: false, card };
+        return { destroyed: true, shielded: false, card, destroyedEquips };
     }
 
     function destroyMonster(state, ownerKey, slotIndex) {
@@ -366,6 +523,7 @@
         card.position = normalizedPos;
         card.faceDown = normalizedPos === 'DEF';
         card.hasAttacked = false;
+        card.attacksUsedThisTurn = 0;
         card.summonedTurn = state.turnNumber;
         card.positionChangedTurn = state.turnNumber;
 
@@ -448,8 +606,8 @@
         const player = state.players[playerKey];
         const card = player.hand[handIndex];
         if (!card) return { ok: false, error: 'Carta não encontrada na mão.' };
-        if (card.type !== 'spell' && card.type !== 'trap') {
-            return { ok: false, error: 'Apenas Magias e Armadilhas podem ser baixadas nessa zona.' };
+        if (card.type !== 'spell' && card.type !== 'equip' && card.type !== 'trap') {
+            return { ok: false, error: 'Apenas Magias, Equipamentos e Armadilhas podem ser baixados nessa zona.' };
         }
 
         const slot = findEmptySlot(player.spellTrapZone);
@@ -487,7 +645,11 @@
         const player = state.players[playerKey];
         const card = source === 'hand' ? player.hand[index] : player.spellTrapZone[index];
         if (!card) return { ok: false, error: 'Carta não encontrada.' };
-        if (card.type !== 'spell') return { ok: false, error: 'Esta carta não é uma Magia.' };
+        if (!isSpellLikeCard(card)) return { ok: false, error: 'Esta carta não é uma Magia.' };
+
+        if (source === 'field' && !card.faceDown) {
+            return { ok: false, error: 'Esta Magia de Equipamento já está ativa no campo.' };
+        }
 
         if (source === 'hand' && findEmptySlot(player.spellTrapZone) === -1) {
             return { ok: false, error: 'Zona de Magias/Armadilhas cheia (máx. 5).' };
@@ -592,7 +754,65 @@
             targetMonster = opponent.monsterZone[targetSlot];
         }
 
-        // Remove da origem e envia ao cemitério após resolver
+        const label = actorLabel(playerKey, state);
+        const specialEvents = [];
+        let destroyedField = null;
+
+        if (isEquipCard(card)) {
+            let equipSlot = index;
+            if (source === 'hand') {
+                equipSlot = findEmptySlot(player.spellTrapZone);
+                if (equipSlot === -1) {
+                    return { ok: false, error: 'Zona de Magias/Armadilhas cheia (máx. 5).' };
+                }
+                player.hand.splice(index, 1);
+                player.spellTrapZone[equipSlot] = card;
+            }
+            card.faceDown = false;
+            card.equippedTo = {
+                ownerKey: playerKey,
+                slot: targetSlot,
+                cardId: targetMonster.instanceId || null
+            };
+
+            const updatedEff = getEffectiveMonsterStats(state, targetMonster);
+            const used = typeof targetMonster.attacksUsedThisTurn === 'number'
+                ? targetMonster.attacksUsedThisTurn
+                : (targetMonster.hasAttacked ? 1 : 0);
+            targetMonster.hasAttacked = used >= updatedEff.maxAttacks;
+
+            if (card.effectType === 'buff_atk') {
+                addLog(
+                    state,
+                    `🔗 ${label} equipou ${card.name} em ${targetMonster.name}: +${card.value} ATK (ATK ${updatedEff.atk}).`,
+                    'spell'
+                );
+            } else if (card.effectType === 'buff_def') {
+                addLog(
+                    state,
+                    `🔗 ${label} equipou ${card.name} em ${targetMonster.name}: +${card.value} DEF (DEF ${updatedEff.def}).`,
+                    'spell'
+                );
+            } else if (card.effectType === 'extra_attack') {
+                addLog(
+                    state,
+                    `🔗 ${label} equipou ${card.name} em ${targetMonster.name}: pode atacar até ${updatedEff.maxAttacks}x por turno!`,
+                    'spell'
+                );
+            } else {
+                addLog(
+                    state,
+                    `🔗 ${label} equipou ${card.name} em ${targetMonster.name}.`,
+                    'spell'
+                );
+            }
+
+            state.pendingSpellAction = null;
+            checkGameOver(state);
+            return { ok: true, card, slot: equipSlot, equipped: true, specialEvents, destroyedField: null };
+        }
+
+        // Magia instantânea: remove da origem e envia ao cemitério após resolver
         if (source === 'hand') {
             player.hand.splice(index, 1);
         } else {
@@ -600,10 +820,6 @@
         }
         card.faceDown = false;
         player.graveyard.push(card);
-
-        const label = actorLabel(playerKey, state);
-        const specialEvents = [];
-        let destroyedField = null;
 
         if (card.effectType === 'buff_atk') {
             targetMonster.atk += card.value;
@@ -720,7 +936,18 @@
         const monster = state.players[attackerKey].monsterZone[attackerSlot];
         if (!monster) return { ok: false, error: 'Nenhum monstro selecionado.' };
         if (monster.position !== 'ATK') return { ok: false, error: 'Monstros em Defesa não podem atacar.' };
-        if (monster.hasAttacked) return { ok: false, error: 'Este monstro já atacou neste turno.' };
+        const maxAttacks = getMaxAttacksPerTurn(state, monster);
+        const usedAttacks = typeof monster.attacksUsedThisTurn === 'number'
+            ? monster.attacksUsedThisTurn
+            : (monster.hasAttacked ? 1 : 0);
+        if (usedAttacks >= maxAttacks) {
+            return {
+                ok: false,
+                error: maxAttacks > 1
+                    ? 'Este monstro já usou todos os ataques neste turno.'
+                    : 'Este monstro já atacou neste turno.'
+            };
+        }
 
         return { ok: true, monster };
     }
@@ -743,8 +970,10 @@
             return { ok: false, error: 'Monstro alvo não encontrado.' };
         }
 
-        // Consome o ataque deste monstro
-        attacker.hasAttacked = true;
+        // Consome o ataque deste monstro (considerando bônus de ataques extras por equipamento)
+        const maxAttacks = getMaxAttacksPerTurn(state, attacker);
+        attacker.attacksUsedThisTurn = (typeof attacker.attacksUsedThisTurn === 'number' ? attacker.attacksUsedThisTurn : (attacker.hasAttacked ? 1 : 0)) + 1;
+        attacker.hasAttacked = attacker.attacksUsedThisTurn >= maxAttacks;
         state.selectedAttackerSlot = null;
 
         const attackerLabel = actorLabel(attackerKey, state);
@@ -1005,7 +1234,7 @@
     }
 
     function hasUsableFieldSpell(player) {
-        return player.spellTrapZone.some(card => card && card.type === 'spell');
+        return player.spellTrapZone.some(card => card && (card.type === 'spell' || card.type === 'equip') && card.faceDown);
     }
 
     function drawCard(state, playerKey) {
@@ -1114,6 +1343,7 @@
         for (let i = 0; i < nextPlayer.monsterZone.length; i++) {
             if (nextPlayer.monsterZone[i]) {
                 nextPlayer.monsterZone[i].hasAttacked = false;
+                nextPlayer.monsterZone[i].attacksUsedThisTurn = 0;
             }
         }
 
@@ -1270,12 +1500,14 @@
         const [card] = owner.graveyard.splice(graveyardIndex, 1);
         card.faceDown = false;
         card.hasAttacked = false;
+        card.attacksUsedThisTurn = 0;
         card.specialEffectTriggered = false;
         card.shieldUsed = false;
         delete card.position;
         delete card.summonedTurn;
         delete card.positionChangedTurn;
         delete card.setTurn;
+        delete card.equippedTo;
         owner.hand.push(card);
 
         addLog(
@@ -1477,6 +1709,15 @@
     root.CardDuel.Rules = {
         getElementMatchup,
         getFieldModifierForMonster,
+        isEquipCard,
+        isSpellLikeCard,
+        isEquipLinkedToMonster,
+        getMonsterSlotInfo,
+        getAttachedEquips,
+        getEquipModifierForMonster,
+        getMaxAttacksPerTurn,
+        getEquippedMonster,
+        destroyAttachedEquips,
         getEffectiveMonsterStats,
         findEmptySlot,
         getFieldMonsters,

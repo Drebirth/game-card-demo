@@ -23,6 +23,7 @@
         direct: '#ef4444',
         epic: '#38bdf8',
         spell: '#22d3ee',
+        equip: '#14b8a6',
         field: '#38bdf8',
         trap: '#e879f9',
         heal: '#4ade80',
@@ -990,7 +991,8 @@
         let holo = null;
         try {
             holo = mountSpellCastHologram(casterKey, spellCard, sourceSlot, state);
-            playBanner(spellCard, 'MAGIA ATIVADA!', 'spell', 620);
+            const heading = spellCard.type === 'equip' ? 'EQUIPAMENTO ATIVADO!' : 'MAGIA ATIVADA!';
+            playBanner(spellCard, heading, 'spell', 620);
             await wait(560);
             if (staleCheck()) return;
 
@@ -1030,6 +1032,19 @@
             const pos = getCenter(slotEl);
             spawnImpactBurst(pos.x, pos.y, 'spell');
             spawnFloatingText(pos.x, pos.y - 16, `+${spellCard.value} ATK`, 'buff');
+        } else if (spellCard.effectType === 'buff_def' && targetSlot !== null) {
+            const slotEl = getMonsterSlotEl(casterKey, targetSlot);
+            pulseClass(slotEl, 'vfx-slot-buff', 650);
+            const pos = getCenter(slotEl);
+            spawnImpactBurst(pos.x, pos.y, 'shield');
+            spawnFloatingText(pos.x, pos.y - 16, `+${spellCard.value} DEF`, 'buff');
+        } else if (spellCard.effectType === 'extra_attack' && targetSlot !== null) {
+            const slotEl = getMonsterSlotEl(casterKey, targetSlot);
+            pulseClass(slotEl, 'vfx-slot-special', 650);
+            const pos = getCenter(slotEl);
+            spawnImpactBurst(pos.x, pos.y, 'special');
+            const label = Number(spellCard.value) > 1 ? `+${spellCard.value} ATAQUES!` : `+${spellCard.value} ATAQUE!`;
+            spawnFloatingText(pos.x, pos.y - 16, label, 'special');
         } else if (spellCard.effectType === 'heal_lp') {
             if (sfx) sfx.playHeal();
             const hudEl = getHudEl(casterKey);
@@ -1175,10 +1190,18 @@
 
     function shouldProjectFieldHologram(card) {
         if (!card || Boolean(card.faceDown)) return false;
-        return card.type === 'monster' || card.type === 'spell' || card.type === 'field';
+        return card.type === 'monster' || card.type === 'spell' || card.type === 'equip' || card.type === 'field';
     }
 
     function resolveHologramPalette(card) {
+        if (card && card.type === 'equip') {
+            const hex = VARIANT_COLORS.equip;
+            return {
+                code: 'equip',
+                hex,
+                rgb: hexToRgbString(hex)
+            };
+        }
         if (card && card.type === 'spell') {
             const hex = VARIANT_COLORS.spell;
             return {
@@ -1222,6 +1245,7 @@
             return card.position === 'DEF' ? `🛡️ DEF ${stats.def}` : `ATK ${stats.atk}`;
         }
         if (card.type === 'field') return '🌐 CAMPO';
+        if (card.type === 'equip') return '🔗 EQUIP';
         if (card.type === 'spell') return '✨ MAGIA';
         return '';
     }
@@ -1279,6 +1303,7 @@
         if (persistent) stageClasses.push('is-persistent');
         if (card.type === 'monster' && card.position === 'DEF') stageClasses.push('is-defense-holo');
         if (card.type === 'field') stageClasses.push('is-field-holo');
+        if (card.type === 'equip') stageClasses.push('is-equip-holo');
         if (card.type === 'spell') stageClasses.push('is-spell-holo');
         if (opts.variantClass) stageClasses.push(opts.variantClass);
         if (reducedMotion) stageClasses.push('is-reduced-motion');
@@ -1310,7 +1335,11 @@
         const artLayer = document.createElement('div');
         artLayer.className = 'vfx-holo-art-layer';
 
-        const defaultIcon = card.type === 'field' ? '🌐' : (card.type === 'spell' ? '✨' : (card.position === 'DEF' ? '🛡️' : '⚔️'));
+        const defaultIcon = card.type === 'field'
+            ? '🌐'
+            : (card.type === 'equip'
+                ? '🔗'
+                : (card.type === 'spell' ? '✨' : (card.position === 'DEF' ? '🛡️' : '⚔️')));
         const appendFallbackIcon = () => {
             artLayer.innerHTML = '';
             const fallback = document.createElement('div');
@@ -1338,6 +1367,7 @@
         const badgeClasses = ['vfx-holo-atk-badge'];
         if (card.type === 'monster' && card.position === 'DEF') badgeClasses.push('is-def-badge');
         if (card.type === 'field') badgeClasses.push('is-field-badge');
+        if (card.type === 'equip') badgeClasses.push('is-equip-badge');
         if (card.type === 'spell') badgeClasses.push('is-spell-badge');
 
         const badgeEl = document.createElement('div');
@@ -1560,7 +1590,7 @@
     }
 
     function mountSpellCastHologram(casterKey, spellCard, sourceSlot, state) {
-        if (!hasDom() || !spellCard || (spellCard.type !== 'spell' && spellCard.type !== 'field')) {
+        if (!hasDom() || !spellCard || (spellCard.type !== 'spell' && spellCard.type !== 'equip' && spellCard.type !== 'field')) {
             return null;
         }
         const anchorEl = (sourceSlot !== null && sourceSlot !== undefined ? getSpellSlotEl(casterKey, sourceSlot) : null)
@@ -1598,7 +1628,7 @@
 
     async function playHologramSpell(casterKey, spellCard, sourceSlot, isStale, state) {
         const staleCheck = isStale || function () { return false; };
-        if (!hasDom() || !spellCard || (spellCard.type !== 'spell' && spellCard.type !== 'field')) return;
+        if (!hasDom() || !spellCard || (spellCard.type !== 'spell' && spellCard.type !== 'equip' && spellCard.type !== 'field')) return;
 
         let holo = null;
         try {

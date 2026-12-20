@@ -17,14 +17,14 @@ Projetar **hologramas 3D estilizados** no tema **Arena Neon** (CSS 3D puro, sem 
     - Holograma 3D elemental contínuo sobre `#arena-field-slot` (`.is-field-holo`), selo `🌐 CAMPO`.
     - No mobile (barra horizontal onde `width > height * 1.8`), o holograma é ancorado no ícone/arte (`.field-slot-art, .field-slot-icon`) para não cobrir o título da carta.
     - Na ativação (`VFX.playFieldActivate`), dispara também burst de partículas de ignição na cor do elemento.
-  - **Cartas Mágicas comuns (`type === 'spell'`)**:
-    - Durante a ativação (`VFX.playSpellBefore`, tanto da mão quanto baixadas ao virar para cima), projetam um holograma 3D arcano ciano (`#22d3ee`, `.is-spell-cast`) com selo `✨ MAGIA`.
-    - Caso alguma Magia permaneça virada para cima (`faceDown === false`) em `spellTrapZone`, `shouldProjectFieldHologram` também exibe holograma contínuo ciano (`.is-spell-holo`).
+  - **Magias comuns (`type === 'spell'`) e Magias de Equipamento (`type === 'equip'`)**:
+    - Durante a ativação (`VFX.playSpellBefore`, tanto da mão quanto baixadas ao virar para cima), projetam um holograma 3D (`#22d3ee` ciano com selo `✨ MAGIA` para `spell`; `#14b8a6` esmeralda-ciano com selo `🔗 EQUIP` e banner `EQUIPAMENTO ATIVADO!` para `equip`).
+    - Magias de Equipamento ativas (`faceDown === false`) e eventuais Magias que permaneçam viradas para cima em `spellTrapZone` exibem holograma 3D contínuo (`.is-equip-holo` / `.is-spell-holo`).
   - **Ataque (`VFX.playAttackBefore` / `VFX.playHologramAttack`)**:
     - Suprime temporariamente (`.is-suppressed`) o holograma contínuo do slot atacante enquanto o holograma de ataque executa ignição, recuo e avanço sobre o alvo, restaurando-o no bloco `finally`.
 - **Elegibilidade unificada (`VFX.shouldProjectFieldHologram(card)`)**:
   - Retorna `false` para `!card`, `card.faceDown === true` ou `card.type === 'trap'`.
-  - Retorna `true` apenas para `card.type` em `['monster', 'spell', 'field']` quando `faceDown` for falso.
+  - Retorna `true` apenas para `card.type` em `['monster', 'spell', 'equip', 'field']` quando `faceDown` for falso.
 - **Visibilidade e anti-spoiler**:
   - Cartas com `faceDown === true` (monstros em Defesa Oculta, Magias/Armadilhas baixadas) e Armadilhas (`trap`) **nunca** projetam holograma antes da revelação.
   - Em ataques contra monstros com `faceDown === true`, o holograma de ataque é projetado apenas para o **atacante** (o defensor segue o fluxo de revelação 3D via `playFlipReveal3D`; se sobreviver ao combate com `faceDown === false`, passa a exibir holograma contínuo de Defesa na próxima renderização).
@@ -34,6 +34,7 @@ Projetar **hologramas 3D estilizados** no tema **Arena Neon** (CSS 3D puro, sem 
 - **Paleta de cores**:
   - **Monstros (ATK/DEF) e Magias de Campo**: reaproveita `ELEMENT_COLORS` (`fire`, `water`, `ice`, `air`, `electric`, `light`, `shadow`, `neutral`).
   - **Magias comuns (`spell`)**: usa `VARIANT_COLORS.spell` (`#22d3ee`).
+  - **Magias de Equipamento (`equip`)**: usa `VARIANT_COLORS.equip` (`#14b8a6`).
 - **Velocidade e interrupção segura**:
   - Durações de ação (ataque e ativação de magia) passam por `VFX.scaleMs(...)`, respeitando o seletor **1x / 2x**.
   - Blocos `try/finally`, `VFX.clearFieldHolograms()` (ao sair da arena) e `VFX.clearAll()` garantem que não restem nós órfãos.

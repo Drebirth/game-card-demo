@@ -3,8 +3,9 @@ import { PrismaClient } from '@prisma/client';
 const TYPE_ORDER = {
     monster: 1,
     spell: 2,
-    field: 3,
-    trap: 4
+    equip: 3,
+    field: 4,
+    trap: 5
 };
 
 function validatePostgresUrl(url) {
@@ -91,7 +92,7 @@ export function mapCard(card) {
 export const mapCardRow = mapCard;
 
 export function sortCards(a, b) {
-    const typeDiff = (TYPE_ORDER[a.type] ?? 3) - (TYPE_ORDER[b.type] ?? 3);
+    const typeDiff = (TYPE_ORDER[a.type] ?? 5) - (TYPE_ORDER[b.type] ?? 5);
     if (typeDiff !== 0) return typeDiff;
     if (b.atk !== a.atk) return b.atk - a.atk;
     return a.name.localeCompare(b.name);

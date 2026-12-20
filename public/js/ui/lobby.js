@@ -7,6 +7,7 @@
     const TYPE_LABELS = {
         monster: 'Monstro',
         spell: 'Magia',
+        equip: 'Magia de Equipamento',
         field: 'Magia de Campo',
         trap: 'Armadilha'
     };
@@ -241,6 +242,7 @@
 
         let monsters = 0;
         let spells = 0;
+        let equips = 0;
         let fields = 0;
         let traps = 0;
 
@@ -253,17 +255,18 @@
             items.push({ card, qty });
             if (card.type === 'monster') monsters += qty;
             else if (card.type === 'spell') spells += qty;
+            else if (card.type === 'equip') equips += qty;
             else if (card.type === 'field') fields += qty;
             else traps += qty;
         }
 
         items.sort((a, b) => {
-            const order = { monster: 1, spell: 2, field: 3, trap: 4 };
-            return (order[a.card.type] - order[b.card.type]) || (b.card.atk - a.card.atk);
+            const order = { monster: 1, spell: 2, equip: 3, field: 4, trap: 5 };
+            return ((order[a.card.type] ?? 5) - (order[b.card.type] ?? 5)) || (b.card.atk - a.card.atk);
         });
 
         document.getElementById('deck-breakdown').textContent =
-            `Monstros: ${monsters} • Magias: ${spells} • Campos: ${fields} • Armadilhas: ${traps}`;
+            `Monstros: ${monsters} • Magias: ${spells} • Equips: ${equips} • Campos: ${fields} • Armadilhas: ${traps}`;
 
         for (const item of items) {
             const li = document.createElement('li');

@@ -198,14 +198,14 @@ export const SEED_CARDS = [
     {
         code: 's_overload',
         name: 'Sobrecarga',
-        type: 'spell',
+        type: 'equip',
         rarity: 'common',
         effect_type: 'buff_atk',
         effect_value: 500,
         needs_target: 'ally_monster',
         icon: '⚡',
         image_url: '/img/cards/s_overload.jpg',
-        description: '+500 ATK em 1 monstro aliado.'
+        description: 'Equipa 1 monstro aliado: +500 ATK enquanto ativa no campo.'
     },
     {
         code: 's_heal_pulse',
@@ -246,14 +246,14 @@ export const SEED_CARDS = [
     {
         code: 's_max_overload',
         name: 'Sobrecarga Máxima',
-        type: 'spell',
+        type: 'equip',
         rarity: 'epic',
         effect_type: 'buff_atk',
         effect_value: 800,
         needs_target: 'ally_monster',
         icon: '🌟',
         image_url: '/img/cards/s_max_overload.jpg',
-        description: '+800 ATK em 1 monstro aliado.'
+        description: 'Equipa 1 monstro aliado: +800 ATK enquanto ativa no campo.'
     },
 
     // 5 Armadilhas
@@ -673,7 +673,7 @@ export async function seedDatabase(prisma) {
         }
 
         const existingCards = await tx.card.findMany({
-            select: { id: true, code: true, imageUrl: true, element: true }
+            select: { id: true, code: true, type: true, effectType: true, imageUrl: true, element: true }
         });
         const existingCardMap = new Map(existingCards.map(row => [row.code, row]));
         const missingCards = [];
@@ -712,6 +712,9 @@ export async function seedDatabase(prisma) {
             }
             if (supportsElement && (existing.element === null || existing.element === undefined)) {
                 patch.element = defaultElement;
+            }
+            if (c.type === 'equip' && existing.type === 'spell' && existing.effectType === c.effect_type) {
+                patch.type = 'equip';
             }
             if (Object.keys(patch).length > 0) {
                 backfillUpdates.push({ id: existing.id, data: patch });

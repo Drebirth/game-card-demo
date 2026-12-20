@@ -255,7 +255,7 @@
             let maxBuff = 0;
             for (let i = 0; i < npc.hand.length; i++) {
                 const c = npc.hand[i];
-                if (c.type === 'spell' && c.effectType === 'buff_atk' && (c.value || 0) > maxBuff) {
+                if ((c.type === 'spell' || c.type === 'equip') && c.effectType === 'buff_atk' && (c.value || 0) > maxBuff) {
                     maxBuff = c.value;
                 }
             }
@@ -285,7 +285,7 @@
 
     function findBestTargetForNpcSpell(state, card) {
         const Rules = root.CardDuel.Rules;
-        if (card.effectType === 'buff_atk') {
+        if (card.effectType === 'buff_atk' || card.effectType === 'extra_attack') {
             const npcMonsters = Rules.getFieldMonsters(state, 'npc');
             if (npcMonsters.length === 0) return null;
             npcMonsters.sort((a, b) => {
@@ -293,6 +293,17 @@
                 const posScoreB = b.card.position === 'ATK' ? 1 : 0;
                 if (posScoreB !== posScoreA) return posScoreB - posScoreA;
                 return getEffAtk(state, b.card) - getEffAtk(state, a.card);
+            });
+            return npcMonsters[0].slot;
+        }
+        if (card.effectType === 'buff_def') {
+            const npcMonsters = Rules.getFieldMonsters(state, 'npc');
+            if (npcMonsters.length === 0) return null;
+            npcMonsters.sort((a, b) => {
+                const posScoreA = a.card.position === 'DEF' ? 1 : 0;
+                const posScoreB = b.card.position === 'DEF' ? 1 : 0;
+                if (posScoreB !== posScoreA) return posScoreB - posScoreA;
+                return getEffDef(state, b.card) - getEffDef(state, a.card);
             });
             return npcMonsters[0].slot;
         }
@@ -332,6 +343,17 @@
                 return npcMonsters.some(m => m.card.position === 'ATK');
             }
             return true;
+        }
+        if (card.effectType === 'buff_def') {
+            const npcMonsters = Rules.getFieldMonsters(state, 'npc');
+            if (npcMonsters.length === 0) return false;
+            return true;
+        }
+        if (card.effectType === 'extra_attack') {
+            const npcMonsters = Rules.getFieldMonsters(state, 'npc');
+            if (npcMonsters.length === 0) return false;
+            if (state.turnNumber <= 1 && profile === 'tactical') return false;
+            return npcMonsters.some(m => m.card.position === 'ATK');
         }
         if (card.effectType === 'destroy_monster') {
             const playerMonsters = Rules.getFieldMonsters(state, 'player');
@@ -410,7 +432,7 @@
 
         for (let i = 0; i < npc.hand.length; i++) {
             const card = npc.hand[i];
-            if (card.type === 'spell' && Rules.canActivateSpell(state, 'npc', 'hand', i).ok) {
+            if ((card.type === 'spell' || card.type === 'equip') && Rules.canActivateSpell(state, 'npc', 'hand', i).ok) {
                 if (shouldNpcActivateSpell(state, card)) {
                     return { source: 'hand', index: i, card };
                 }
@@ -419,7 +441,7 @@
 
         for (let i = 0; i < npc.spellTrapZone.length; i++) {
             const card = npc.spellTrapZone[i];
-            if (card && card.type === 'spell' && Rules.canActivateSpell(state, 'npc', 'field', i).ok) {
+            if (card && (card.type === 'spell' || card.type === 'equip') && Rules.canActivateSpell(state, 'npc', 'field', i).ok) {
                 if (shouldNpcActivateSpell(state, card)) {
                     return { source: 'field', index: i, card };
                 }
@@ -431,11 +453,16 @@
 
     function pickBestAttack(state, ignorePhase = false) {
         const Rules = root.CardDuel.Rules;
-        const npcMonsters = Rules.getFieldMonsters(state, 'npc').filter(m =>
-            ignorePhase
-                ? (m.card.position === 'ATK' && !m.card.hasAttacked)
-                : Rules.canAttackWith(state, 'npc', m.slot).ok
-        );
+        const npcMonsters = Rules.getFieldMonsters(state, 'npc').filter(m => {
+            if (!ignorePhase) {
+                return Rules.canAttackWith(state, 'npc', m.slot).ok;
+            }
+            const maxAtk = Rules.getMaxAttacksPerTurn ? Rules.getMaxAttacksPerTurn(state, m.card) : 1;
+            const used = typeof m.card.attacksUsedThisTurn === 'number'
+                ? m.card.attacksUsedThisTurn
+                : (m.card.hasAttacked ? 1 : 0);
+            return m.card.position === 'ATK' && used < maxAtk;
+        });
         if (npcMonsters.length === 0) return null;
 
         const playerMonsters = Rules.getFieldMonsters(state, 'player');

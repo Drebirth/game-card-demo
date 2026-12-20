@@ -199,16 +199,33 @@
         }
     ];
 
+    function formatEquipEffect(card) {
+        if (!card || card.type !== 'equip') return '';
+        const val = Number(card.value) || 0;
+        if (card.effectType === 'buff_atk') {
+            return `+${val} ATK no monstro equipado`;
+        }
+        if (card.effectType === 'buff_def') {
+            return `+${val} DEF no monstro equipado`;
+        }
+        if (card.effectType === 'extra_attack') {
+            const extra = Math.max(1, val);
+            const total = 1 + extra;
+            return `+${extra} ataque extra por turno (ataca ${total}x)`;
+        }
+        return card.desc || '';
+    }
+
     const SPELL_POOL = [
         {
             id: 's_overload',
             name: 'Sobrecarga',
-            type: 'spell',
+            type: 'equip',
             effectType: 'buff_atk',
             value: 500,
             needsTarget: 'ally_monster',
             icon: '⚡',
-            desc: '+500 ATK em 1 monstro aliado.'
+            desc: 'Equipa 1 monstro aliado: +500 ATK enquanto ativa no campo.'
         },
         {
             id: 's_heal_pulse',
@@ -478,10 +495,14 @@
             instance.specialEffect = cloneSpecialEffect(template.specialEffect);
             instance.specialEffectTriggered = false;
             instance.shieldUsed = false;
-        } else if (template.type === 'spell') {
+            instance.attacksUsedThisTurn = 0;
+        } else if (template.type === 'spell' || template.type === 'equip') {
             instance.effectType = template.effectType;
             instance.value = template.value;
             instance.needsTarget = template.needsTarget;
+            if (template.type === 'equip') {
+                instance.equippedTo = null;
+            }
         } else if (template.type === 'field') {
             instance.effectType = template.effectType || 'field_elemental';
             instance.value = Number(template.value) > 0
@@ -520,6 +541,7 @@
         getElementMeta,
         getFieldWeakElement,
         formatFieldEffect,
+        formatEquipEffect,
         MONSTER_POOL,
         SPELL_POOL,
         TRAP_POOL,

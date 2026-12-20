@@ -7,6 +7,7 @@
     const TYPE_LABELS = {
         monster: 'Monstro',
         spell: 'Magia',
+        equip: 'Magia de Equipamento',
         field: 'Magia de Campo',
         trap: 'Armadilha'
     };
@@ -19,20 +20,24 @@
 
     const EFFECT_OPTIONS = {
         spell: [
-            { value: 'buff_atk', label: 'Aumentar ATK de aliado (+ATK)', requiresValue: true, defaultVal: 500 },
-            { value: 'heal_lp', label: 'Recuperar PV (+PV)', requiresValue: true, defaultVal: 800 },
-            { value: 'damage_lp', label: 'Dano direto nos PV inimigos', requiresValue: true, defaultVal: 600 },
+            { value: 'heal_lp', label: 'Recuperar PV (+PV)', requiresValue: true, defaultVal: 800, min: 50, max: 3000, step: 50 },
+            { value: 'damage_lp', label: 'Dano direto nos PV inimigos', requiresValue: true, defaultVal: 600, min: 50, max: 3000, step: 50 },
             { value: 'destroy_monster', label: 'Destruir 1 monstro inimigo', requiresValue: false, defaultVal: 0 },
             { value: 'destroy_field', label: 'Destruir Magia de Campo ativa', requiresValue: false, defaultVal: 0 }
         ],
+        equip: [
+            { value: 'buff_atk', label: 'Equipar aliado: Aumentar ATK (+ATK)', requiresValue: true, defaultVal: 500, min: 50, max: 3000, step: 50 },
+            { value: 'buff_def', label: 'Equipar aliado: Aumentar DEF (+DEF)', requiresValue: true, defaultVal: 500, min: 50, max: 3000, step: 50 },
+            { value: 'extra_attack', label: 'Equipar aliado: Ataques extras por turno (+1 = 2x)', requiresValue: true, defaultVal: 1, min: 1, max: 2, step: 1 }
+        ],
         field: [
-            { value: 'field_elemental', label: 'Terreno Elemental (+ATK/DEF no elemento e -ATK/DEF no fraco)', requiresValue: true, defaultVal: 300 }
+            { value: 'field_elemental', label: 'Terreno Elemental (+ATK/DEF no elemento e -ATK/DEF no fraco)', requiresValue: true, defaultVal: 300, min: 50, max: 1500, step: 50 }
         ],
         trap: [
             { value: 'negate_and_destroy', label: 'Anular ataque e destruir atacante', requiresValue: false, defaultVal: 0 },
             { value: 'negate_attack', label: 'Anular ataque inimigo', requiresValue: false, defaultVal: 0 },
-            { value: 'reflect_damage', label: 'Anular ataque e causar dano nos PV', requiresValue: true, defaultVal: 600 },
-            { value: 'debuff_attacker', label: 'Reduzir ATK do atacante no combate', requiresValue: true, defaultVal: 600 }
+            { value: 'reflect_damage', label: 'Anular ataque e causar dano nos PV', requiresValue: true, defaultVal: 600, min: 50, max: 3000, step: 50 },
+            { value: 'debuff_attacker', label: 'Reduzir ATK do atacante no combate', requiresValue: true, defaultVal: 600, min: 50, max: 3000, step: 50 }
         ]
     };
 
@@ -210,8 +215,17 @@
 
         valueBox.classList.toggle('hidden', !showVal);
         valueInput.required = showVal;
-        if (showVal && (!valueInput.value || Number(valueInput.value) <= 0)) {
-            valueInput.value = String(spec.defaultVal || 500);
+        if (showVal) {
+            const minVal = Number.isInteger(spec.min) ? spec.min : 1;
+            const maxVal = Number.isInteger(spec.max) ? spec.max : 3000;
+            const stepVal = Number.isInteger(spec.step) ? spec.step : 50;
+            valueInput.min = String(minVal);
+            valueInput.max = String(maxVal);
+            valueInput.step = String(stepVal);
+            const cur = Number(valueInput.value);
+            if (!Number.isInteger(cur) || cur < minVal || cur > maxVal) {
+                valueInput.value = String(spec.defaultVal || minVal);
+            }
         }
     }
 

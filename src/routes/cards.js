@@ -11,11 +11,15 @@ export const CARD_LIMITS = {
 
 export const CARD_EFFECT_SPECS = {
     spell: {
-        buff_atk: { needsTarget: 'ally_monster', requiresValue: true },
         heal_lp: { needsTarget: null, requiresValue: true },
         damage_lp: { needsTarget: null, requiresValue: true },
         destroy_monster: { needsTarget: 'enemy_monster', requiresValue: false },
         destroy_field: { needsTarget: null, requiresValue: false }
+    },
+    equip: {
+        buff_atk: { needsTarget: 'ally_monster', requiresValue: true, minValue: 50, maxValue: 3000 },
+        buff_def: { needsTarget: 'ally_monster', requiresValue: true, minValue: 50, maxValue: 3000 },
+        extra_attack: { needsTarget: 'ally_monster', requiresValue: true, minValue: 1, maxValue: 2 }
     },
     field: {
         field_elemental: { needsTarget: null, requiresValue: true }
@@ -47,7 +51,7 @@ export const MONSTER_SPECIAL_EFFECT_SPECS = {
     }
 };
 
-const VALID_TYPES = new Set(['monster', 'spell', 'field', 'trap']);
+const VALID_TYPES = new Set(['monster', 'spell', 'equip', 'field', 'trap']);
 const VALID_RARITIES = new Set(['common', 'rare', 'epic']);
 export const VALID_ELEMENTS = new Set(['fire', 'water', 'ice', 'air', 'electric', 'light', 'shadow', 'neutral']);
 const CODE_REGEX = /^[a-z0-9_]{3,40}$/;
@@ -68,7 +72,7 @@ function slugifyCardName(name) {
 }
 
 async function generateUniqueCardCode(prisma, type, name) {
-    const prefixMap = { monster: 'm_', spell: 's_', field: 'f_', trap: 't_' };
+    const prefixMap = { monster: 'm_', spell: 's_', equip: 'e_', field: 'f_', trap: 't_' };
     const prefix = prefixMap[type] || 'c_';
     const baseSlug = slugifyCardName(name) || 'custom_card';
     const baseCode = (prefix + baseSlug).slice(0, 40);
@@ -317,14 +321,16 @@ export function validateCardPayload(body) {
         if (spec.requiresValue) {
             const rawVal = body?.effectValue ?? body?.value;
             const effectValue = Number(rawVal);
+            const minVal = Number.isInteger(spec.minValue) ? spec.minValue : 1;
+            const maxVal = Number.isInteger(spec.maxValue) ? spec.maxValue : CARD_LIMITS.maxEffectValue;
             if (
                 !Number.isInteger(effectValue) ||
-                effectValue < 1 ||
-                effectValue > CARD_LIMITS.maxEffectValue
+                effectValue < minVal ||
+                effectValue > maxVal
             ) {
                 return {
                     ok: false,
-                    error: `O valor do efeito deve ser um inteiro entre 1 e ${CARD_LIMITS.maxEffectValue}.`
+                    error: `O valor do efeito deve ser um inteiro entre ${minVal} e ${maxVal}.`
                 };
             }
             data.effectValue = effectValue;

@@ -19,6 +19,8 @@
     --monster-glow: rgba(245, 158, 11, 0.35);
     --spell: #06b6d4;
     --spell-glow: rgba(6, 182, 212, 0.35);
+    --equip: #14b8a6;
+    --equip-glow: rgba(20, 184, 166, 0.38);
     --trap: #d946ef;
     --trap-glow: rgba(217, 70, 239, 0.35);
 
@@ -672,6 +674,12 @@ body {
     background: linear-gradient(165deg, #0e222b 0%, #111827 75%);
 }
 
+.card-equip {
+    border-color: var(--equip);
+    box-shadow: 0 0 12px rgba(20, 184, 166, 0.24);
+    background: linear-gradient(165deg, #0d2a26 0%, #111827 75%);
+}
+
 .card-trap {
     border-color: var(--trap);
     box-shadow: 0 0 12px rgba(217, 70, 239, 0.18);
@@ -805,6 +813,11 @@ body {
 .card-spell .card-type-dot {
     background: rgba(6, 182, 212, 0.2);
     color: #67e8f9;
+}
+
+.card-equip .card-type-dot {
+    background: rgba(20, 184, 166, 0.22);
+    color: #5eead4;
 }
 
 .card-trap .card-type-dot {
@@ -2306,6 +2319,7 @@ body {
 
 .deck-item-monster { border-left-color: var(--monster); }
 .deck-item-spell { border-left-color: var(--spell); }
+.deck-item-equip { border-left-color: var(--equip); }
 .deck-item-trap { border-left-color: var(--trap); }
 
 .deck-item-info {
@@ -3374,6 +3388,13 @@ body {
     border: 1px solid rgba(6, 182, 212, 0.4);
 }
 
+.inspector-type-pill.type-equip,
+.spotlight-type-pill.type-equip {
+    background: rgba(20, 184, 166, 0.18);
+    color: #5eead4;
+    border: 1px solid rgba(20, 184, 166, 0.5);
+}
+
 .inspector-type-pill.type-trap {
     background: rgba(217, 70, 239, 0.16);
     color: #f0abfc;
@@ -3739,6 +3760,13 @@ body {
         0 0 42px rgba(6, 182, 212, 0.28);
 }
 
+.card-spotlight-frame:has(.is-type-equip) {
+    border-color: rgba(20, 184, 166, 0.78);
+    box-shadow:
+        0 26px 70px rgba(0, 0, 0, 0.8),
+        0 0 42px rgba(20, 184, 166, 0.32);
+}
+
 .card-spotlight-frame:has(.is-type-trap) {
     border-color: rgba(217, 70, 239, 0.72);
     box-shadow:
@@ -3892,6 +3920,10 @@ body {
 
 .spotlight-card.is-type-spell .spotlight-art-wrap {
     border-color: rgba(6, 182, 212, 0.55);
+}
+
+.spotlight-card.is-type-equip .spotlight-art-wrap {
+    border-color: rgba(20, 184, 166, 0.6);
 }
 
 .spotlight-card.is-type-trap .spotlight-art-wrap {
@@ -4110,10 +4142,70 @@ body {
     );
 }
 
+/* Badges, chips e destaque sincronizado de Magia de Equipamento */
+.card-equip-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 3px;
+    border-radius: 999px;
+    font-size: 0.6rem;
+    line-height: 1.2;
+    background: rgba(13, 42, 38, 0.9);
+    border: 1px solid rgba(20, 184, 166, 0.7);
+    color: #5eead4;
+}
+
+.card-equip-link-chip {
+    width: 100%;
+    padding: 2px 4px;
+    border-radius: 6px;
+    font-size: 0.58rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    color: #ccfbf1;
+    background: rgba(19, 78, 74, 0.65);
+    border: 1px solid rgba(20, 184, 166, 0.55);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.inspector-equip-box,
+.spotlight-equip-box {
+    padding: 8px 11px;
+    border-radius: 10px;
+    background: rgba(13, 42, 38, 0.75);
+    border: 1px solid rgba(20, 184, 166, 0.58);
+    color: #99f6e4;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.38;
+}
+
+.zone-slot.is-equip-linked-hover {
+    border-color: #2dd4bf !important;
+    box-shadow:
+        0 0 0 2px rgba(45, 212, 191, 0.75),
+        0 0 22px rgba(20, 184, 166, 0.68) !important;
+    z-index: 7;
+}
+
+.vfx-holo-stage.is-equip-holo {
+    --holo-color: #14b8a6;
+    --holo-rgb: 20, 184, 166;
+}
+
 .vfx-holo-stage.is-spell-holo,
 .vfx-holo-stage.is-spell-cast {
     --holo-color: #22d3ee;
     --holo-rgb: 34, 211, 238;
+}
+
+.vfx-holo-atk-badge.is-equip-badge {
+    border-color: #14b8a6;
+    color: #ccfbf1;
 }
 
 .vfx-holo-stage.is-field-holo .vfx-holo-atk-badge {
