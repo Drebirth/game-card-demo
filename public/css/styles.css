@@ -4624,3 +4624,11 @@ body {
     z-index: 1200;
     overflow: hidden;
 }
+
+/* ==================== MÃO VISÍVEL MOBILE (OCULTO NO DESKTOP) ==================== */
+.mobile-hand-count-label,
+.mobile-hand-focus,
+.mobile-hand-empty,
+.card-dock-symbol {
+    display: none;
+}

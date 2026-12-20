@@ -35,6 +35,10 @@ function isHiddenDefenseMonster(card: DuelCard | null | undefined): boolean {
     return Boolean(card && card.type === 'monster' && card.position === 'DEF' && card.faceDown);
 }
 
+function getHandCardKey(card: DuelCard, idx: number): string {
+    return card.instanceId || `${card.id}-${idx}`;
+}
+
 export default function DuelPage() {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
@@ -62,6 +66,7 @@ export default function DuelPage() {
     const [bgmEnabled, setBgmEnabled] = useState(true);
     const [bgmVolume, setBgmVolume] = useState(35);
     const [mobileTab, setMobileTab] = useState<'inspector' | 'log'>('inspector');
+    const [focusedHandCardId, setFocusedHandCardId] = useState<string | null>(null);
     const [hintOverride, setHintOverride] = useState<string | null>(null);
 
     const [actionModal, setActionModal] = useState<ActionModalState | null>(null);
@@ -1423,6 +1428,18 @@ export default function DuelPage() {
                 }
 
                 if (location === 'hand' && owner === 'player' && cardEl) {
+                    const isMobileViewport =
+                        typeof window !== 'undefined' &&
+                        window.matchMedia('(max-width: 900px)').matches;
+                    if (isMobileViewport) {
+                        const tappedCard = s.players.player.hand[index];
+                        if (tappedCard) {
+                            setFocusedHandCardId(getHandCardKey(tappedCard, index));
+                            s.inspectedCard = tappedCard;
+                            commit();
+                        }
+                        return;
+                    }
                     handleHandCardClick(index);
                     return;
                 }
@@ -1743,7 +1760,25 @@ export default function DuelPage() {
                             onEndTurn={handleEndTurn}
                             onMobileConcede={openConcedeConfirmModal}
                         />
-                        <DuelistHud side="player" state={s} runtime={rt} />
+                        <DuelistHud
+                            side="player"
+                            state={s}
+                            runtime={rt}
+                            focusedHandIndex={
+                                s.players.player.hand.length === 0
+                                    ? -1
+                                    : Math.max(
+                                          0,
+                                          focusedHandCardId
+                                              ? s.players.player.hand.findIndex(
+                                                    (c, idx) =>
+                                                        getHandCardKey(c, idx) === focusedHandCardId
+                                                )
+                                              : 0
+                                      )
+                            }
+                            onPlayHandCard={handleHandCardClick}
+                        />
                     </section>
 
                     <SidebarPanels

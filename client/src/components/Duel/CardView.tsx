@@ -22,6 +22,7 @@ export interface CardViewProps {
     isSpellTarget?: boolean;
     isReadyAttacker?: boolean;
     isExhausted?: boolean;
+    isHandFocused?: boolean;
 }
 
 function getEquipTargetDisplay(
@@ -195,6 +196,18 @@ function CardFrontContent({
             ) : (
                 <div className="card-short-desc">{shortDesc || card.desc}</div>
             )}
+
+            {location === 'hand' && card.type !== 'monster' && (
+                <div className="card-dock-symbol" aria-hidden="true">
+                    {card.type === 'field'
+                        ? elemMeta?.icon || '🌐'
+                        : card.type === 'equip'
+                          ? '🔗'
+                          : card.type === 'trap'
+                            ? '◈'
+                            : '✦'}
+                </div>
+            )}
         </>
     );
 }
@@ -211,11 +224,13 @@ export function CardView({
     elementMatchup,
     isSpellTarget,
     isReadyAttacker,
-    isExhausted
+    isExhausted,
+    isHandFocused
 }: CardViewProps) {
     const stateClasses = [
         'card',
         isSelected ? 'is-selected' : '',
+        isHandFocused ? 'is-hand-focused' : '',
         isTargetable ? 'is-targetable' : '',
         isTargetable && (elementMatchup === 'advantage' || elementMatchup === 'disadvantage')
             ? `is-elem-${elementMatchup}`

@@ -1,14 +1,23 @@
 import { useEffect, useState } from 'react';
 import type { CardDuelRuntime, DuelOwner, DuelState } from '../../types/duel';
 import { CardView } from './CardView';
+import { MobileHandFocusCard } from './MobileHandFocusCard';
 
 interface DuelistHudProps {
     side: DuelOwner;
     state: DuelState;
     runtime: CardDuelRuntime;
+    focusedHandIndex?: number;
+    onPlayHandCard?: (handIndex: number) => void;
 }
 
-export function DuelistHud({ side, state, runtime }: DuelistHudProps) {
+export function DuelistHud({
+    side,
+    state,
+    runtime,
+    focusedHandIndex,
+    onPlayHandCard
+}: DuelistHudProps) {
     const p = state.players[side];
     const maxLp = p.maxLp || 4000;
     const lpPct = Math.max(0, Math.min(100, (p.lp / maxLp) * 100));
@@ -27,6 +36,11 @@ export function DuelistHud({ side, state, runtime }: DuelistHudProps) {
     const isRevealed = runtime.Rules.isHandRevealed(state, side);
     const isPlayerActive =
         state.activePlayer === 'player' && !state.isBusy && !state.winner;
+    const resolvedFocusIndex =
+        !isNpc && p.hand.length > 0
+            ? Math.max(0, Math.min(focusedHandIndex ?? 0, p.hand.length - 1))
+            : -1;
+    const focusedCard = resolvedFocusIndex >= 0 ? p.hand[resolvedFocusIndex] : null;
 
     if (isNpc) {
         return (
@@ -177,6 +191,7 @@ export function DuelistHud({ side, state, runtime }: DuelistHudProps) {
             <div className="player-hand-wrapper">
                 <div className="player-hand-header">
                     <div className="zone-label">Sua Mão (+1 carta comprada por turno)</div>
+                    <span className="mobile-hand-count-label">{`Mão (${p.hand.length})`}</span>
                     <span
                         id="player-hand-revealed-badge"
                         className={`hand-reveal-badge${isRevealed ? '' : ' hidden'}`}
@@ -184,6 +199,18 @@ export function DuelistHud({ side, state, runtime }: DuelistHudProps) {
                         👁️ Mão revelada ao oponente
                     </span>
                 </div>
+                <MobileHandFocusCard
+                    key={
+                        focusedCard
+                            ? focusedCard.instanceId || `${focusedCard.id}-${resolvedFocusIndex}`
+                            : 'empty'
+                    }
+                    card={focusedCard}
+                    handIndex={resolvedFocusIndex}
+                    state={state}
+                    runtime={runtime}
+                    onPlayCard={onPlayHandCard}
+                />
                 <div id="player-hand" className="player-hand" aria-label="Sua mão">
                     {p.hand.map((card, i) => (
                         <CardView
@@ -194,6 +221,7 @@ export function DuelistHud({ side, state, runtime }: DuelistHudProps) {
                             index={i}
                             state={state}
                             runtime={runtime}
+                            isHandFocused={i === resolvedFocusIndex}
                             isSelected={
                                 state.pendingSpellAction?.source === 'hand' &&
                                 state.pendingSpellAction.index === i

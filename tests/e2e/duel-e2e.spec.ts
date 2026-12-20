@@ -108,6 +108,8 @@ test('Desktop (1440×900): Login → Lobby → Deck → Arena PvE → Retorno se
 
     // Verifica que não existe elipse giratória de holograma
     expect(await page.locator('.vfx-holo-emitter').count()).toBe(0);
+    // No desktop, o card mobile de foco da mão deve permanecer oculto
+    await expect(page.locator('.mobile-hand-focus')).not.toBeVisible();
 
     // Aguarda animação inicial terminar para poder encerrar turno
     await expect(page.locator('#btn-end-turn')).toBeEnabled({ timeout: 15_000 });
@@ -152,6 +154,33 @@ test('Mobile (390×844): sem header.topbar, botão Desistir em control-bar e tra
     const concedeBtn = page.locator('.control-bar #btn-mobile-concede');
     await expect(concedeBtn).toBeVisible();
     await expect(concedeBtn).toBeEnabled({ timeout: 15_000 });
+    await expect(page.locator('#player-hand .card')).not.toHaveCount(0, { timeout: 15_000 });
+
+    // Layout mobile Mão Visível — exclusivamente modo FOCO (sem Foco/Grade/Expandir)
+    const focusCard = page.locator('.mobile-hand-focus');
+    const focusBtn = page.locator('.mobile-hand-focus-btn');
+    await expect(focusCard).toBeVisible();
+    await expect(focusBtn).toBeVisible();
+    await expect(page.locator('.arena-player-card').getByRole('button', { name: /^(Foco|Grade|Expandir)$/i })).toHaveCount(0);
+
+    // Ordem vertical Stitch: Card do Jogador / Mão acima da Control Bar
+    const playerBox = await page.locator('.arena-player-card').boundingBox();
+    const controlBox = await page.locator('.control-bar').boundingBox();
+    expect(playerBox && controlBox && playerBox.y < controlBox.y).toBe(true);
+
+    // Toque no dock seleciona carta em foco sem abrir modal imediatamente
+    const secondDockCard = page.locator('#player-hand .card').nth(1);
+    const secondCardName = ((await secondDockCard.locator('.card-name').textContent()) || '').trim();
+    await secondDockCard.click();
+    await expect(secondDockCard).toHaveClass(/is-hand-focused/);
+    await expect(page.locator('.mobile-hand-focus-name')).toHaveText(secondCardName);
+    await expect(page.locator('#action-modal')).toHaveClass(/hidden/);
+
+    // Botão principal da carta em foco abre o modal de ação normalmente
+    await focusBtn.click();
+    await expect(page.locator('#action-modal')).not.toHaveClass(/hidden/, { timeout: 5_000 });
+    await page.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(page.locator('#action-modal')).toHaveClass(/hidden/);
 
     // Trava de retorno: voltar pelo histórico permanece em /duel e abre confirmação de desistência
     await page.evaluate(() => window.history.back());

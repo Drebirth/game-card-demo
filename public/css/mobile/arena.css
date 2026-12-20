@@ -612,10 +612,10 @@
 }
 
 /* =========================================================
-   4. BARRA DE AÇÕES ABAIXO DO TABULEIRO
+   4. BARRA DE AÇÕES ABAIXO DA MÃO DO JOGADOR (STITCH)
    ========================================================= */
 #view-arena .control-bar {
-    order: 3;
+    order: 4;
     flex-direction: column;
     flex-wrap: nowrap;
     align-items: stretch;
@@ -702,10 +702,10 @@
 }
 
 /* =========================================================
-   5. CARD UNIFICADO DO JOGADOR + MÃO HORIZONTAL
+   5. CARD UNIFICADO DO JOGADOR + MÃO VISÍVEL (MODO FOCO)
    ========================================================= */
 #view-arena .arena-player-card {
-    order: 4;
+    order: 3;
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -815,165 +815,415 @@
     display: none;
 }
 
-/* Mão do Jogador: cards compactos estilo Stitch */
+/* Mão do Jogador — Modo FOCO: Carta Ampliada + Dock 5 colunas */
 #view-arena .player-hand-wrapper {
     flex: none;
     width: 100%;
     padding-top: 0;
-    gap: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
 }
 
-#view-arena .player-hand-header:has(#player-hand-revealed-badge.hidden) {
-    display: none;
+#view-arena .player-hand-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-top: 2px;
 }
 
 #view-arena .player-hand-header .zone-label {
     display: none;
 }
 
-#view-arena .player-hand {
+#view-arena .mobile-hand-count-label {
+    display: inline-flex;
+    align-items: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #e2e8f0;
+}
+
+#view-arena .mobile-hand-empty {
     display: flex;
-    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    padding: 14px 10px;
+    border-radius: 10px;
+    background: #0b1120;
+    border: 1px dashed rgba(148, 163, 184, 0.35);
+    color: var(--text-muted);
+    font-size: 0.76rem;
+    text-align: center;
+}
+
+#view-arena .mobile-hand-focus {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 10px;
+    background: #0b1120;
+    border: 1px solid #334155;
+    box-shadow: 0 0 14px rgba(15, 23, 42, 0.45);
+}
+
+#view-arena .mobile-hand-focus.is-type-monster {
+    border-color: rgba(245, 158, 11, 0.72);
+    box-shadow: 0 0 14px rgba(245, 158, 11, 0.22);
+}
+
+#view-arena .mobile-hand-focus.is-type-spell {
+    border-color: rgba(6, 182, 212, 0.72);
+    box-shadow: 0 0 14px rgba(6, 182, 212, 0.22);
+}
+
+#view-arena .mobile-hand-focus.is-type-equip {
+    border-color: rgba(20, 184, 166, 0.72);
+    box-shadow: 0 0 14px rgba(20, 184, 166, 0.22);
+}
+
+#view-arena .mobile-hand-focus.is-type-field {
+    border-color: rgba(16, 185, 129, 0.72);
+    box-shadow: 0 0 14px rgba(16, 185, 129, 0.22);
+}
+
+#view-arena .mobile-hand-focus.is-type-trap {
+    border-color: rgba(217, 70, 239, 0.72);
+    box-shadow: 0 0 14px rgba(217, 70, 239, 0.22);
+}
+
+#view-arena .mobile-hand-focus-art,
+#view-arena .mobile-hand-focus-icon {
+    width: 78px;
+    height: 94px;
+    flex-shrink: 0;
+    border-radius: 7px;
+    border: 1px solid #334155;
+    background: #111a2e;
+}
+
+#view-arena .mobile-hand-focus-art {
+    display: block;
+    object-fit: cover;
+}
+
+#view-arena .mobile-hand-focus-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+}
+
+#view-arena .mobile-hand-focus-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+}
+
+#view-arena .mobile-hand-focus-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+#view-arena .mobile-hand-focus-titles {
+    min-width: 0;
+    flex: 1;
+}
+
+#view-arena .mobile-hand-focus-name {
+    margin: 0;
+    font-size: 0.86rem;
+    font-weight: 800;
+    line-height: 1.2;
+    color: #f8fafc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#view-arena .mobile-hand-focus-sub {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #cbd5e1;
+}
+
+#view-arena .mobile-hand-focus-sub.is-type-monster {
+    color: #fbbf24;
+}
+
+#view-arena .mobile-hand-focus-sub.is-type-spell {
+    color: #38bdf8;
+}
+
+#view-arena .mobile-hand-focus-sub.is-type-equip {
+    color: #2dd4bf;
+}
+
+#view-arena .mobile-hand-focus-sub.is-type-field {
+    color: #34d399;
+}
+
+#view-arena .mobile-hand-focus-sub.is-type-trap {
+    color: #e879f9;
+}
+
+#view-arena .mobile-hand-focus-symbol {
+    flex-shrink: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.82rem;
+    line-height: 1.1;
+    color: #e2e8f0;
+}
+
+#view-arena .mobile-hand-focus-stats {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+}
+
+#view-arena .mobile-hand-focus-stats .focus-atk {
+    color: #fbbf24;
+}
+
+#view-arena .mobile-hand-focus-stats .focus-def {
+    color: #94a3b8;
+}
+
+#view-arena .mobile-hand-focus-stats .focus-def strong {
+    color: #f1f5f9;
+}
+
+#view-arena .mobile-hand-focus-desc {
+    margin: 0;
+    font-size: 0.72rem;
+    line-height: 1.3;
+    color: #94a3b8;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+#view-arena .mobile-hand-focus-btn {
+    width: 100%;
+    margin-top: 2px;
+    padding: 7px 10px;
+    border: none;
+    border-radius: 7px;
+    font-size: 0.76rem;
+    font-weight: 800;
+    line-height: 1.2;
+    text-align: center;
+    cursor: pointer;
+    color: #090d16;
+    background: linear-gradient(135deg, #0284c7, #06b6d4);
+    transition: transform 0.12s ease, opacity 0.15s ease, filter 0.15s ease;
+}
+
+#view-arena .mobile-hand-focus-btn:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+#view-arena .mobile-hand-focus-btn.is-type-monster {
+    background: linear-gradient(135deg, #f59e0b, #fbbf24);
+    color: #090d16;
+}
+
+#view-arena .mobile-hand-focus-btn.is-type-spell {
+    background: linear-gradient(135deg, #0284c7, #06b6d4);
+    color: #090d16;
+}
+
+#view-arena .mobile-hand-focus-btn.is-type-equip {
+    background: linear-gradient(135deg, #0d9488, #14b8a6);
+    color: #090d16;
+}
+
+#view-arena .mobile-hand-focus-btn.is-type-field {
+    background: linear-gradient(135deg, #059669, #10b981);
+    color: #090d16;
+}
+
+#view-arena .mobile-hand-focus-btn.is-type-trap {
+    background: linear-gradient(135deg, #9333ea, #d946ef);
+    color: #ffffff;
+}
+
+#view-arena .mobile-hand-focus-btn:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+    filter: grayscale(0.35);
+}
+
+/* Dock de Seleção Rápida: 5 cartas visíveis sem scroll horizontal */
+#view-arena .player-hand {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    overflow-x: auto;
-    gap: 8px;
-    min-height: 124px;
-    padding: 2px 1px 6px;
-    scroll-snap-type: x proximity;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(148, 163, 184, 0.35) #0b1120;
-}
-
-#view-arena .player-hand::-webkit-scrollbar {
-    height: 4px;
-}
-
-#view-arena .player-hand::-webkit-scrollbar-track {
-    background: #0b1120;
-    border-radius: 999px;
-}
-
-#view-arena .player-hand::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.35);
-    border-radius: 999px;
+    min-height: 0;
+    overflow: visible;
+    padding: 2px 0 0;
 }
 
 #view-arena .player-hand .card {
-    flex: 0 0 112px;
-    width: 112px;
-    height: 118px;
-    padding: 6px 7px;
-    border-radius: 10px;
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    padding: 4px;
+    border-radius: 7px;
     background: #0b1120;
-    align-items: flex-start;
-    justify-content: space-between;
-    text-align: left;
+    border: 1px solid #1e293b;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: center;
     gap: 3px;
-    scroll-snap-align: start;
+    box-shadow: none;
+    animation: none;
 }
 
 #view-arena .player-hand .card:hover {
     transform: none;
 }
 
+#view-arena .player-hand .card.is-ready-attacker:not(.is-hand-focused) {
+    box-shadow: none;
+}
+
+#view-arena .player-hand .card.is-hand-focused {
+    box-shadow: 0 0 0 2px #38bdf8, 0 0 14px rgba(56, 189, 248, 0.45);
+}
+
+#view-arena .player-hand .card.card-monster.is-hand-focused {
+    border-color: rgba(245, 158, 11, 0.85);
+}
+
+#view-arena .player-hand .card.card-spell.is-hand-focused {
+    border-color: rgba(6, 182, 212, 0.85);
+}
+
+#view-arena .player-hand .card.card-equip.is-hand-focused {
+    border-color: rgba(20, 184, 166, 0.85);
+}
+
+#view-arena .player-hand .card.card-field.is-hand-focused {
+    border-color: rgba(16, 185, 129, 0.85);
+}
+
+#view-arena .player-hand .card.card-trap.is-hand-focused {
+    border-color: rgba(217, 70, 239, 0.85);
+}
+
 #view-arena .player-hand .card-art {
     display: block;
-    order: 2;
+    order: 1;
     width: 100%;
-    height: 46px;
-    border-radius: 6px;
+    height: 40px;
+    border-radius: 5px;
     object-fit: cover;
     margin: 0;
 }
 
 #view-arena .player-hand .card-icon {
     display: flex;
-    order: 2;
+    order: 1;
     align-items: center;
     justify-content: center;
     width: 100%;
-    height: 46px;
-    font-size: 1.45rem;
-    border-radius: 6px;
+    height: 40px;
+    font-size: 1.25rem;
+    border-radius: 5px;
     background: rgba(15, 23, 42, 0.72);
     margin: 0;
 }
 
 #view-arena .player-hand .card-name {
-    order: 1;
+    order: 2;
     width: 100%;
-    font-size: 0.7rem;
+    font-size: 0.62rem;
     font-weight: 700;
-    text-align: left;
+    line-height: 1.15;
+    text-align: center;
     margin: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-#view-arena .player-hand .card-header {
-    order: 3;
-    width: 100%;
-    justify-content: space-between;
-}
-
-#view-arena .player-hand .card-element-badge {
-    font-size: 0.54rem;
-    padding: 0 3px;
-}
-
-#view-arena .player-hand .card-type-dot {
-    padding: 0;
-    background: transparent;
-    font-size: 0.65rem;
-    font-weight: 600;
-    color: var(--text-muted);
-}
-
-#view-arena .player-hand .card-spell .card-type-dot {
-    color: #38bdf8;
-}
-
-#view-arena .player-hand .card-trap .card-type-dot {
-    color: #e879f9;
-}
-
-#view-arena .player-hand .card-stats {
-    order: 4;
-    width: 100%;
-    justify-content: flex-start;
-    gap: 0;
-    border-top: none;
-    padding-top: 0;
-    font-size: 0.68rem;
-    font-variant-numeric: tabular-nums;
-}
-
+#view-arena .player-hand .card-header,
+#view-arena .player-hand .card-short-desc,
+#view-arena .player-hand .card-stats .stat-def,
 #view-arena .player-hand .stat-prefix {
     display: none;
 }
 
-#view-arena .player-hand .card-stats .stat-atk::after {
-    content: ' / ';
-    color: var(--text-muted);
+#view-arena .player-hand .card-stats {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    gap: 0;
+    border-top: none;
+    padding-top: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
 }
 
-#view-arena .player-hand .card-stats .stat-atk,
-#view-arena .player-hand .card-stats .stat-def {
+#view-arena .player-hand .card-stats .stat-atk::after {
+    content: none;
+}
+
+#view-arena .player-hand .card-stats .stat-atk {
     color: #fbbf24;
 }
 
-#view-arena .player-hand .card-short-desc {
-    order: 4;
-    width: 100%;
+#view-arena .player-hand .card-dock-symbol {
+    display: block;
+    order: 3;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.68rem;
-    line-height: 1.2;
-    color: var(--text-muted);
-    text-align: left;
-    -webkit-line-clamp: 1;
+    font-weight: 700;
+    line-height: 1.15;
+    color: #e2e8f0;
+}
+
+#view-arena .player-hand .card-spell .card-dock-symbol {
+    color: #38bdf8;
+}
+
+#view-arena .player-hand .card-equip .card-dock-symbol {
+    color: #2dd4bf;
+}
+
+#view-arena .player-hand .card-field .card-dock-symbol {
+    color: #34d399;
+}
+
+#view-arena .player-hand .card-trap .card-dock-symbol {
+    color: #e879f9;
 }
 
 /* =========================================================
@@ -1184,5 +1434,16 @@
 
     #view-arena .card-defense-wrap {
         height: 34px;
+    }
+
+    #view-arena .mobile-hand-focus-art,
+    #view-arena .mobile-hand-focus-icon {
+        width: 72px;
+        height: 86px;
+    }
+
+    #view-arena .player-hand .card-art,
+    #view-arena .player-hand .card-icon {
+        height: 36px;
     }
 }
