@@ -15,7 +15,7 @@ async function start() {
     const server = app.listen(PORT, () => {
         console.log(`Card Duel Arena servidor rodando em http://localhost:${PORT}`);
         console.log(`  ➜ Cliente (React):  http://localhost:${PORT}`);
-        console.log(`  ➜ Arena de Duelo:   http://localhost:${PORT}/arena`);
+        console.log(`  ➜ Arena de Duelo:   http://localhost:${PORT}/duel`);
         console.log(`  ➜ Painel Admin:     http://localhost:${PORT}/admin`);
         if (process.env.NODE_ENV !== 'production') {
             console.log(`  ➜ Cliente Dev Vite: http://localhost:${CLIENT_PORT} (npm run client:dev)`);

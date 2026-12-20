@@ -1,6 +1,8 @@
 node_modules/
 admin/node_modules/
 client/node_modules/
+playwright-report/
+test-results/
 data/*.db
 data/*.db-*
 .env

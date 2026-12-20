@@ -8,7 +8,7 @@ RUN npm ci || npm install
 COPY admin/ ./
 RUN npm run build
 
-# Stage 2: Build do Cliente React + Vite (Login, Lobby, Deck)
+# Stage 2: Build do Cliente React + Vite (Login, Lobby, Deck, Studio, Duel)
 FROM node:22-bookworm-slim AS client-builder
 
 WORKDIR /app/client

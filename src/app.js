@@ -45,9 +45,19 @@ export function createApp(prisma) {
 
     app.use('/app', express.static(APP_DIR));
 
-    app.get(['/arena', '/arena.html'], (_req, res) => {
-        res.setHeader('Cache-Control', 'no-cache');
-        res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+    app.get(['/arena', '/arena.html'], (req, res) => {
+        const query = req.query || {};
+        if (query.view === 'studio') {
+            return res.redirect(302, '/studio');
+        }
+        const params = new URLSearchParams();
+        if (query.npcId) params.set('npcId', String(query.npcId));
+        if (query.mode) params.set('mode', String(query.mode));
+        const qs = params.toString();
+        if (qs) {
+            return res.redirect(302, `/duel?${qs}`);
+        }
+        return res.redirect(302, '/lobby');
     });
 
     app.use(express.static(PUBLIC_DIR, {
@@ -64,7 +74,7 @@ export function createApp(prisma) {
         if (fs.existsSync(APP_INDEX)) {
             return res.sendFile(APP_INDEX);
         }
-        return res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+        return res.status(503).send('Cliente React não compilado. Execute "npm run client:build".');
     });
 
     app.use((err, req, res, _next) => {

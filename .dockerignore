@@ -1,6 +1,10 @@
 node_modules
 admin/node_modules
 public/admin
+client/node_modules
+public/app
+playwright-report
+test-results
 data/*.db
 data/*.db-*
 .env

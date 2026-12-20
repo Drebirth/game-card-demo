@@ -2,7 +2,6 @@ import type { CardDuelRuntime } from '../types/duel';
 
 const ENGINE_SCRIPTS = [
     '/js/data/cards.js?v=20261220b',
-    '/js/api.js?v=20261218',
     '/js/engine/gameState.js?v=20261218c',
     '/js/engine/rules.js?v=20261220e',
     '/js/engine/npcAI.js?v=20261220c',
@@ -12,7 +11,7 @@ const ENGINE_SCRIPTS = [
     '/js/ui/vfxEngine.js?v=20261220',
     '/js/ui/fieldBackdrop.js?v=20261220a',
     '/js/ui/vfx.js?v=20261220e',
-    '/js/net/pvpClient.js?v=20261218'
+    '/js/net/pvpClient.js?v=20261220a'
 ];
 
 interface DuelStylesheetSpec {

@@ -10,8 +10,15 @@
     let pingTimer = null;
     const listeners = new Map();
 
-    function getApi() {
-        return root.CardDuel.Api;
+    function getAuthToken() {
+        if (root.CardDuel && root.CardDuel.Api && typeof root.CardDuel.Api.getToken === 'function') {
+            return root.CardDuel.Api.getToken();
+        }
+        try {
+            return root.localStorage ? root.localStorage.getItem('card_duel_token') : null;
+        } catch {
+            return null;
+        }
     }
 
     function emit(type, payload) {
@@ -49,9 +56,9 @@
     }
 
     function buildWsUrl() {
-        const token = getApi() && getApi().getToken ? getApi().getToken() : '';
+        const token = getAuthToken() || '';
         const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        return `${proto}//${window.location.host}/ws?token=${encodeURIComponent(token || '')}`;
+        return `${proto}//${window.location.host}/ws?token=${encodeURIComponent(token)}`;
     }
 
     function isConnected() {
@@ -63,7 +70,7 @@
             return Promise.resolve();
         }
 
-        const token = getApi() && getApi().getToken ? getApi().getToken() : null;
+        const token = getAuthToken();
         if (!token) {
             return Promise.reject(new Error('Faça login antes de conectar ao PvP.'));
         }

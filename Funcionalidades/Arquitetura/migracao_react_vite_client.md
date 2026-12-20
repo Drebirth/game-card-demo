@@ -1,6 +1,6 @@
-# Migração Incremental para React + Vite (`client/`) — Fase 1A
+# Migração Incremental para React + Vite (`client/`)
 
-> **Status:** Fases 1A, 1B e 2 implementadas (`Login`, `Lobby` com `PvpModal`, `Deck`, `Estúdio de Cartas` e `Arena de Duelo` em React + Vite + TypeScript + Tailwind CSS).
+> **Status:** Fases 1A, 1B, 2 e 3 concluídas (`Login`, `Lobby` com `PvpModal`, `Deck`, `Estúdio de Cartas`, `Arena de Duelo`, testes Node + Playwright E2E, ajuste `.dockerignore` e remoção do frontend legado).
 
 ## Objetivo
 Modernizar progressivamente a interface do **Card Duel — Arena Neon** para uma arquitetura SPA modular baseada em **React 18 + Vite 6 + TypeScript + Tailwind CSS** (alinhada ao Design System Arena Neon do Google Stitch), permitindo crescer para novas telas com rotas reais e código tipado **sem reescrever de uma só vez** a Arena de Duelo (VFX, Hologramas 3D, Cenário Dinâmico e PvP WebSocket) nem alterar o Painel Admin (`admin/`).
@@ -14,6 +14,7 @@ Modernizar progressivamente a interface do **Card Duel — Arena Neon** para uma
 | **Fase 1A** | Projeto `client/` independente com rotas `/login`, `/lobby` e `/deck`, Bottom Navigation mobile, Topbar desktop, barra fixa de salvamento no Deck e ponte `/arena` para a Arena/Estúdio atuais. | **Concluída** |
 | **Fase 1B** | Portar **Estúdio de Cartas (`/studio`)** para React (CRUD completo, prévia ao vivo, efeitos especiais, `vfxPreset` e proteção contra exclusão de cartas de NPC), mantendo `/arena` apenas para duelos PvE e PvP. | **Concluída** |
 | **Fase 2** | Portar a **Arena de Duelo (`/duel`)** e o **`PvpModal`** nativo no Lobby para React, reutilizando os motores puros e de efeitos (`rules.js`, `npcAI.js`, `vfx.js`, `fieldBackdrop.js`, `sfx.js`, `bgm.js` e `pvpClient.js`). | **Concluída** |
+| **Fase 3** | Validação E2E em Chromium (Desktop, Mobile e PvP), suíte `node:test`, ajuste de `.dockerignore`, desacoplamento de `pvpClient.js`, remoção dos 9 arquivos legados e redirect `302` em `/arena` (ver [fase3_validacao_e2e_e_limpeza_legado.md](./fase3_validacao_e2e_e_limpeza_legado.md)). | **Concluída** |
 
 ---
 
@@ -25,8 +26,8 @@ Modernizar progressivamente a interface do **Card Duel — Arena Neon** para uma
 - **Roteamento no Express (`src/app.js`)**:
   - `GET /app/*` → assets estáticos compilados em `public/app/`.
   - `GET /admin/*` → Painel Admin independente em `public/admin/`.
-  - `GET /arena` e `GET /arena.html` → serve `public/index.html` (Arena de Duelo, PvP WebSocket e Estúdio de Cartas legado).
-  - `GET /`, `/login`, `/lobby`, `/deck` (fallback SPA) → serve `public/app/index.html` (com fallback automático para `public/index.html` caso `public/app/index.html` ainda não tenha sido buildado).
+  - `GET /arena` e `GET /arena.html` → redirecionam (`302`) para `/studio` (`?view=studio`), `/duel?<params>` (`?npcId` / `?mode`) ou `/lobby` (sem parâmetros).
+  - `GET /`, `/login`, `/lobby`, `/deck`, `/studio`, `/duel` (fallback SPA) → serve `public/app/index.html` (retornando `503` orientando a executar `npm run client:build` caso `public/app/index.html` ainda não tenha sido compilado).
   - `express.static(PUBLIC_DIR, { index: false })` impede que `/` sirva o `public/index.html` legado por cima da SPA React.
 - **Ponte de parâmetros em `/arena` (`public/js/main.js`)**:
   - `/arena?npcId=<id>` → inicia imediatamente o duelo PvE contra o NPC selecionado.

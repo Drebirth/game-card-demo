@@ -12,7 +12,6 @@ export default defineConfig({
         port: 5174,
         proxy: {
             '/api': 'http://localhost:3000',
-            '/arena': 'http://localhost:3000',
             '/img': 'http://localhost:3000',
             '/css': 'http://localhost:3000',
             '/js': 'http://localhost:3000',
