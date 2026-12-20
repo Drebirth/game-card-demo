@@ -62,7 +62,8 @@ Projetar **hologramas 3D estilizados** no tema **Arena Neon** (CSS 3D puro, sem 
 ## Fluxo / UX
 
 - Ao invocar um monstro em **ATK**, o holograma 3D surge automaticamente em pé sobre o slot.
-- Ao baixar um monstro em **DEF**, nenhum holograma é exibido (sigilo preservado). Quando o monstro é revelado em combate e sobrevive, passa a exibir o holograma em pé com destaque defensivo e selo `🛡️ DEF <efetivo>`.
+- Ao mudar um monstro já visível de **ATK para DEF**, ele **permanece virado para cima (`faceDown === false`)** e o holograma 3D transiciona automaticamente para o destaque defensivo com selo `🛡️ DEF <efetivo>`.
+- Ao baixar um monstro em **DEF** da mão, nenhum holograma é exibido (sigilo preservado). Quando o monstro é revelado em combate e sobrevive (ou muda para `ATK`), passa a exibir o holograma em pé.
 - Ao ativar uma **Magia de Campo**, o campo recebe efeito visual/partículas e mantém o holograma elemental no `#arena-field-slot`.
 - Ao ativar uma **Magia comum**, um holograma ciano se projeta durante o banner/feixe e se dissipa ao resolver.
 - Ao **atacar**, o holograma contínuo do atacante fica oculto (`.is-suppressed`) enquanto o holograma de ataque executa ignição → recuo → avanço → impacto → dissipação.

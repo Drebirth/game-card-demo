@@ -567,7 +567,7 @@
         return { ok: true, monster };
     }
 
-    function changeMonsterPosition(state, playerKey, slotIndex) {
+    function changeMonsterPosition(state, playerKey, slotIndex, options = {}) {
         const check = canChangePosition(state, playerKey, slotIndex);
         if (!check.ok) return check;
 
@@ -575,12 +575,22 @@
         const monster = check.monster;
         const wasFaceDown = Boolean(monster.faceDown);
         monster.position = monster.position === 'ATK' ? 'DEF' : 'ATK';
-        monster.faceDown = monster.position === 'DEF';
+        monster.faceDown = monster.position === 'DEF'
+            ? Boolean(options && options.forceFaceDown)
+            : false;
         monster.positionChangedTurn = state.turnNumber;
 
-        const logMsg = monster.position === 'ATK'
-            ? `${actorLabel(playerKey, state)} revelou ${monster.name} (${monster.atk}/${monster.def}) em modo Ataque.`
-            : `${actorLabel(playerKey, state)} mudou um monstro para modo Defesa virado para baixo.`;
+        const eff = getEffectiveMonsterStats(state, monster);
+        let logMsg;
+        if (monster.position === 'ATK') {
+            logMsg = wasFaceDown
+                ? `${actorLabel(playerKey, state)} revelou ${monster.name} (${eff.atk}/${eff.def}) em modo Ataque.`
+                : `${actorLabel(playerKey, state)} mudou ${monster.name} (ATK ${eff.atk}) para modo Ataque.`;
+        } else {
+            logMsg = monster.faceDown
+                ? `${actorLabel(playerKey, state)} colocou um monstro em modo Defesa virado para baixo.`
+                : `${actorLabel(playerKey, state)} mudou ${monster.name} (DEF ${eff.def}) para modo Defesa virado para cima.`;
+        }
         addLog(
             state,
             logMsg,
