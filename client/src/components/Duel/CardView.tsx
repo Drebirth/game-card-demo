@@ -20,6 +20,8 @@ export interface CardViewProps {
     isTargetable?: boolean;
     elementMatchup?: string | null;
     isSpellTarget?: boolean;
+    isTributeTarget?: boolean;
+    isTributeSelected?: boolean;
     isReadyAttacker?: boolean;
     isExhausted?: boolean;
     isHandFocused?: boolean;
@@ -67,6 +69,18 @@ function CardFrontContent({
     const elemMeta = showElemBadge
         ? cardsApi.getElementMeta(card.element)
         : null;
+    const monsterLevel =
+        card.type === 'monster'
+            ? (cardsApi.getMonsterLevel ? cardsApi.getMonsterLevel(card) : Number(card.level) || 1)
+            : null;
+    const monsterStars =
+        monsterLevel !== null
+            ? (cardsApi.formatMonsterStars ? cardsApi.formatMonsterStars(monsterLevel) : '★'.repeat(monsterLevel))
+            : '';
+    const monsterLevelTitle =
+        monsterLevel !== null && cardsApi.formatMonsterLevelRule
+            ? cardsApi.formatMonsterLevelRule(card)
+            : '';
 
     const eqMod =
         card.type === 'monster' && location === 'monster' && Rules.getEquipModifierForMonster
@@ -107,6 +121,11 @@ function CardFrontContent({
         <>
             <div className="card-header">
                 <span className="card-type-dot">{TYPE_LABELS[card.type] || card.type}</span>
+                {card.type === 'monster' && monsterStars && (
+                    <span className="card-level-stars" title={monsterLevelTitle}>
+                        {monsterStars}
+                    </span>
+                )}
                 {showElemBadge && (
                     <span className="card-header-badges">
                         {elemMeta && (
@@ -223,6 +242,8 @@ export function CardView({
     isTargetable,
     elementMatchup,
     isSpellTarget,
+    isTributeTarget,
+    isTributeSelected,
     isReadyAttacker,
     isExhausted,
     isHandFocused
@@ -236,6 +257,8 @@ export function CardView({
             ? `is-elem-${elementMatchup}`
             : '',
         isSpellTarget ? 'is-spell-target' : '',
+        isTributeTarget ? 'is-tribute-target' : '',
+        isTributeSelected ? 'is-tribute-selected' : '',
         isReadyAttacker ? 'is-ready-attacker' : '',
         isExhausted ? 'is-exhausted' : ''
     ]

@@ -44,6 +44,7 @@ model Card {
   name        String
   type        String
   rarity      String  @default("common")
+  level       Int?    @map("level")
   atk         Int     @default(0)
   def         Int     @default(0)
   element     String?

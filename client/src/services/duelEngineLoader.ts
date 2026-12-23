@@ -1,10 +1,10 @@
 import type { CardDuelRuntime } from '../types/duel';
 
 const ENGINE_SCRIPTS = [
-    '/js/data/cards.js?v=20261220b',
-    '/js/engine/gameState.js?v=20261218c',
-    '/js/engine/rules.js?v=20261220f',
-    '/js/engine/npcAI.js?v=20261220c',
+    '/js/data/cards.js?v=20261223a',
+    '/js/engine/gameState.js?v=20261223a',
+    '/js/engine/rules.js?v=20261223a',
+    '/js/engine/npcAI.js?v=20261223a',
     '/js/ui/sfx.js?v=20261220a',
     '/js/ui/bgm.js?v=20261218',
     '/js/ui/elementalDestroyVfx.js?v=20261218b',
@@ -20,10 +20,10 @@ interface DuelStylesheetSpec {
 }
 
 const DUEL_STYLESHEETS: DuelStylesheetSpec[] = [
-    { href: '/css/styles.css?v=20261220g' },
+    { href: '/css/styles.css?v=20261223a' },
     { href: '/css/arena-stitch.css?v=20261220a' },
     { href: '/css/mobile/base.css?v=20261218', media: '(max-width: 900px)' },
-    { href: '/css/mobile/arena.css?v=20261220f', media: '(max-width: 900px)' },
+    { href: '/css/mobile/arena.css?v=20261223a', media: '(max-width: 900px)' },
     { href: '/css/mobile/modals.css?v=20261219a', media: '(max-width: 900px)' }
 ];
 

@@ -96,11 +96,40 @@
         return `${elemMeta.icon} +${buffVal} ${elemMeta.label} • ${weakMeta.icon} -${debuffVal} ${weakMeta.label}`;
     }
 
+    function getMonsterLevel(card) {
+        if (!card || card.type !== 'monster') return null;
+        const num = Number(card.level);
+        if (num === 2 || num === 3) return num;
+        return 1;
+    }
+
+    function formatMonsterStars(level) {
+        const n = Number(level);
+        if (n === 3) return '★★★';
+        if (n === 2) return '★★';
+        return '★';
+    }
+
+    function formatMonsterLevelRule(card) {
+        if (!card || card.type !== 'monster') return '';
+        const lvl = getMonsterLevel(card);
+        if (lvl === 1) return 'Nível 1 (★) • Invocação Livre';
+        if (lvl === 2) return 'Nível 2 (★★) • Requer 1 sacrifício';
+        const elemCode = String(card.element || 'neutral').toLowerCase();
+        if (elemCode === 'neutral') {
+            return 'Nível 3 (★★★) • Requer 2 sacrifícios ⚪ Neutro';
+        }
+        const elemMeta = getElementMeta(elemCode);
+        return `Nível 3 (★★★) • Requer 2 sacrifícios (${elemMeta.icon} ${elemMeta.label} ou ⚪ Neutro)`;
+    }
+
     const MONSTER_POOL = [
         {
             id: 'm_cyber_dragon',
             name: 'Dragão Cibernético',
             type: 'monster',
+            rarity: 'rare',
+            level: 2,
             atk: 2100,
             def: 1600,
             element: 'fire',
@@ -111,6 +140,8 @@
             id: 'm_alpha_predator',
             name: 'Predador Alfa',
             type: 'monster',
+            rarity: 'rare',
+            level: 2,
             atk: 2000,
             def: 1200,
             element: 'air',
@@ -121,6 +152,8 @@
             id: 'm_digital_phoenix',
             name: 'Fênix Digital',
             type: 'monster',
+            rarity: 'rare',
+            level: 2,
             atk: 1900,
             def: 1300,
             element: 'fire',
@@ -131,6 +164,8 @@
             id: 'm_plasma_knight',
             name: 'Cavaleiro de Plasma',
             type: 'monster',
+            rarity: 'common',
+            level: 1,
             atk: 1800,
             def: 1400,
             element: 'electric',
@@ -141,6 +176,8 @@
             id: 'm_shadow_blade',
             name: 'Lâmina Sombria',
             type: 'monster',
+            rarity: 'common',
+            level: 1,
             atk: 1700,
             def: 1100,
             element: 'shadow',
@@ -151,6 +188,8 @@
             id: 'm_photon_mage',
             name: 'Mago de Fótons',
             type: 'monster',
+            rarity: 'common',
+            level: 1,
             atk: 1600,
             def: 1500,
             element: 'light',
@@ -161,6 +200,8 @@
             id: 'm_optic_sentinel',
             name: 'Sentinela Óptica',
             type: 'monster',
+            rarity: 'common',
+            level: 1,
             atk: 1400,
             def: 1800,
             element: 'neutral',
@@ -171,6 +212,8 @@
             id: 'm_swift_drone',
             name: 'Drone Veloz',
             type: 'monster',
+            rarity: 'common',
+            level: 1,
             atk: 1300,
             def: 900,
             element: 'air',
@@ -181,6 +224,8 @@
             id: 'm_titanium_golem',
             name: 'Golem de Titânio',
             type: 'monster',
+            rarity: 'common',
+            level: 1,
             atk: 1200,
             def: 2200,
             element: 'neutral',
@@ -191,6 +236,8 @@
             id: 'm_neon_guardian',
             name: 'Guardião Neon',
             type: 'monster',
+            rarity: 'common',
+            level: 1,
             atk: 1000,
             def: 2000,
             element: 'water',
@@ -489,6 +536,7 @@
         };
 
         if (template.type === 'monster') {
+            instance.level = getMonsterLevel(template);
             instance.atk = template.atk;
             instance.def = template.def;
             instance.baseAtk = template.atk;
@@ -498,6 +546,7 @@
             instance.shieldUsed = false;
             instance.attacksUsedThisTurn = 0;
         } else if (template.type === 'spell' || template.type === 'equip') {
+            instance.level = null;
             instance.effectType = template.effectType;
             instance.value = template.value;
             instance.needsTarget = template.needsTarget;
@@ -543,6 +592,9 @@
         getFieldWeakElement,
         formatFieldEffect,
         formatEquipEffect,
+        getMonsterLevel,
+        formatMonsterStars,
+        formatMonsterLevelRule,
         MONSTER_POOL,
         SPELL_POOL,
         TRAP_POOL,

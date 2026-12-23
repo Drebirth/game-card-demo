@@ -32,6 +32,7 @@ export interface Card {
     name: string;
     type: CardType;
     rarity: CardRarity;
+    level?: number | null;
     atk: number;
     def: number;
     element: ElementCode | null;
@@ -54,6 +55,7 @@ export interface CardPayload {
     code?: string;
     type: CardType;
     rarity: CardRarity;
+    level?: number;
     icon: string;
     imageUrl: string | null;
     vfxPreset: string | null;

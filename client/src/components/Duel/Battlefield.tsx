@@ -69,6 +69,7 @@ function ZoneRow({
     const isBattle = state.activePlayer === 'player' && state.phase === 'BATTLE';
     const hasAttackerSelected = state.selectedAttackerSlot !== null;
     const pendingSpell = state.pendingSpellAction;
+    const pendingTribute = state.pendingTributeSummon || null;
 
     const isDirectReady =
         zoneKey === 'monster' &&
@@ -107,6 +108,19 @@ function ZoneRow({
                             card &&
                             ((pendingSpell.card.needsTarget === 'ally_monster' && owner === 'player') ||
                                 (pendingSpell.card.needsTarget === 'enemy_monster' && owner === 'npc'))
+                    );
+
+                    const isTributeTarget = Boolean(
+                        pendingTribute &&
+                            !state.isBusy &&
+                            zoneKey === 'monster' &&
+                            owner === 'player' &&
+                            card &&
+                            pendingTribute.eligibleSlots.includes(i)
+                    );
+
+                    const isTributeSelected = Boolean(
+                        isTributeTarget && pendingTribute?.selectedSlots.includes(i)
                     );
 
                     const isTargetable = Boolean(
@@ -175,6 +189,8 @@ function ZoneRow({
                                     isTargetable={isTargetable}
                                     elementMatchup={matchup}
                                     isSpellTarget={isSpellTarget}
+                                    isTributeTarget={isTributeTarget}
+                                    isTributeSelected={isTributeSelected}
                                     isReadyAttacker={isReadyAttacker}
                                     isExhausted={isExhausted}
                                 />
@@ -183,6 +199,9 @@ function ZoneRow({
                                     <span className="slot-label-full">{fullLabel}</span>
                                     <span className="slot-label-short">{shortLabel}</span>
                                 </>
+                            )}
+                            {isTributeSelected && (
+                                <span className="tribute-chosen-chip">SACRIFÍCIO ✓</span>
                             )}
                             {isTargetable && (matchup === 'advantage' || matchup === 'disadvantage') && (
                                 <span className={`target-matchup-chip is-${matchup}`}>

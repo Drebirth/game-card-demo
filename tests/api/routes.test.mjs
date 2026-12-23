@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createApp } from '../../src/app.js';
+import { validateCardPayload } from '../../src/routes/cards.js';
 
 let server;
 let baseUrl;
@@ -133,4 +134,56 @@ test('Recursos PWA (manifest, service worker, offline e ícones) respondem corre
     const spaHtml = await spaRes.text();
     assert.ok(spaHtml.includes('/manifest.webmanifest'), 'HTML da SPA deve referenciar /manifest.webmanifest');
     assert.ok(spaHtml.includes('viewport-fit=cover'), 'HTML da SPA deve incluir viewport-fit=cover');
+});
+
+test('Validação de nível de monstros em validateCardPayload (1, 2 e 3)', () => {
+    const baseMonster = {
+        name: 'Dragão Teste',
+        type: 'monster',
+        rarity: 'rare',
+        icon: '🐉',
+        atk: 2000,
+        def: 1500,
+        element: 'fire',
+        description: 'Monstro de teste.'
+    };
+
+    const defRes = validateCardPayload(baseMonster);
+    assert.equal(defRes.ok, true);
+    assert.equal(defRes.data.level, 1);
+
+    for (const lvl of [1, 2, 3]) {
+        const res = validateCardPayload({ ...baseMonster, level: lvl });
+        assert.equal(res.ok, true, `Nível ${lvl} deveria ser válido`);
+        assert.equal(res.data.level, lvl);
+    }
+
+    assert.equal(validateCardPayload({ ...baseMonster, level: 0 }).ok, false);
+    assert.equal(validateCardPayload({ ...baseMonster, level: 4 }).ok, false);
+    assert.equal(validateCardPayload({ ...baseMonster, level: 'abc' }).ok, false);
+
+    const badSpell = validateCardPayload({
+        name: 'Magia Teste',
+        type: 'spell',
+        rarity: 'common',
+        icon: '✨',
+        effectType: 'heal_lp',
+        effectValue: 500,
+        level: 2,
+        description: 'Magia com nível inválido.'
+    });
+    assert.equal(badSpell.ok, false);
+
+    const badField = validateCardPayload({
+        name: 'Campo Teste',
+        type: 'field',
+        rarity: 'rare',
+        icon: '🌋',
+        element: 'fire',
+        effectType: 'field_elemental',
+        effectValue: 300,
+        level: 2,
+        description: 'Campo com nível inválido.'
+    });
+    assert.equal(badField.ok, false);
 });

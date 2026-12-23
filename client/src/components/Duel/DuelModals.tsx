@@ -88,6 +88,16 @@ function CardSpotlightInner({
             ? runtime.Rules.getEffectiveMonsterStats(state, card)
             : null;
     const mod = eff?.totalMod || { status: 'neutral', atkDelta: 0, defDelta: 0 };
+    const monsterLevel =
+        card.type === 'monster'
+            ? (cardsApi.getMonsterLevel ? cardsApi.getMonsterLevel(card) : Number(card.level) || 1)
+            : null;
+    const monsterStars =
+        monsterLevel !== null
+            ? (cardsApi.formatMonsterStars
+                  ? cardsApi.formatMonsterStars(monsterLevel)
+                  : '★'.repeat(monsterLevel))
+            : '';
 
     return (
         <div
@@ -97,6 +107,11 @@ function CardSpotlightInner({
                 <span className={`spotlight-type-pill type-${card.type}`}>
                     {TYPE_LABELS[card.type] || card.type}
                 </span>
+                {monsterLevel !== null && (
+                    <span className="spotlight-level-pill" title={`Nível ${monsterLevel}`}>
+                        {`${monsterStars} Nv. ${monsterLevel}`}
+                    </span>
+                )}
                 {card.rarity && RARITY_LABELS[card.rarity] && (
                     <span className={`spotlight-rarity-pill rarity-${card.rarity}`}>
                         {RARITY_LABELS[card.rarity]}
@@ -144,6 +159,12 @@ function CardSpotlightInner({
                                 : String(card.def)}
                         </strong>
                     </div>
+                </div>
+            )}
+
+            {card.type === 'monster' && monsterLevel !== null && monsterLevel >= 2 && cardsApi.formatMonsterLevelRule && (
+                <div className="spotlight-level-box">
+                    {`🔺 ${cardsApi.formatMonsterLevelRule(card)}`}
                 </div>
             )}
 

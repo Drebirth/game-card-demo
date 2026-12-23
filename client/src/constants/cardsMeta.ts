@@ -43,6 +43,45 @@ export const RARITY_CLASSES: Record<CardRarity, string> = {
     epic: 'bg-tertiary-container/80 text-fuchsia-300 border-tertiary/50'
 };
 
+export const MONSTER_LEVEL_OPTIONS: Array<{ value: 1 | 2 | 3; label: string }> = [
+    { value: 1, label: '★ Nível 1 — Invocação Livre' },
+    { value: 2, label: '★★ Nível 2 — 1 Sacrifício' },
+    { value: 3, label: '★★★ Nível 3 — 2 Sacrifícios (Elemento ou Neutro)' }
+];
+
+export function getMonsterLevel(
+    card: { type: CardType; level?: number | null } | null | undefined
+): 1 | 2 | 3 | null {
+    if (!card || card.type !== 'monster') return null;
+    const n = Number(card.level);
+    if (n === 2 || n === 3) return n;
+    return 1;
+}
+
+export function formatMonsterStars(level: number | null | undefined): string {
+    const n = Number(level);
+    if (n === 3) return '★★★';
+    if (n === 2) return '★★';
+    return '★';
+}
+
+export function formatMonsterLevelRule(card: {
+    type: CardType;
+    level?: number | null;
+    element?: ElementCode | string | null;
+}): string {
+    if (card.type !== 'monster') return '';
+    const lvl = getMonsterLevel(card) || 1;
+    if (lvl === 1) return 'Nível 1 (★) • Invocação Livre';
+    if (lvl === 2) return 'Nível 2 (★★) • Requer 1 sacrifício';
+    const elemCode = String(card.element || 'neutral').toLowerCase();
+    if (elemCode === 'neutral') {
+        return 'Nível 3 (★★★) • Requer 2 sacrifícios ⚪ Neutro';
+    }
+    const meta = getElementMeta(elemCode);
+    return `Nível 3 (★★★) • Requer 2 sacrifícios (${meta.icon} ${meta.label} ou ⚪ Neutro)`;
+}
+
 export interface CardAccent {
     border: string;
     glow: string;

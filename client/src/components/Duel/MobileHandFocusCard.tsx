@@ -18,10 +18,10 @@ const ACTION_LABELS: Record<string, string> = {
     trap: 'Baixar Armadilha'
 };
 
-function getCategorySubtitle(card: DuelCard, elemLabel?: string): string {
+function getCategorySubtitle(card: DuelCard, elemLabel?: string, stars?: string): string {
     switch (card.type) {
         case 'monster':
-            return `Monstro • ${elemLabel || 'Neutro'}`;
+            return `Monstro ${stars || '★'} • ${elemLabel || 'Neutro'}`;
         case 'spell':
             return 'Magia';
         case 'equip':
@@ -90,6 +90,16 @@ export function MobileHandFocusCard({
 
     const showElement = card.type === 'monster' || card.type === 'field';
     const elemMeta = showElement ? runtime.Cards.getElementMeta(card.element) : null;
+    const monsterLevel =
+        card.type === 'monster'
+            ? (runtime.Cards.getMonsterLevel ? runtime.Cards.getMonsterLevel(card) : Number(card.level) || 1)
+            : null;
+    const monsterStars =
+        monsterLevel !== null
+            ? (runtime.Cards.formatMonsterStars
+                  ? runtime.Cards.formatMonsterStars(monsterLevel)
+                  : '★'.repeat(monsterLevel))
+            : '';
     const isMainTurnActive =
         state.activePlayer === 'player' &&
         !state.isBusy &&
@@ -142,7 +152,7 @@ export function MobileHandFocusCard({
                     <div className="mobile-hand-focus-titles">
                         <h3 className="mobile-hand-focus-name">{card.name}</h3>
                         <span className={`mobile-hand-focus-sub is-type-${card.type}`}>
-                            {getCategorySubtitle(card, elemMeta?.label)}
+                            {getCategorySubtitle(card, elemMeta?.label, monsterStars)}
                         </span>
                     </div>
                     <span className="mobile-hand-focus-symbol" aria-hidden="true">
@@ -162,7 +172,9 @@ export function MobileHandFocusCard({
                 )}
 
                 <p className="mobile-hand-focus-desc">
-                    {getFocusDescription(card, runtime)}
+                    {monsterLevel && monsterLevel >= 2 && runtime.Cards.formatMonsterLevelRule
+                        ? `${runtime.Cards.formatMonsterLevelRule(card)} • ${getFocusDescription(card, runtime)}`
+                        : getFocusDescription(card, runtime)}
                 </p>
 
                 <button

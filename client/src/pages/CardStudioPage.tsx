@@ -9,6 +9,7 @@ import {
     CARD_ACCENTS,
     ELEMENT_SELECT_OPTIONS,
     FILTER_OPTIONS,
+    MONSTER_LEVEL_OPTIONS,
     RARITY_CLASSES,
     RARITY_LABELS,
     SPECIAL_ACTIONS,
@@ -16,8 +17,10 @@ import {
     STUDIO_EFFECT_OPTIONS,
     TYPE_LABELS,
     VFX_PRESET_OPTIONS,
+    formatMonsterStars,
     formatSpecialEffect,
-    getElementMeta
+    getElementMeta,
+    getMonsterLevel
 } from '../constants/cardsMeta';
 import { api } from '../services/api';
 import type {
@@ -35,6 +38,7 @@ interface CardFormState {
     code: string;
     type: CardType;
     rarity: CardRarity;
+    level: 1 | 2 | 3;
     icon: string;
     atk: number;
     def: number;
@@ -57,6 +61,7 @@ const DEFAULT_FORM: CardFormState = {
     code: '',
     type: 'monster',
     rarity: 'common',
+    level: 1,
     icon: '⚔️',
     atk: 1500,
     def: 1200,
@@ -199,6 +204,7 @@ export default function CardStudioPage() {
             code: card.code || '',
             type: card.type || 'monster',
             rarity: card.rarity || 'common',
+            level: card.type === 'monster' ? (getMonsterLevel(card) || 1) : 1,
             icon: card.icon || '✦',
             atk: Number.isFinite(card.atk) ? card.atk : 0,
             def: Number.isFinite(card.def) ? card.def : 0,
@@ -301,6 +307,7 @@ export default function CardStudioPage() {
         }
 
         if (form.type === 'monster') {
+            payload.level = form.level;
             payload.atk = Math.round(Number(form.atk) || 0);
             payload.def = Math.round(Number(form.def) || 0);
             payload.element = form.element || 'neutral';
@@ -547,6 +554,11 @@ export default function CardStudioPage() {
                                             <div className="flex items-center justify-between gap-1.5">
                                                 <span className={`text-[10px] font-bold uppercase tracking-wide ${accent.badge}`}>
                                                     {TYPE_LABELS[card.type] || card.type}
+                                                    {card.type === 'monster' && (
+                                                        <span className="ml-1 text-amber-300" title={`Nível ${getMonsterLevel(card)}`}>
+                                                            {formatMonsterStars(getMonsterLevel(card))}
+                                                        </span>
+                                                    )}
                                                 </span>
                                                 <span
                                                     className={`rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase ${
@@ -684,6 +696,7 @@ export default function CardStudioPage() {
                                 name={form.name}
                                 type={form.type}
                                 rarity={form.rarity}
+                                level={form.level}
                                 icon={form.icon}
                                 imageUrl={form.imageUrl}
                                 atk={form.atk}
@@ -779,6 +792,34 @@ export default function CardStudioPage() {
                                         />
                                     </label>
                                 </div>
+
+                                {form.type === 'monster' && (
+                                    <label className="block space-y-1">
+                                        <span className="text-xs font-medium text-on-surface-muted">
+                                            Nível do Monstro (Invocação)
+                                        </span>
+                                        <select
+                                            value={form.level}
+                                            onChange={e =>
+                                                setForm(p => ({
+                                                    ...p,
+                                                    level: (Number(e.target.value) === 3
+                                                        ? 3
+                                                        : Number(e.target.value) === 2
+                                                          ? 2
+                                                          : 1)
+                                                }))
+                                            }
+                                            className="w-full rounded-lg border border-outline bg-surface-slot px-2.5 py-2 text-base text-amber-300 outline-none focus:border-amber-400 sm:text-sm"
+                                        >
+                                            {MONSTER_LEVEL_OPTIONS.map(opt => (
+                                                <option key={opt.value} value={opt.value}>
+                                                    {opt.label}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                )}
 
                                 {form.type === 'monster' && (
                                     <div className="grid grid-cols-2 gap-2.5">

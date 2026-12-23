@@ -63,6 +63,16 @@ export function SidebarPanels({
         card && (card.type === 'monster' || card.type === 'field')
             ? cardsApi.getElementMeta(card.element)
             : null;
+    const monsterLevel =
+        card && card.type === 'monster'
+            ? (cardsApi.getMonsterLevel ? cardsApi.getMonsterLevel(card) : Number(card.level) || 1)
+            : null;
+    const monsterStars =
+        monsterLevel !== null
+            ? (cardsApi.formatMonsterStars
+                  ? cardsApi.formatMonsterStars(monsterLevel)
+                  : '★'.repeat(monsterLevel))
+            : '';
 
     const isMonsterOnField = Boolean(
         card &&
@@ -220,6 +230,12 @@ export function SidebarPanels({
                                                 : String(card.def)}
                                         </strong>
                                     </div>
+                                </div>
+                            )}
+
+                            {card.type === 'monster' && monsterLevel !== null && cardsApi.formatMonsterLevelRule && (
+                                <div className="inspector-level-box">
+                                    {`${monsterStars} ${cardsApi.formatMonsterLevelRule(card)}`}
                                 </div>
                             )}
 

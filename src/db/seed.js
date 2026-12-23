@@ -24,12 +24,13 @@ export const DEFAULT_ADMIN_CONFIG = {
 };
 
 export const SEED_CARDS = [
-    // 14 Monstros
+    // 14 Monstros (Nível 1: Comuns, Nível 2: Raros, Nível 3: Épicos)
     {
         code: 'm_cyber_dragon',
         name: 'Dragão Cibernético',
         type: 'monster',
         rarity: 'rare',
+        level: 2,
         atk: 2100,
         def: 1600,
         element: 'fire',
@@ -42,6 +43,7 @@ export const SEED_CARDS = [
         name: 'Predador Alfa',
         type: 'monster',
         rarity: 'rare',
+        level: 2,
         atk: 2000,
         def: 1200,
         element: 'air',
@@ -54,6 +56,7 @@ export const SEED_CARDS = [
         name: 'Fênix Digital',
         type: 'monster',
         rarity: 'rare',
+        level: 2,
         atk: 1900,
         def: 1300,
         element: 'fire',
@@ -66,6 +69,7 @@ export const SEED_CARDS = [
         name: 'Cavaleiro de Plasma',
         type: 'monster',
         rarity: 'common',
+        level: 1,
         atk: 1800,
         def: 1400,
         element: 'electric',
@@ -78,6 +82,7 @@ export const SEED_CARDS = [
         name: 'Lâmina Sombria',
         type: 'monster',
         rarity: 'common',
+        level: 1,
         atk: 1700,
         def: 1100,
         element: 'shadow',
@@ -90,6 +95,7 @@ export const SEED_CARDS = [
         name: 'Mago de Fótons',
         type: 'monster',
         rarity: 'common',
+        level: 1,
         atk: 1600,
         def: 1500,
         element: 'light',
@@ -102,6 +108,7 @@ export const SEED_CARDS = [
         name: 'Sentinela Óptica',
         type: 'monster',
         rarity: 'common',
+        level: 1,
         atk: 1400,
         def: 1800,
         element: 'neutral',
@@ -114,6 +121,7 @@ export const SEED_CARDS = [
         name: 'Drone Veloz',
         type: 'monster',
         rarity: 'common',
+        level: 1,
         atk: 1300,
         def: 900,
         element: 'air',
@@ -126,6 +134,7 @@ export const SEED_CARDS = [
         name: 'Golem de Titânio',
         type: 'monster',
         rarity: 'common',
+        level: 1,
         atk: 1200,
         def: 2200,
         element: 'neutral',
@@ -138,6 +147,7 @@ export const SEED_CARDS = [
         name: 'Guardião Neon',
         type: 'monster',
         rarity: 'common',
+        level: 1,
         atk: 1000,
         def: 2000,
         element: 'water',
@@ -150,6 +160,7 @@ export const SEED_CARDS = [
         name: 'Titã Quântico',
         type: 'monster',
         rarity: 'epic',
+        level: 3,
         atk: 2400,
         def: 1900,
         element: 'electric',
@@ -162,6 +173,7 @@ export const SEED_CARDS = [
         name: 'Dragão Ômega',
         type: 'monster',
         rarity: 'epic',
+        level: 3,
         atk: 2500,
         def: 2000,
         element: 'fire',
@@ -174,6 +186,7 @@ export const SEED_CARDS = [
         name: 'Espectro Voltaico',
         type: 'monster',
         rarity: 'rare',
+        level: 2,
         atk: 2200,
         def: 1500,
         element: 'electric',
@@ -186,6 +199,7 @@ export const SEED_CARDS = [
         name: 'Colosso de Cristal',
         type: 'monster',
         rarity: 'rare',
+        level: 2,
         atk: 1500,
         def: 2400,
         element: 'ice',
@@ -322,6 +336,7 @@ export const SEED_CARDS = [
         name: 'Valquíria Prisma',
         type: 'monster',
         rarity: 'rare',
+        level: 2,
         atk: 1800,
         def: 2300,
         element: 'ice',
@@ -334,6 +349,7 @@ export const SEED_CARDS = [
         name: 'Guardião Égide',
         type: 'monster',
         rarity: 'epic',
+        level: 3,
         atk: 1600,
         def: 2600,
         element: 'water',
@@ -346,6 +362,7 @@ export const SEED_CARDS = [
         name: 'Imperador Nova',
         type: 'monster',
         rarity: 'epic',
+        level: 3,
         atk: 2600,
         def: 1800,
         element: 'light',
@@ -540,13 +557,13 @@ const NPC_DECK_RECIPE = [
     { code: 't_gravity_field', qty: 1 }
 ];
 
-// 20 cartas para o deck do NPC Nv. 2 (10 monstros, 5 magias, 1 campo, 4 armadilhas)
+// 20 cartas para o deck do NPC Nv. 2 (10 monstros: 5 Nv.1 + 4 Nv.2 + 1 Nv.3, 5 magias, 1 campo, 4 armadilhas)
 const NPC_PRISM_DECK_RECIPE = [
     { code: 'm_aegis_sentinel', qty: 1 },
-    { code: 'm_crystal_colossus', qty: 2 },
+    { code: 'm_crystal_colossus', qty: 1 },
     { code: 'm_prism_valkyrie', qty: 2 },
-    { code: 'm_digital_phoenix', qty: 1 },
     { code: 'm_cyber_dragon', qty: 1 },
+    { code: 'm_neon_guardian', qty: 2 },
     { code: 'm_titanium_golem', qty: 1 },
     { code: 'm_optic_sentinel', qty: 1 },
     { code: 'm_photon_mage', qty: 1 },
@@ -561,15 +578,18 @@ const NPC_PRISM_DECK_RECIPE = [
     { code: 't_gravity_field', qty: 1 }
 ];
 
-// 20 cartas para o deck do NPC Nv. 3 (11 monstros, 5 magias, 1 campo, 3 armadilhas)
+// 20 cartas para o deck do NPC Nv. 3 (11 monstros: 5 Nv.1 + 3 Nv.2 + 3 Nv.3, 5 magias, 1 campo, 3 armadilhas)
 const NPC_OMEGA_DECK_RECIPE = [
     { code: 'm_nova_emperor', qty: 1 },
     { code: 'm_omega_dragon', qty: 1 },
-    { code: 'm_quantum_titan', qty: 2 },
-    { code: 'm_voltaic_specter', qty: 2 },
-    { code: 'm_cyber_dragon', qty: 2 },
-    { code: 'm_alpha_predator', qty: 2 },
-    { code: 'm_prism_valkyrie', qty: 1 },
+    { code: 'm_quantum_titan', qty: 1 },
+    { code: 'm_voltaic_specter', qty: 1 },
+    { code: 'm_cyber_dragon', qty: 1 },
+    { code: 'm_alpha_predator', qty: 1 },
+    { code: 'm_plasma_knight', qty: 2 },
+    { code: 'm_photon_mage', qty: 1 },
+    { code: 'm_titanium_golem', qty: 1 },
+    { code: 'm_optic_sentinel', qty: 1 },
     { code: 's_max_overload', qty: 2 },
     { code: 's_short_circuit', qty: 1 },
     { code: 's_solar_flare', qty: 1 },
@@ -676,7 +696,7 @@ export async function seedDatabase(prisma) {
         }
 
         const existingCards = await tx.card.findMany({
-            select: { id: true, code: true, type: true, effectType: true, imageUrl: true, element: true }
+            select: { id: true, code: true, type: true, level: true, effectType: true, imageUrl: true, element: true }
         });
         const existingCardMap = new Map(existingCards.map(row => [row.code, row]));
         const missingCards = [];
@@ -686,6 +706,7 @@ export async function seedDatabase(prisma) {
             const defaultImageUrl = c.image_url || null;
             const supportsElement = c.type === 'monster' || c.type === 'field';
             const defaultElement = supportsElement ? (c.element || 'neutral') : null;
+            const defaultLevel = c.type === 'monster' ? (c.level || 1) : null;
             const existing = existingCardMap.get(c.code);
 
             if (!existing) {
@@ -694,6 +715,7 @@ export async function seedDatabase(prisma) {
                     name: c.name,
                     type: c.type,
                     rarity: c.rarity || 'common',
+                    level: defaultLevel,
                     atk: c.atk || 0,
                     def: c.def || 0,
                     element: defaultElement,
@@ -715,6 +737,9 @@ export async function seedDatabase(prisma) {
             }
             if (supportsElement && (existing.element === null || existing.element === undefined)) {
                 patch.element = defaultElement;
+            }
+            if (c.type === 'monster' && (existing.level === null || existing.level === undefined)) {
+                patch.level = defaultLevel;
             }
             if (c.type === 'equip' && existing.type === 'spell' && existing.effectType === c.effect_type) {
                 patch.type = 'equip';
@@ -772,6 +797,31 @@ export async function seedDatabase(prisma) {
                     await tx.npcDeckCard.createMany({ data: npcDeckItems });
                 }
             } else {
+                // Reequilibra de forma idempotente decks de NPCs Nv. 2 e Nv. 3 que ainda não têm monstros Nível 1 suficientes
+                if (npcCfg.code === 'npc_prism_2' || npcCfg.code === 'npc_omega_3') {
+                    const lvl1Agg = await tx.npcDeckCard.aggregate({
+                        where: {
+                            npcId: npc.id,
+                            card: { type: 'monster', level: 1 }
+                        },
+                        _sum: { quantity: true }
+                    });
+                    const lvl1Count = lvl1Agg._sum?.quantity || 0;
+                    if (lvl1Count < 4) {
+                        const npcDeckItems = npcCfg.deckRecipe
+                            .map(item => ({
+                                npcId: npc.id,
+                                cardId: cardMap.get(item.code),
+                                quantity: item.qty
+                            }))
+                            .filter(item => item.cardId !== undefined);
+                        if (npcDeckItems.length > 0) {
+                            await tx.npcDeckCard.deleteMany({ where: { npcId: npc.id } });
+                            await tx.npcDeckCard.createMany({ data: npcDeckItems });
+                        }
+                    }
+                }
+
                 // Sincroniza de forma idempotente Magia de Campo + Dissipador em NPCs pré-existentes
                 const npcHasFieldCard = await tx.npcDeckCard.count({
                     where: {

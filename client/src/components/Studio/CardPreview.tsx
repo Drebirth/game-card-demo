@@ -5,6 +5,8 @@ import {
     RARITY_LABELS,
     TYPE_LABELS,
     VFX_PRESET_OPTIONS,
+    formatMonsterLevelRule,
+    formatMonsterStars,
     formatSpecialEffect,
     getElementMeta
 } from '../../constants/cardsMeta';
@@ -14,6 +16,7 @@ interface CardPreviewProps {
     name: string;
     type: CardType;
     rarity: CardRarity;
+    level?: number;
     icon: string;
     imageUrl: string;
     atk: number;
@@ -28,6 +31,7 @@ export function CardPreview({
     name,
     type,
     rarity,
+    level = 1,
     icon,
     imageUrl,
     atk,
@@ -59,6 +63,11 @@ export function CardPreview({
                 <div className="flex items-center justify-between gap-1.5">
                     <span className={`truncate text-[10px] font-bold uppercase tracking-wide ${accent.badge}`}>
                         {TYPE_LABELS[type] || type}
+                        {type === 'monster' && (
+                            <span className="ml-1 text-amber-300" title={`Nível ${level}`}>
+                                {formatMonsterStars(level)}
+                            </span>
+                        )}
                     </span>
                     <span
                         className={`shrink-0 rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase ${
@@ -100,6 +109,12 @@ export function CardPreview({
                         <span className="text-warning">ATK {atk}</span>
                         <span className="text-primary-bright">DEF {def}</span>
                     </div>
+                )}
+
+                {type === 'monster' && level >= 2 && (
+                    <p className="rounded-md border border-amber-500/35 bg-amber-950/40 px-2 py-1 text-[10px] leading-snug text-amber-200">
+                        {formatMonsterLevelRule({ type, level, element })}
+                    </p>
                 )}
 
                 {specialText && (

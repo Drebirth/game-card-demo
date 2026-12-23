@@ -140,6 +140,7 @@
             resultReported: false,
             selectedAttackerSlot: null,
             pendingSpellAction: null,
+            pendingTributeSummon: null,
             inspectedCard: null,
             activeField: null,
             twist: {

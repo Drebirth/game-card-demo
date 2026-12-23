@@ -11,6 +11,7 @@ export interface DuelCard {
     name: string;
     type: CardType;
     rarity?: CardRarity;
+    level?: number | null;
     atk: number;
     def: number;
     element: ElementCode | null;
@@ -107,6 +108,14 @@ export interface DuelState {
         index: number;
         card: DuelCard;
     } | null;
+    pendingTributeSummon?: {
+        handIndex: number;
+        position: MonsterPosition;
+        card: DuelCard;
+        requiredCount: number;
+        eligibleSlots: number[];
+        selectedSlots: number[];
+    } | null;
     inspectedCard: DuelCard | null;
     activeField: ActiveFieldState | null;
     twist: {
@@ -161,6 +170,12 @@ export interface RuleResult {
     error?: string;
     slot?: number;
     card?: DuelCard;
+    requiredTributes?: number;
+    eligibleSlots?: number[];
+    tributeSlots?: number[];
+    sacrificedSlots?: number[];
+    sacrificedCards?: Array<{ slot: number; card: DuelCard }>;
+    destroyedEquips?: Array<Record<string, unknown>>;
     replacedField?: ActiveFieldState | null;
     destroyedField?: { card: DuelCard; ownerKey: DuelOwner } | null;
     drawnBy?: DuelOwner | null;
@@ -213,6 +228,9 @@ export interface CardDuelRuntime {
         formatFieldEffect?: (card: DuelCard) => string;
         formatEquipEffect?: (card: DuelCard) => string;
         formatSpecialEffect?: (effect: SpecialEffect | null | undefined, card?: DuelCard) => string | null;
+        getMonsterLevel?: (card: DuelCard) => number | null;
+        formatMonsterStars?: (level?: number | null) => string;
+        formatMonsterLevelRule?: (card: DuelCard) => string;
         SPECIAL_EFFECT_META?: {
             triggers: Record<string, { icon: string; label: string; actions: string[] }>;
             actions: Record<string, { label: string }>;
@@ -230,8 +248,12 @@ export interface CardDuelRuntime {
         }) => DuelState;
     };
     Rules: {
-        canSummonMonster: (state: DuelState, owner: DuelOwner, handIndex: number) => RuleResult;
-        summonMonster: (state: DuelState, owner: DuelOwner, handIndex: number, pos: MonsterPosition) => RuleResult;
+        getMonsterLevel?: (card: DuelCard) => number | null;
+        getRequiredTributes?: (card: DuelCard) => number;
+        isValidTributeMonster?: (summonCard: DuelCard, tributeCard: DuelCard) => boolean;
+        getEligibleTributeSlots?: (state: DuelState, owner: DuelOwner, summonCard: DuelCard) => number[];
+        canSummonMonster: (state: DuelState, owner: DuelOwner, handIndex: number, tributeSlots?: number[] | null) => RuleResult;
+        summonMonster: (state: DuelState, owner: DuelOwner, handIndex: number, pos: MonsterPosition, tributeSlots?: number[]) => RuleResult;
         canChangePosition: (state: DuelState, owner: DuelOwner, slotIndex: number) => RuleResult;
         changeMonsterPosition: (state: DuelState, owner: DuelOwner, slotIndex: number) => RuleResult;
         canSetSpellOrTrap: (state: DuelState, owner: DuelOwner, handIndex: number) => RuleResult;

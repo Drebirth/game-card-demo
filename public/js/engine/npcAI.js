@@ -223,64 +223,112 @@
         return 0;
     }
 
+    function evaluateTributeValue(state, slotIndex) {
+        const Rules = root.CardDuel.Rules;
+        const m = state.players.npc.monsterZone[slotIndex];
+        if (!m) return Infinity;
+        const effStat = Math.max(getEffAtk(state, m), getEffDef(state, m));
+        const attached = Rules.getAttachedEquips ? Rules.getAttachedEquips(state, 'npc', slotIndex, m) : [];
+        const equipPenalty = attached.length > 0 ? 350 * attached.length : 0;
+        const specialPenalty = m.specialEffect ? 180 : 0;
+        return effStat + equipPenalty + specialPenalty;
+    }
+
     function pickBestMonsterToSummon(state) {
         const Rules = root.CardDuel.Rules;
         const profile = getAiProfile(state);
         const npc = state.players.npc;
-        const handMonsters = [];
-        for (let i = 0; i < npc.hand.length; i++) {
-            if (npc.hand[i].type === 'monster') {
-                handMonsters.push({ index: i, card: npc.hand[i] });
-            }
-        }
-        if (handMonsters.length === 0) return null;
-
         const npcFieldCount = Rules.getFieldMonsters(state, 'npc').length;
-        const byAtk = handMonsters.slice().sort((a, b) => {
-            const scoreA = a.card.atk + scoreMonsterSpecialSummon(a.card, state, npcFieldCount);
-            const scoreB = b.card.atk + scoreMonsterSpecialSummon(b.card, state, npcFieldCount);
-            if (scoreB !== scoreA) return scoreB - scoreA;
-            return b.card.atk - a.card.atk;
-        });
-        const byDef = handMonsters.slice().sort((a, b) => b.card.def - a.card.def);
+        const fieldFull = npcFieldCount >= npc.monsterZone.length;
         const playerMaxAtk = getHighestPlayerAtk(state);
 
-        if (hasImmediateOnSummonValue(byAtk[0].card, state)) {
-            if (byAtk[0].card.atk >= 1000 || byAtk[0].card.atk >= byAtk[0].card.def || profile === 'aggressive') {
-                return { handIndex: byAtk[0].index, position: 'ATK' };
-            }
-        }
-
+        let maxBuff = 0;
         if (profile === 'aggressive') {
-            let maxBuff = 0;
             for (let i = 0; i < npc.hand.length; i++) {
                 const c = npc.hand[i];
                 if ((c.type === 'spell' || c.type === 'equip') && c.effectType === 'buff_atk' && (c.value || 0) > maxBuff) {
                     maxBuff = c.value;
                 }
             }
-            if (maxBuff > 0 && byAtk[0].card.atk + maxBuff > playerMaxAtk) {
-                return { handIndex: byAtk[0].index, position: 'ATK' };
+        }
+
+        const candidates = [];
+        for (let i = 0; i < npc.hand.length; i++) {
+            const card = npc.hand[i];
+            if (!card || card.type !== 'monster') continue;
+            const check = Rules.canSummonMonster(state, 'npc', i);
+            if (!check.ok) continue;
+
+            const required = check.requiredTributes || 0;
+            let chosenTributes = [];
+            let sacrificeValue = 0;
+
+            if (required > 0) {
+                const ranked = (check.eligibleSlots || [])
+                    .map(slot => ({ slot, val: evaluateTributeValue(state, slot) }))
+                    .sort((a, b) => a.val - b.val);
+                if (ranked.length < required) continue;
+                chosenTributes = ranked.slice(0, required).map(x => x.slot);
+                sacrificeValue = ranked.slice(0, required).reduce((sum, x) => sum + x.val, 0);
             }
+
+            const specialScore = scoreMonsterSpecialSummon(card, state, Math.max(0, npcFieldCount - required));
+            const newValue = Math.max(card.atk, card.def) + specialScore;
+
+            // Evita sacrificar monstros que juntos são mais fortes do que a invocação
+            if (required > 0) {
+                const minMargin = fieldFull ? 0 : 100;
+                if (newValue <= sacrificeValue + minMargin) continue;
+            }
+
+            const chooseDefense = () => {
+                if (hasImmediateOnSummonValue(card, state)) {
+                    if (card.atk >= 1000 || card.atk >= card.def || profile === 'aggressive') {
+                        return false;
+                    }
+                }
+                if (profile === 'aggressive' && maxBuff > 0 && card.atk + maxBuff > playerMaxAtk) {
+                    return false;
+                }
+                if (
+                    profile === 'tactical' &&
+                    card.def >= 2000 &&
+                    card.def > card.atk &&
+                    (playerMaxAtk >= card.atk || (npcFieldCount === 0 && state.turnNumber <= 2))
+                ) {
+                    return true;
+                }
+                if (playerMaxAtk > card.atk && card.def >= playerMaxAtk) return true;
+                if (playerMaxAtk > card.atk && card.def > card.atk) return true;
+                return false;
+            };
+
+            const position = chooseDefense() ? 'DEF' : 'ATK';
+            const baseScore = (position === 'DEF' ? card.def : card.atk) + specialScore;
+            const netGain = required > 0 ? (baseScore - sacrificeValue) : baseScore;
+            const priorityScore = required > 0 ? netGain + 250 : baseScore;
+
+            candidates.push({
+                handIndex: i,
+                position,
+                tributeSlots: chosenTributes,
+                priorityScore,
+                atk: card.atk
+            });
         }
 
-        if (
-            profile === 'tactical' &&
-            byDef[0].card.def >= 2000 &&
-            byDef[0].card.def > byDef[0].card.atk &&
-            (playerMaxAtk >= byAtk[0].card.atk || (npcFieldCount === 0 && state.turnNumber <= 2))
-        ) {
-            return { handIndex: byDef[0].index, position: 'DEF' };
-        }
+        if (candidates.length === 0) return null;
+        candidates.sort((a, b) => {
+            if (b.priorityScore !== a.priorityScore) return b.priorityScore - a.priorityScore;
+            return b.atk - a.atk;
+        });
 
-        if (playerMaxAtk > byAtk[0].card.atk && byDef[0].card.def >= playerMaxAtk) {
-            return { handIndex: byDef[0].index, position: 'DEF' };
-        }
-        if (playerMaxAtk > byAtk[0].card.atk && byDef[0].card.def > byDef[0].card.atk) {
-            return { handIndex: byDef[0].index, position: 'DEF' };
-        }
-
-        return { handIndex: byAtk[0].index, position: 'ATK' };
+        const best = candidates[0];
+        return {
+            handIndex: best.handIndex,
+            position: best.position,
+            tributeSlots: best.tributeSlots
+        };
     }
 
     function findBestTargetForNpcSpell(state, card) {
@@ -608,10 +656,11 @@
             }
         }
 
-        // 1. Invocar monstro (até 1 por turno)
+        // 1. Invocar monstro (até 1 por turno, incluindo sacrifício para Nv. 2/3)
         const summonChoice = pickBestMonsterToSummon(state);
-        if (summonChoice && Rules.canSummonMonster(state, 'npc', summonChoice.handIndex).ok) {
-            const summonRes = Rules.summonMonster(state, 'npc', summonChoice.handIndex, summonChoice.position);
+        const summonTributes = summonChoice && Array.isArray(summonChoice.tributeSlots) ? summonChoice.tributeSlots : [];
+        if (summonChoice && Rules.canSummonMonster(state, 'npc', summonChoice.handIndex, summonTributes.length > 0 ? summonTributes : null).ok) {
+            const summonRes = Rules.summonMonster(state, 'npc', summonChoice.handIndex, summonChoice.position, summonTributes);
             onUpdate();
             if (summonRes.ok) onAfterSummon(summonRes.slot);
             if (summonRes.ok && summonRes.specialEvents && summonRes.specialEvents.length > 0 && onSpecialEvents) {

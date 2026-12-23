@@ -14,7 +14,12 @@ import {
 } from 'lucide-react';
 import { AppShell } from '../components/Layout/AppShell';
 import { CardTile } from '../components/Cards/CardTile';
-import { FILTER_OPTIONS, TYPE_SORT_ORDER } from '../constants/cardsMeta';
+import {
+    FILTER_OPTIONS,
+    TYPE_SORT_ORDER,
+    formatMonsterStars,
+    getMonsterLevel
+} from '../constants/cardsMeta';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import type { Card, CardType, CollectionEntry, DeckRules, PlayerDeckSlot } from '../types/game';
@@ -410,6 +415,11 @@ export default function DeckBuilderPage() {
                                 <span className="truncate text-xs font-semibold text-on-surface">
                                     {card.name}
                                 </span>
+                                {card.type === 'monster' && (
+                                    <span className="shrink-0 text-[10px] font-bold text-amber-300">
+                                        {formatMonsterStars(getMonsterLevel(card))}
+                                    </span>
+                                )}
                             </div>
                             <div className="flex shrink-0 items-center gap-1.5">
                                 <span className="rounded-full border border-outline bg-surface-elevated px-2 py-0.5 font-mono text-[11px] font-bold text-primary-bright">

@@ -490,7 +490,65 @@
         return tryDestroyMonster(state, ownerKey, slotIndex, [], 0).card;
     }
 
-    function canSummonMonster(state, playerKey, handIndex) {
+    function getMonsterLevel(card) {
+        if (!card || card.type !== 'monster') return null;
+        const n = Number(card.level);
+        return (n === 2 || n === 3) ? n : 1;
+    }
+
+    function getRequiredTributes(card) {
+        const lvl = getMonsterLevel(card);
+        if (lvl === 3) return 2;
+        if (lvl === 2) return 1;
+        return 0;
+    }
+
+    function isValidTributeMonster(summonCard, tributeCard) {
+        if (!summonCard || summonCard.type !== 'monster' || !tributeCard || tributeCard.type !== 'monster') {
+            return false;
+        }
+        const lvl = getMonsterLevel(summonCard);
+        if (lvl <= 1) return false;
+        if (lvl === 2) return true;
+        const tribElem = String(tributeCard.element || 'neutral').toLowerCase();
+        const sumElem = String(summonCard.element || 'neutral').toLowerCase();
+        return tribElem === 'neutral' || tribElem === sumElem;
+    }
+
+    function getEligibleTributeSlots(state, playerKey, summonCard) {
+        const zone = state.players[playerKey]?.monsterZone || [];
+        const slots = [];
+        for (let i = 0; i < zone.length; i++) {
+            if (zone[i] && isValidTributeMonster(summonCard, zone[i])) {
+                slots.push(i);
+            }
+        }
+        return slots;
+    }
+
+    function formatMissingTributeError(card) {
+        const lvl = getMonsterLevel(card);
+        if (lvl === 2) {
+            return 'Requer 1 monstro aliado em campo para sacrifício.';
+        }
+        if (lvl === 3) {
+            const sumElem = String(card.element || 'neutral').toLowerCase();
+            if (sumElem === 'neutral') {
+                return 'Requer 2 monstros aliados Neutros em campo para sacrifício.';
+            }
+            const cardsApi = root.CardDuel && root.CardDuel.Cards;
+            const elemMeta = cardsApi && cardsApi.getElementMeta
+                ? cardsApi.getElementMeta(sumElem)
+                : null;
+            const elemLabel = elemMeta
+                ? `${elemMeta.icon} ${elemMeta.label}`
+                : (ELEMENT_LABELS[sumElem] || sumElem);
+            return `Requer 2 monstros aliados (${elemLabel} ou ⚪ Neutro) em campo para sacrifício.`;
+        }
+        return 'Sacrifício inválido.';
+    }
+
+    function canSummonMonster(state, playerKey, handIndex, tributeSlots = null) {
         const { PHASES } = getStateApi();
         if (state.winner) return { ok: false, error: 'O duelo já terminou.' };
         if (state.activePlayer !== playerKey) return { ok: false, error: 'Não é o seu turno.' };
@@ -505,20 +563,98 @@
         if (!card) return { ok: false, error: 'Carta não encontrada na mão.' };
         if (card.type !== 'monster') return { ok: false, error: 'Apenas monstros podem ser invocados.' };
 
-        const slot = findEmptySlot(player.monsterZone);
-        if (slot === -1) return { ok: false, error: 'Campo de monstros cheio (máx. 5).' };
+        const requiredTributes = getRequiredTributes(card);
+        if (requiredTributes === 0) {
+            const slot = findEmptySlot(player.monsterZone);
+            if (slot === -1) return { ok: false, error: 'Campo de monstros cheio (máx. 5).' };
+            return { ok: true, slot, card, requiredTributes: 0, eligibleSlots: [] };
+        }
 
-        return { ok: true, slot, card };
+        const eligibleSlots = getEligibleTributeSlots(state, playerKey, card);
+        if (eligibleSlots.length < requiredTributes) {
+            return {
+                ok: false,
+                error: formatMissingTributeError(card),
+                requiredTributes,
+                eligibleSlots
+            };
+        }
+
+        if (Array.isArray(tributeSlots)) {
+            const uniqueSlots = [];
+            const seen = new Set();
+            for (const raw of tributeSlots) {
+                const idx = Number(raw);
+                if (!Number.isInteger(idx) || seen.has(idx) || !eligibleSlots.includes(idx)) {
+                    return {
+                        ok: false,
+                        error: 'Sacrifício(s) inválido(s) para este monstro.',
+                        requiredTributes,
+                        eligibleSlots
+                    };
+                }
+                seen.add(idx);
+                uniqueSlots.push(idx);
+            }
+            if (uniqueSlots.length !== requiredTributes) {
+                return {
+                    ok: false,
+                    error: `Selecione exatamente ${requiredTributes} monstro(s) para sacrifício.`,
+                    requiredTributes,
+                    eligibleSlots
+                };
+            }
+            const emptySlot = findEmptySlot(player.monsterZone);
+            const targetSlot = emptySlot !== -1 ? emptySlot : Math.min(...uniqueSlots);
+            return {
+                ok: true,
+                slot: targetSlot,
+                card,
+                requiredTributes,
+                eligibleSlots,
+                tributeSlots: uniqueSlots
+            };
+        }
+
+        const emptySlot = findEmptySlot(player.monsterZone);
+        const targetSlot = emptySlot !== -1 ? emptySlot : eligibleSlots[0];
+        return {
+            ok: true,
+            slot: targetSlot,
+            card,
+            requiredTributes,
+            eligibleSlots
+        };
     }
 
-    function summonMonster(state, playerKey, handIndex, position = 'ATK') {
-        const check = canSummonMonster(state, playerKey, handIndex);
+    function summonMonster(state, playerKey, handIndex, position = 'ATK', tributeSlots = []) {
+        const player = state.players[playerKey];
+        const previewCard = player && player.hand ? player.hand[handIndex] : null;
+        const required = getRequiredTributes(previewCard);
+        const check = required > 0
+            ? canSummonMonster(state, playerKey, handIndex, Array.isArray(tributeSlots) ? tributeSlots : [])
+            : canSummonMonster(state, playerKey, handIndex);
         if (!check.ok) return check;
 
         const { addLog } = getStateApi();
-        const player = state.players[playerKey];
         const normalizedPos = position === 'DEF' ? 'DEF' : 'ATK';
+        const sacrificedSlots = required > 0 ? [...check.tributeSlots] : [];
+        const sacrificedCards = [];
+        const destroyedEquips = [];
+
+        for (const tSlot of sacrificedSlots) {
+            const tCard = player.monsterZone[tSlot];
+            if (!tCard) continue;
+            tCard.faceDown = false;
+            player.monsterZone[tSlot] = null;
+            player.graveyard.push(tCard);
+            const eqRemoved = destroyAttachedEquips(state, playerKey, tSlot, tCard);
+            sacrificedCards.push({ slot: tSlot, card: tCard });
+            for (const eq of eqRemoved) destroyedEquips.push(eq);
+        }
+
         const [card] = player.hand.splice(handIndex, 1);
+        const targetSlot = findEmptySlot(player.monsterZone);
 
         card.position = normalizedPos;
         card.faceDown = normalizedPos === 'DEF';
@@ -527,12 +663,15 @@
         card.summonedTurn = state.turnNumber;
         card.positionChangedTurn = state.turnNumber;
 
-        player.monsterZone[check.slot] = card;
+        player.monsterZone[targetSlot] = card;
         player.hasSummonedThisTurn = true;
 
+        const sacrificePrefix = sacrificedCards.length > 0
+            ? `sacrificou ${sacrificedCards.map(s => s.card.name).join(' e ')} e `
+            : '';
         const logMsg = normalizedPos === 'DEF'
-            ? `${actorLabel(playerKey, state)} baixou um monstro em modo Defesa virado para baixo.`
-            : `${actorLabel(playerKey, state)} invocou ${card.name} (${card.atk}/${card.def}) em modo Ataque.`;
+            ? `${actorLabel(playerKey, state)} ${sacrificePrefix}baixou um monstro em modo Defesa virado para baixo.`
+            : `${actorLabel(playerKey, state)} ${sacrificePrefix}invocou ${card.name} (${card.atk}/${card.def}) em modo Ataque.`;
         addLog(
             state,
             logMsg,
@@ -542,11 +681,19 @@
         const specialEvents = [];
         if (normalizedPos === 'ATK' && isSpecialEffectMatch(card, 'on_summon') && !card.specialEffectTriggered) {
             card.specialEffectTriggered = true;
-            executeMonsterSpecialEffect(state, playerKey, card, 'on_summon', check.slot, specialEvents, 0);
+            executeMonsterSpecialEffect(state, playerKey, card, 'on_summon', targetSlot, specialEvents, 0);
         }
         checkGameOver(state);
 
-        return { ok: true, slot: check.slot, card, specialEvents };
+        return {
+            ok: true,
+            slot: targetSlot,
+            card,
+            sacrificedSlots,
+            sacrificedCards,
+            destroyedEquips,
+            specialEvents
+        };
     }
 
     function canChangePosition(state, playerKey, slotIndex) {
@@ -1852,6 +1999,10 @@
         getFieldMonsters,
         hasPassiveEffect,
         hasActiveShield,
+        getMonsterLevel,
+        getRequiredTributes,
+        isValidTributeMonster,
+        getEligibleTributeSlots,
         canSummonMonster,
         summonMonster,
         canChangePosition,

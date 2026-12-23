@@ -20,6 +20,19 @@ function getHintMessage(state: DuelState, runtime: CardDuelRuntime): string {
     if (state.activePlayer !== 'player') {
         return `Vez de ${state.players.npc.name}...`;
     }
+    if (state.pendingTributeSummon) {
+        const pt = state.pendingTributeSummon;
+        const chosen = pt.selectedSlots.length;
+        if (pt.requiredCount === 1) {
+            return `Sacrifício para ${pt.card.name}: selecione 1 monstro aliado destacado no campo.`;
+        }
+        const elemCode = String(pt.card.element || 'neutral').toLowerCase();
+        if (elemCode === 'neutral') {
+            return `Sacrifício para ${pt.card.name} (${chosen}/${pt.requiredCount}): selecione ${pt.requiredCount} monstros ⚪ Neutro.`;
+        }
+        const meta = runtime.Cards.getElementMeta(elemCode);
+        return `Sacrifício para ${pt.card.name} (${chosen}/${pt.requiredCount}): selecione ${pt.requiredCount} monstros ${meta.icon} ${meta.label} ou ⚪ Neutro.`;
+    }
     if (state.pendingSpellAction) {
         return state.pendingSpellAction.card.needsTarget === 'ally_monster'
             ? `Escolha um monstro aliado para equipar ${state.pendingSpellAction.card.name}.`
@@ -117,7 +130,9 @@ export function ControlBar({
     const hasCancelable =
         isPlayerTurn &&
         !state.isBusy &&
-        (state.selectedAttackerSlot !== null || state.pendingSpellAction !== null);
+        (state.selectedAttackerSlot !== null ||
+            state.pendingSpellAction !== null ||
+            Boolean(state.pendingTributeSummon));
 
     const timerPaused = Boolean(turnTimer?.paused);
     const timerIsCritical = !timerPaused && timerSecsLeft !== null && timerSecsLeft <= 10;

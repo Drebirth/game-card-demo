@@ -15,6 +15,7 @@ export function createInMemoryPrisma() {
         name: c.name,
         type: c.type,
         rarity: c.rarity || 'common',
+        level: c.type === 'monster' ? (c.level || 1) : null,
         atk: c.atk || 0,
         def: c.def || 0,
         element: (c.type === 'monster' || c.type === 'field') ? (c.element || 'neutral') : null,

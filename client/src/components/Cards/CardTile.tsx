@@ -6,6 +6,8 @@ import {
     RARITY_LABELS,
     TYPE_LABELS,
     formatSpecialEffect,
+    formatMonsterStars,
+    getMonsterLevel,
     getElementMeta
 } from '../../constants/cardsMeta';
 import type { Card, DeckRules } from '../../types/game';
@@ -38,16 +40,22 @@ export function CardTile({
     const canAdd = inDeck < maxUsable && totalDraft < rules.maxDeckSize && !fieldCapReached;
     const showElement = card.type === 'monster' || card.type === 'field';
     const elemMeta = showElement ? getElementMeta(card.element) : null;
+    const monsterLevel = card.type === 'monster' ? getMonsterLevel(card) : null;
     const specialText = card.type === 'monster' ? formatSpecialEffect(card.specialEffect) : null;
 
     return (
         <article
             className={`flex flex-col justify-between gap-2 rounded-xl border bg-surface-slot/95 p-2.5 transition ${accent.border} ${accent.glow}`}
         >
-            {/* Topo: Tipo + Raridade */}
+            {/* Topo: Tipo + Nível (monstros) + Raridade */}
             <div className="flex items-center justify-between gap-1">
                 <span className={`truncate text-[10px] font-bold uppercase tracking-wide ${accent.badge}`}>
                     {TYPE_LABELS[card.type] || card.type}
+                    {monsterLevel !== null && (
+                        <span className="ml-1 text-amber-300" title={`Nível ${monsterLevel}`}>
+                            {formatMonsterStars(monsterLevel)}
+                        </span>
+                    )}
                 </span>
                 <span
                     className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase ${

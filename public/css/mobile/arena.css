@@ -1442,3 +1442,9 @@
         height: 36px;
     }
 }
+
+#view-arena .tribute-chosen-chip {
+    bottom: 2px;
+    padding: 1px 5px;
+    font-size: 0.48rem;
+}

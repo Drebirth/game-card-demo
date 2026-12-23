@@ -55,6 +55,7 @@ export const MONSTER_SPECIAL_EFFECT_SPECS = {
 
 const VALID_TYPES = new Set(['monster', 'spell', 'equip', 'field', 'trap']);
 const VALID_RARITIES = new Set(['common', 'rare', 'epic']);
+const VALID_MONSTER_LEVELS = new Set([1, 2, 3]);
 export const VALID_ELEMENTS = new Set(['fire', 'water', 'ice', 'air', 'electric', 'light', 'shadow', 'neutral']);
 export const VALID_VFX_PRESETS = new Set([
     'summon_neon',
@@ -243,6 +244,7 @@ export function validateCardPayload(body) {
         name,
         type,
         rarity,
+        level: null,
         atk: 0,
         def: 0,
         element: null,
@@ -278,6 +280,15 @@ export function validateCardPayload(body) {
         data.atk = atk;
         data.def = def;
 
+        const rawLevel =
+            body?.level === undefined || body?.level === null || String(body.level).trim() === ''
+                ? 1
+                : Number(body.level);
+        if (!Number.isInteger(rawLevel) || !VALID_MONSTER_LEVELS.has(rawLevel)) {
+            return { ok: false, error: 'Nível inválido para Monstro (use 1, 2 ou 3).' };
+        }
+        data.level = rawLevel;
+
         const rawElement =
             body?.element === undefined || body?.element === null || String(body.element).trim() === ''
                 ? 'neutral'
@@ -291,6 +302,17 @@ export function validateCardPayload(body) {
         if (!specialCheck.ok) return specialCheck;
         data.specialEffect = specialCheck.value;
     } else if (type === 'field') {
+        const hasLevelPayload =
+            body?.level !== undefined &&
+            body?.level !== null &&
+            String(body.level).trim() !== '';
+        if (hasLevelPayload) {
+            return {
+                ok: false,
+                error: 'Nível está disponível apenas para cartas do tipo Monstro.'
+            };
+        }
+
         const rawElement =
             body?.element === undefined || body?.element === null || String(body.element).trim() === ''
                 ? 'neutral'
@@ -333,6 +355,17 @@ export function validateCardPayload(body) {
         }
         data.effectValue = effectValue;
     } else {
+        const hasLevelPayload =
+            body?.level !== undefined &&
+            body?.level !== null &&
+            String(body.level).trim() !== '';
+        if (hasLevelPayload) {
+            return {
+                ok: false,
+                error: 'Nível está disponível apenas para cartas do tipo Monstro.'
+            };
+        }
+
         const hasElementPayload =
             body?.element !== undefined &&
             body?.element !== null &&

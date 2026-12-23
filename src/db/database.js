@@ -67,6 +67,12 @@ export function parseSpecialEffect(raw) {
     };
 }
 
+function normalizeMonsterLevel(rawLevel) {
+    const num = Number(rawLevel);
+    if (num === 2 || num === 3) return num;
+    return 1;
+}
+
 export function mapCard(card) {
     if (!card) return null;
     return {
@@ -75,6 +81,7 @@ export function mapCard(card) {
         name: card.name,
         type: card.type,
         rarity: card.rarity,
+        level: card.type === 'monster' ? normalizeMonsterLevel(card.level) : null,
         atk: card.atk,
         def: card.def,
         element: (card.type === 'monster' || card.type === 'field') ? (card.element || 'neutral') : null,

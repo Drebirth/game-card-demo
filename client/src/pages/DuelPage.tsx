@@ -1065,6 +1065,41 @@ export default function DuelPage() {
         [commit, playSpecialEventsSequence, syncBattleMusicState, syncDuelOutcomeIfNeeded]
     );
 
+    const executePlayerSummon = useCallback(
+        async (handIndex: number, position: 'ATK' | 'DEF', tributeSlots: number[] = []) => {
+            const rt = runtimeRef.current;
+            const s = stateRef.current;
+            if (!rt || !s) return;
+            if (s.mode === 'p2p') {
+                rt.PvpClient.send('SUMMON', { handIndex, position, tributeSlots });
+                return;
+            }
+            const gen = duelGenRef.current;
+            const isStale = () => gen !== duelGenRef.current;
+            const res = rt.Rules.summonMonster(s, 'player', handIndex, position, tributeSlots);
+            if (position === 'DEF' && res.ok && s.inspectedCard === res.card) {
+                s.inspectedCard = null;
+            }
+            commit(true);
+            if (!res.ok) return;
+            rt.VFX.playSummonEffect('player', Number(res.slot));
+            if (position === 'ATK' && res.specialEvents && res.specialEvents.length > 0) {
+                s.isBusy = true;
+                commit(true);
+                try {
+                    await playSpecialEventsSequence(res.specialEvents, isStale);
+                    if (!isStale()) await syncDuelOutcomeIfNeeded();
+                } finally {
+                    if (!isStale() && stateRef.current) {
+                        stateRef.current.isBusy = false;
+                        commit();
+                    }
+                }
+            }
+        },
+        [commit, playSpecialEventsSequence, syncDuelOutcomeIfNeeded]
+    );
+
     const handleHandCardClick = useCallback(
         (handIndex: number) => {
             const rt = runtimeRef.current;
@@ -1075,55 +1110,62 @@ export default function DuelPage() {
 
             if (card.type === 'monster') {
                 const check = rt.Rules.canSummonMonster(s, 'player', handIndex);
+                const requiredTributes = rt.Rules.getRequiredTributes
+                    ? rt.Rules.getRequiredTributes(card)
+                    : 0;
+                const levelRule = rt.Cards.formatMonsterLevelRule
+                    ? rt.Cards.formatMonsterLevelRule(card)
+                    : '';
+                const tribSuffix =
+                    requiredTributes > 0
+                        ? ` • ${requiredTributes} Sacrifício${requiredTributes > 1 ? 's' : ''}`
+                        : '';
+                const startTributeSelection = (pos: 'ATK' | 'DEF') => {
+                    s.pendingSpellAction = null;
+                    s.selectedAttackerSlot = null;
+                    s.pendingTributeSummon = {
+                        handIndex,
+                        position: pos,
+                        card,
+                        requiredCount: requiredTributes,
+                        eligibleSlots: check.eligibleSlots || [],
+                        selectedSlots: []
+                    };
+                    s.inspectedCard = card;
+                    setSpotlightCard(null);
+                    commit();
+                };
+
                 setSpotlightCard(null);
                 setActionModal({
                     title: card.name,
-                    subtitle: check.ok ? card.desc : check.error || '',
+                    subtitle: check.ok
+                        ? (levelRule ? `${levelRule} — ${card.desc}` : card.desc)
+                        : check.error || '',
                     card,
                     buttons: [
                         {
-                            label: `Invocar em Ataque (ATK ${card.atk})`,
+                            label: `Invocar em Ataque (ATK ${card.atk})${tribSuffix}`,
                             className: 'btn-combat',
                             disabled: !check.ok,
-                            onClick: async () => {
-                                if (s.mode === 'p2p') {
-                                    rt.PvpClient.send('SUMMON', { handIndex, position: 'ATK' });
+                            onClick: () => {
+                                if (requiredTributes > 0) {
+                                    startTributeSelection('ATK');
                                     return;
                                 }
-                                const gen = duelGenRef.current;
-                                const isStale = () => gen !== duelGenRef.current;
-                                const res = rt.Rules.summonMonster(s, 'player', handIndex, 'ATK');
-                                commit(true);
-                                if (!res.ok) return;
-                                rt.VFX.playSummonEffect('player', Number(res.slot));
-                                if (res.specialEvents && res.specialEvents.length > 0) {
-                                    s.isBusy = true;
-                                    commit(true);
-                                    try {
-                                        await playSpecialEventsSequence(res.specialEvents, isStale);
-                                        if (!isStale()) await syncDuelOutcomeIfNeeded();
-                                    } finally {
-                                        if (!isStale() && stateRef.current) {
-                                            stateRef.current.isBusy = false;
-                                            commit();
-                                        }
-                                    }
-                                }
+                                executePlayerSummon(handIndex, 'ATK', []);
                             }
                         },
                         {
-                            label: `Invocar em Defesa (DEF ${card.def})`,
+                            label: `Invocar em Defesa (DEF ${card.def})${tribSuffix}`,
                             className: 'btn-primary',
                             disabled: !check.ok,
                             onClick: () => {
-                                if (s.mode === 'p2p') {
-                                    rt.PvpClient.send('SUMMON', { handIndex, position: 'DEF' });
+                                if (requiredTributes > 0) {
+                                    startTributeSelection('DEF');
                                     return;
                                 }
-                                const res = rt.Rules.summonMonster(s, 'player', handIndex, 'DEF');
-                                if (res.ok && s.inspectedCard === res.card) s.inspectedCard = null;
-                                commit(true);
-                                if (res.ok) rt.VFX.playSummonEffect('player', Number(res.slot));
+                                executePlayerSummon(handIndex, 'DEF', []);
                             }
                         }
                     ]
@@ -1403,6 +1445,8 @@ export default function DuelPage() {
             if (!rt || !s) return;
             const target = event.target as HTMLElement;
             const wasPendingSpell = Boolean(s.pendingSpellAction);
+            const wasPendingTribute = Boolean(s.pendingTributeSummon);
+            const isTargeting = wasPendingSpell || wasPendingTribute;
 
             const infoNode =
                 target.closest('.card') ||
@@ -1411,7 +1455,7 @@ export default function DuelPage() {
             const resolvedInfo = getCardFromNode(infoNode);
 
             // Toque para inspecionar (funciona mesmo fora do turno em cartas visíveis)
-            if (!wasPendingSpell && resolvedInfo) {
+            if (!isTargeting && resolvedInfo) {
                 const allowed =
                     resolvedInfo.owner === 'player'
                         ? !isHiddenDefenseMonster(resolvedInfo.card)
@@ -1434,7 +1478,7 @@ export default function DuelPage() {
 
             // No mobile, tocar no dock da mão apenas troca a Carta em Foco (mesmo fora do turno)
             if (
-                !wasPendingSpell &&
+                !isTargeting &&
                 isMobileViewport &&
                 node &&
                 cardEl &&
@@ -1453,7 +1497,7 @@ export default function DuelPage() {
 
             // Fora do turno ativo / fim de duelo / ocupado: abre Spotlight em cartas reveladas
             if (s.winner || s.isBusy || s.activePlayer !== 'player') {
-                if (!wasPendingSpell && canOpenSpotlightFor(resolvedInfo, s, rt)) {
+                if (!isTargeting && canOpenSpotlightFor(resolvedInfo, s, rt)) {
                     setSpotlightCard(resolvedInfo!.card);
                 }
                 return;
@@ -1463,6 +1507,32 @@ export default function DuelPage() {
                 const owner = node.dataset.owner as DuelOwner | undefined;
                 const location = node.dataset.location;
                 const index = Number(node.dataset.index);
+
+                if (wasPendingTribute && s.pendingTributeSummon) {
+                    const pending = s.pendingTributeSummon;
+                    if (
+                        owner === 'player' &&
+                        location === 'monster' &&
+                        pending.eligibleSlots.includes(index)
+                    ) {
+                        const already = pending.selectedSlots.indexOf(index);
+                        if (already !== -1) {
+                            pending.selectedSlots.splice(already, 1);
+                            commit();
+                            return;
+                        }
+                        pending.selectedSlots.push(index);
+                        if (pending.selectedSlots.length >= pending.requiredCount) {
+                            const chosenSlots = [...pending.selectedSlots];
+                            const { handIndex, position } = pending;
+                            s.pendingTributeSummon = null;
+                            executePlayerSummon(handIndex, position, chosenSlots);
+                            return;
+                        }
+                        commit();
+                    }
+                    return;
+                }
 
                 if (wasPendingSpell && s.pendingSpellAction) {
                     const pending = s.pendingSpellAction;
@@ -1548,6 +1618,7 @@ export default function DuelPage() {
             commit,
             executePlayerAttack,
             executePlayerSpell,
+            executePlayerSummon,
             getCardFromNode,
             handleHandCardClick,
             handlePlayerMonsterClick,
@@ -1559,7 +1630,7 @@ export default function DuelPage() {
         (event: React.MouseEvent<HTMLElement>) => {
             const rt = runtimeRef.current;
             const s = stateRef.current;
-            if (!rt || !s || s.pendingSpellAction) {
+            if (!rt || !s || s.pendingSpellAction || s.pendingTributeSummon) {
                 clearEquipHighlight();
                 return;
             }
@@ -1812,6 +1883,7 @@ export default function DuelPage() {
                             onOpenTwist={openPlayerTwistModal}
                             onBattlePhase={() => {
                                 if (s.isBusy) return;
+                                s.pendingTributeSummon = null;
                                 if (s.mode === 'p2p') {
                                     rt.PvpClient.send('ENTER_BATTLE');
                                     return;
@@ -1825,6 +1897,7 @@ export default function DuelPage() {
                             onCancelAction={() => {
                                 s.selectedAttackerSlot = null;
                                 s.pendingSpellAction = null;
+                                s.pendingTributeSummon = null;
                                 commit();
                             }}
                             onEndTurn={handleEndTurn}

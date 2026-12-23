@@ -607,7 +607,10 @@ export function createPvpSession({
         }
 
         if (type === 'SUMMON') {
-            const res = Rules.summonMonster(state, seatKey, Number(msg.handIndex), msg.position);
+            const tributeSlots = Array.isArray(msg.tributeSlots)
+                ? msg.tributeSlots.map(Number)
+                : [];
+            const res = Rules.summonMonster(state, seatKey, Number(msg.handIndex), msg.position, tributeSlots);
             if (!res.ok) {
                 sendToSeat(seatKey, 'ERROR', { error: res.error });
                 return;
@@ -619,6 +622,7 @@ export function createPvpSession({
                 kind: 'SUMMON',
                 ownerKey: mapKeyForViewer(seatKey, viewerKey),
                 slot: res.slot,
+                tributeSlots: res.sacrificedSlots || [],
                 specialEvents: mapSpecialEventsForViewer(res.specialEvents, viewerKey)
             }));
             return;
